@@ -51,6 +51,7 @@ Logos:
 * Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
+* Added Yandex Station (#2664)
 
 # 2.73.1
 
