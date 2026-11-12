@@ -11,6 +11,7 @@ Bugfixes:
 * Fixed duplicate GPU entries on NetBSD when a `/dev/pciN` node cannot be opened. (#2786, GPU, NetBSD)
 * Fixed undefined behavior from loading a `uint32_t` at a misaligned address in base64 encoding. (Base64)
 * Fixed `--gen-config` writing the default `"symbol": "background"` of the Colors module as `"block"` in a full config, which changed the printed colors. (Colors)
+* Fixed building when `utmpx.h` is unavailable. (Users, Linux)
 
 Features:
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
