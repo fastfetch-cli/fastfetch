@@ -134,6 +134,9 @@ static FFModuleBaseInfo* I[] = {
 #if !FF_MODULE_DISABLE_INITSYSTEM
     &ffInitSystemModuleInfo,
 #endif
+#if !FF_MODULE_DISABLE_INSTALLDATE
+    &ffInstallDateModuleInfo,
+#endif
     nullptr,
 };
 

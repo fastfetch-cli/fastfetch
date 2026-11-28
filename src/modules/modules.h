@@ -32,6 +32,7 @@
 #include "modules/host/host.h"
 #include "modules/icons/icons.h"
 #include "modules/initsystem/initsystem.h"
+#include "modules/installdate/installdate.h"
 #include "modules/kernel/kernel.h"
 #include "modules/keyboard/keyboard.h"
 #include "modules/lm/lm.h"

@@ -671,6 +671,7 @@ if(LINUX)
         src/detection/theme/theme_linux.c
         src/detection/top/top_linux.c
         src/detection/tpm/tpm_linux.c
+        src/detection/installdate/installdate_linux.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -762,6 +763,7 @@ elseif(ANDROID)
         src/detection/theme/theme_linux.c
         src/detection/top/top_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_linux.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_android.c
@@ -847,6 +849,7 @@ elseif(FreeBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_bsd.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -945,6 +948,7 @@ elseif(NetBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/top/top_nbsd.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
@@ -1033,6 +1037,7 @@ elseif(OpenBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/top/top_obsd.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_obsd.c
@@ -1104,6 +1109,7 @@ elseif(APPLE)
         src/detection/theme/theme_apple.c
         src/detection/top/top_apple.c
         src/detection/tpm/tpm_apple.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_apple.m
@@ -1205,6 +1211,7 @@ elseif(WIN32)
         src/detection/theme/theme_windows.c
         src/detection/top/top_windows.c
         src/detection/tpm/tpm_windows.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/uptime/uptime_windows.c
         src/detection/users/users_windows.c
         src/detection/wallpaper/wallpaper_windows.c
@@ -1294,6 +1301,7 @@ elseif(SunOS)
         src/detection/theme/theme_linux.c
         src/detection/top/top_sunos.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/uptime/uptime_sunos.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -1365,6 +1373,7 @@ elseif(Haiku)
         src/detection/theme/theme_nosupport.c
         src/detection/top/top_haiku.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_nosupport.c
         src/detection/uptime/uptime_haiku.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_haiku.cpp
@@ -1451,6 +1460,7 @@ elseif(GNU)
         src/detection/theme/theme_linux.c
         src/detection/top/top_gnu.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/installdate/installdate_linux.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
