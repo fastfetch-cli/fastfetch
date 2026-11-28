@@ -1,3 +1,8 @@
+# Unreleased
+
+Bugfixes:
+* Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
+
 # 2.72.0
 
 Changes:
