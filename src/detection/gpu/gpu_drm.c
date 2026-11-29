@@ -1,6 +1,6 @@
 #include "gpu.h"
 
-#if FF_HAVE_DRM || __has_include(<drm/drm.h>)
+#ifdef FF_GPU_HAS_DRM
     #include <fcntl.h>
     #include <sys/ioctl.h>
 
@@ -365,7 +365,7 @@ const char* ffDrmDetectNouveau(FFGPUResult* gpu, int fd) {
     return nullptr;
 }
 
-#endif // FF_HAVE_DRM
+#endif // FF_GPU_HAS_DRM
 
 #include "gpu_driver_specific.h"
 

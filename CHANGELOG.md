@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed building on Linux when neither libdrm nor the kernel DRM headers are installed. (#2766, GPU, Linux)
 * Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
 
 # 2.72.0
