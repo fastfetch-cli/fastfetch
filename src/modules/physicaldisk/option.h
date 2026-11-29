@@ -1,8 +1,9 @@
 #pragma once
 
 #include "common/option.h"
+#include "common/percent.h"
 
-typedef enum FF_A_PACKED FFPhysicalDiskType {
+typedef enum FFPhysicalDiskType: uint8_t {
     FF_PHYSICALDISK_TYPE_NONE = 0,
 
     // If none is set, it's unknown
@@ -17,8 +18,6 @@ typedef enum FF_A_PACKED FFPhysicalDiskType {
     FF_PHYSICALDISK_TYPE_READONLY = 1 << 6,
 
     FF_PHYSICALDISK_TYPE_UNUSED = 1 << 7,
-
-    FF_PHYSICALDISK_TYPE_FORCE_UNSIGNED = UINT8_MAX,
 } FFPhysicalDiskType;
 static_assert(sizeof(FFPhysicalDiskType) == sizeof(uint8_t), "");
 
@@ -29,6 +28,8 @@ typedef struct FFPhysicalDiskOptions {
     FFPhysicalDiskType hideType;
     bool temp;
     FFColorRangeConfig tempConfig;
+    bool health;
+    FFPercentageModuleConfig percent;
 } FFPhysicalDiskOptions;
 
 static_assert(sizeof(FFPhysicalDiskOptions) <= FF_OPTION_MAX_SIZE, "FFPhysicalDiskOptions size exceeds maximum allowed size");

@@ -1,7 +1,5 @@
 #include "libc.h"
-
-#define FF_STR_INDIR(x) #x
-#define FF_STR(x) FF_STR_INDIR(x)
+#include "common/strutil.h"
 
 #include <features.h>
 
@@ -17,9 +15,9 @@ const char* ffDetectLibc(FFLibcResult* result) {
     #ifdef FF_MUSL_VERSION
     result->version = FF_MUSL_VERSION;
     #else
-    result->version = NULL;
+    result->version = nullptr;
     #endif
 #endif
 
-    return NULL;
+    return nullptr;
 }

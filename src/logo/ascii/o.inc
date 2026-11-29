@@ -37,6 +37,31 @@ static const FFlogo O[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_OMARCHY
+    // Omarchy
+    {
+        .names = { "Omarchy" },
+        .lines = FASTFETCH_DATATEXT_LOGO_OMARCHY,
+        .colors = {
+            FF_COLOR_FG_256 "149",
+        },
+        .colorKeys = FF_COLOR_FG_256 "149",
+        .colorTitle = FF_COLOR_FG_256 "111",
+    },
+    #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_OMARCHY2
+    // Omarchy2
+    {
+        .names = { "Omarchy2" },
+        .lines = FASTFETCH_DATATEXT_LOGO_OMARCHY2,
+        .type = FF_LOGO_LINE_TYPE_ALTER_BIT,
+        .colors = {
+            FF_COLOR_FG_256 "149",
+        },
+        .colorKeys = FF_COLOR_FG_256 "149",
+        .colorTitle = FF_COLOR_FG_256 "111",
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_OMNIOS
     // OmniOS
     {
@@ -52,7 +77,7 @@ static const FFlogo O[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_OPENKYLIN
     // OpenKylin
     {
-        .names = { "openkylin", "open-kylin" },
+        .names = { "openKylin" },
         .lines = FASTFETCH_DATATEXT_LOGO_OPENKYLIN,
         .colors = {
             FF_COLOR_FG_GREEN,
@@ -198,6 +223,18 @@ static const FFlogo O[] = {
         .colorTitle = FF_COLOR_FG_GREEN,
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_OPENSUSE_LEAP_MICRO
+    // OpenSuseLeapMicro
+    {
+        .names = { "opensuse-leap-micro" },
+        .lines = FASTFETCH_DATATEXT_LOGO_OPENSUSE_LEAP_MICRO,
+        .colors = {
+            FF_COLOR_FG_GREEN,
+        },
+        .colorKeys = FF_COLOR_FG_GREEN,
+        .colorTitle = FF_COLOR_FG_GREEN,
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_OPENSUSE_LEAP_OLD
     // OpenSuseLeapOld
     {
@@ -277,7 +314,7 @@ static const FFlogo O[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_OPENMANDRIVA
     // OpenMandriva
     {
-        .names = { "openmandriva", "open-mandriva", "open_mandriva", "openmandriva lx" },
+        .names = { "OpenMandriva" },
         .lines = FASTFETCH_DATATEXT_LOGO_OPENMANDRIVA,
         .colors = {
             FF_COLOR_FG_BLUE,
@@ -340,7 +377,7 @@ static const FFlogo O[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_ORACLE
     // Oracle
     {
-        .names = { "oracle", "oracle linux", "oracle linux server" },
+        .names = { "ol", "oracle" }, // ID="ol"
         .lines = FASTFETCH_DATATEXT_LOGO_ORACLE,
         .colors = {
             FF_COLOR_FG_RED,

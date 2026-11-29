@@ -99,17 +99,19 @@
         "gamepad",
         "mouse",
         "keyboard",
-        {
-          "type": "weather",
-          "timeout": 1000
-        },
+        "tpm",
         "netio",
         "diskio",
         {
             "type": "physicaldisk",
-            "temp": true
+            "temp": true,
+            "health": true
         },
-        "tpm",
+        {
+          "type": "weather",
+          "timeout": 1000
+        },
+        "top",
         "version",
         "break",
         "colors"

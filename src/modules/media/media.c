@@ -7,7 +7,7 @@
 #include <ctype.h>
 
 static inline bool shouldIgnoreChar(char c) {
-    return isblank(c) || c == '-' || c == '.';
+    return isblank((unsigned char) c) || c == '-' || c == '.';
 }
 
 static bool artistInSongTitle(const FFstrbuf* song, const FFstrbuf* artist) {
@@ -31,7 +31,7 @@ static bool artistInSongTitle(const FFstrbuf* song, const FFstrbuf* artist) {
             return false;
         }
 
-        if (tolower(song->chars[songIndex]) != tolower(artist->chars[artistIndex])) {
+        if (tolower((unsigned char) song->chars[songIndex]) != tolower((unsigned char) artist->chars[artistIndex])) {
             return false;
         }
 
@@ -56,7 +56,7 @@ bool ffPrintMedia(FFMediaOptions* options) {
     const FFMediaResult* media = ffDetectMedia(false);
 
     if (media->error.length > 0) {
-        ffPrintError(FF_MEDIA_MODULE_NAME, 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "%s", media->error.chars);
+        ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Media), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "%s", media->error.chars);
         return false;
     }
 
@@ -110,7 +110,7 @@ bool ffPrintMedia(FFMediaOptions* options) {
             ffStrbufClear(&artistPretty);
         }
 
-        ffPrintLogoAndKey(FF_MEDIA_MODULE_NAME, 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
+        ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(Media), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
 
         if (artistPretty.length > 0) {
             ffStrbufWriteTo(&artistPretty, stdout);
@@ -171,7 +171,7 @@ bool ffPrintMedia(FFMediaOptions* options) {
                     &options->moduleArgs);
             }
         }
-        FF_PRINT_FORMAT_CHECKED(FF_MEDIA_MODULE_NAME, 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, ((FFformatarg[]){
+        FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(Media), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, ((FFformatarg[]){
                                                                                                           FF_ARG(songPretty, "combined"),
                                                                                                           FF_ARG(media->song, "title"),
                                                                                                           FF_ARG(media->artist, "artist"),
@@ -201,17 +201,18 @@ void ffParseMediaJsonObject(FFMediaOptions* options, yyjson_val* module) {
             continue;
         }
 
-        ffPrintError(FF_MEDIA_MODULE_NAME, 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Unknown JSON key %s", unsafe_yyjson_get_str(key));
+        ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Media), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Unknown JSON key %s", unsafe_yyjson_get_str(key));
     }
 }
 
+[[gnu::cold]]
 void ffGenerateMediaJsonConfig(FFMediaOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
     ffJsonConfigGenerateModuleArgsConfig(doc, module, &options->moduleArgs);
 
     ffPercentGenerateJsonConfig(doc, module, options->percent);
 }
 
-bool ffGenerateMediaJsonResult(FF_A_UNUSED FFMediaOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
+bool ffGenerateMediaJsonResult([[maybe_unused]] FFMediaOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
     const FFMediaResult* media = ffDetectMedia(false);
 
     if (media->error.length > 0) {
@@ -253,8 +254,31 @@ void ffDestroyMediaOptions(FFMediaOptions* options) {
 }
 
 FFModuleBaseInfo ffMediaModuleInfo = {
-    .name = FF_MEDIA_MODULE_NAME,
+    .name = "Media",
     .description = "Print the name of the currently playing song",
+    .displayName = {
+        .en = "Media",
+        .ar = "الوسائط",
+        .cs = "Média",
+        .de = "Medien",
+        .es = "Multimedia",
+        .fi = "Multimedia",
+        .fr = "Médias",
+        .gl = "Multimedia",
+        .he = "מדיה",
+        .id = "Media",
+        .it = "Media",
+        .ja = "メディア",
+        .ko = "미디어",
+        .pl = "Media",
+        .pt = "Mídia",
+        .ru = "Медиа",
+        .tr = "Medya",
+        .uk = "Медіа",
+        .vi = "Phương tiện",
+        .zh_CN = "媒体",
+        .zh_TW = "媒體",
+    },
     .initOptions = (void*) ffInitMediaOptions,
     .destroyOptions = (void*) ffDestroyMediaOptions,
     .parseJsonObject = (void*) ffParseMediaJsonObject,
@@ -273,5 +297,6 @@ FFModuleBaseInfo ffMediaModuleInfo = {
         { "Player name", "player-name" },
         { "Player ID", "player-id" },
         { "URL", "url" },
-    }))
+    })),
+    .defaultOrder = 48,
 };

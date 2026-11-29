@@ -119,7 +119,7 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
 
     FF_DEBUG("Disk names: %s", diskNames.chars);
 
-    char* diskName = NULL;
+    char* diskName = nullptr;
     size_t len = 0;
     while (ffStrbufGetdelim(&diskName, &len, ',', &diskNames)) {
         char* colon = strchr(diskName, ':');
@@ -138,7 +138,7 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
             continue;
         }
 
-        char* devPath = NULL;
+        char* devPath = nullptr;
         FF_AUTO_CLOSE_FD int f = opendev(diskName, O_RDONLY, OPENDEV_PART, &devPath);
         if (f < 0) {
             if (errno == EACCES) {
@@ -187,6 +187,9 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
         device->type = type;
         device->size = size;
         device->temperature = FF_PHYSICALDISK_TEMP_UNSET;
+        device->percentUsed = FF_PHYSICALDISK_PERCENT_UNSET;
+        device->availableSpare = FF_PHYSICALDISK_PERCENT_UNSET;
+        device->criticalWarning = FF_PHYSICALDISK_WARNING_UNSET;
         FF_DEBUG("Added disk entry: name='%s', devPath='%s', interconnect='%s', size=%llu",
             device->name.chars,
             device->devPath.chars,
@@ -275,5 +278,5 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
         FF_DEBUG("Detected disk '%s' (%s), type=%u", device->name.chars, diskName, (unsigned) device->type);
     }
 
-    return NULL;
+    return nullptr;
 }

@@ -1,4 +1,5 @@
 #include "chassis.h"
+#include "common/endian.h"
 #include "common/io.h"
 #include "common/smbios.h"
 
@@ -21,7 +22,7 @@ const char* ffDetectChassis(FFChassisResult* result) {
         uint32_t chassisType = 0;
         if (ffReadFileData("/sys/firmware/devicetree/base/smbios/smbios/chassis/chassis-type", sizeof(chassisType), &chassisType)) // big endian
         {
-            chassisType = __builtin_bswap32(chassisType);
+            chassisType = FF_READ_BE(chassisType);
             const char* typeStr = ffChassisTypeToString(chassisType);
             if (typeStr) {
                 ffStrbufSetStatic(&result->type, typeStr);
@@ -32,8 +33,8 @@ const char* ffDetectChassis(FFChassisResult* result) {
             }
         } else if (ffReadFileBuffer("/sys/firmware/devicetree/base/chassis-type", &result->type) && result->type.length > 0) {
             ffStrbufTrimRight(&result->type, '\0');
-            result->type.chars[0] = (char) toupper(result->type.chars[0]);
+            result->type.chars[0] = (char) toupper((unsigned char) result->type.chars[0]);
         }
     }
-    return NULL;
+    return nullptr;
 }

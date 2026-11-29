@@ -1,7 +1,6 @@
 #include "libc.h"
-
-#define FF_STR_INDIR(x) #x
-#define FF_STR(x) FF_STR_INDIR(x)
+#include "common/debug.h"
+#include "common/strutil.h"
 
 #include <features.h>
 
@@ -17,8 +16,9 @@ const char* ffDetectLibc(FFLibcResult* result) {
     #endif
 
         ;
-    return NULL;
+    return nullptr;
 #else
+    FF_DEBUG("Unknown Android libc");
     return "Unknown Android libc";
 #endif
 }

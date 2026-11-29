@@ -1,6 +1,9 @@
 #include "gpu.h"
+#include "common/debug.h"
 #include "common/io.h"
 
+#include <errno.h>
+#include <string.h>
 #include <sys/param.h>
 #include <sys/ioctl.h>
 #include <fcntl.h>
@@ -27,10 +30,11 @@ static inline int pciReadConf(int fd, uint8_t bus, uint8_t device, uint8_t func,
     return 0;
 }
 
-const char* ffDetectGPUImpl(FF_A_UNUSED const FFGPUOptions* options, FFlist* gpus) {
+const char* detectByPci([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus) {
     char pciDevPath[] = "/dev/pci0";
     FF_AUTO_CLOSE_FD int pcifd = open(pciDevPath, O_RDONLY | O_CLOEXEC);
     if (pcifd < 0) {
+        FF_DEBUG("open(\"%s\", O_RDONLY | O_CLOEXEC) failed: %s", pciDevPath, strerror(errno));
         return "open(\"/dev/pci0\", O_RDONLY | O_CLOEXEC) failed";
     }
 
@@ -86,6 +90,7 @@ const char* ffDetectGPUImpl(FF_A_UNUSED const FFGPUOptions* options, FFlist* gpu
                 gpu->dedicated.total = gpu->dedicated.used = gpu->shared.total = gpu->shared.used = FF_GPU_VMEM_SIZE_UNSET;
                 gpu->deviceId = ffGPUPciAddr2Id(0, bus, dev, func);
                 gpu->frequency = FF_GPU_FREQUENCY_UNSET;
+                gpu->pcieSpeed = FF_GPU_PCIE_SPEED_UNSET;
 
                 if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_AMD) {
                     ffGPUQueryAmdGpuName(PCI_PRODUCT(pciid), PCI_REVISION(pciid), gpu);
@@ -97,5 +102,18 @@ const char* ffDetectGPUImpl(FF_A_UNUSED const FFGPUOptions* options, FFlist* gpu
         }
     }
 
-    return NULL;
+    return nullptr;
+}
+
+const char* ffDetectGPUImpl(const FFGPUOptions* options, FFlist* gpus) {
+#if FF_HAVE_DRM
+    if (options->detectionMethod == FF_GPU_DETECTION_METHOD_AUTO) {
+        ffGPUDetectByDrmBSD(options, gpus);
+        if (gpus->length > 0) {
+            return nullptr;
+        }
+    }
+#endif
+
+    return detectByPci(options, gpus);
 }

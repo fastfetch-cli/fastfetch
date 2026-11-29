@@ -2,6 +2,7 @@
 
 #if __has_include(<libgeom.h>)
 
+    #include "common/debug.h"
     #include "common/strutil.h"
 
     #include <devstat.h>
@@ -14,21 +15,23 @@
 const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options) {
     struct gmesh geomTree;
     if (geom_gettree(&geomTree) < 0) {
+        FF_DEBUG("geom_gettree() failed");
         return "geom_gettree() failed";
     }
 
     if (geom_stats_open() < 0) {
+        FF_DEBUG("geom_stats_open() failed");
         return "geom_stats_open() failed";
     }
 
     void* snap = geom_stats_snapshot_get();
     struct devstat* snapIter;
-    while ((snapIter = geom_stats_snapshot_next(snap)) != NULL) {
+    while ((snapIter = geom_stats_snapshot_next(snap)) != nullptr) {
         if (snapIter->device_type & DEVSTAT_TYPE_PASS) {
             continue;
         }
         struct gident* geomId = geom_lookupid(&geomTree, snapIter->id);
-        if (geomId == NULL) {
+        if (geomId == nullptr) {
             continue;
         }
         if (geomId->lg_what != ISPROVIDER) {
@@ -87,6 +90,9 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
         ffStrbufInitMove(&device->name, &name);
         device->size = size;
         device->temperature = FF_PHYSICALDISK_TEMP_UNSET;
+        device->percentUsed = FF_PHYSICALDISK_PERCENT_UNSET;
+        device->availableSpare = FF_PHYSICALDISK_PERCENT_UNSET;
+        device->criticalWarning = FF_PHYSICALDISK_WARNING_UNSET;
 
         switch (snapIter->device_type & DEVSTAT_TYPE_IF_MASK) {
             case DEVSTAT_TYPE_IF_SCSI:
@@ -118,10 +124,11 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
     geom_stats_snapshot_free(snap);
     geom_stats_close();
 
-    return NULL;
+    return nullptr;
 }
 #else
 const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options) {
+    FF_UNUSED(result, options);
     return "Fastfetch was compiled without libgeom support";
 }
 #endif
