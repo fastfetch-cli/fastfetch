@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed building on Linux when neither libdrm nor the kernel DRM headers are installed. (#2766, GPU, Linux)
 * Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
 * Fixed division by zero when calculating disk I/O rates over a sub-millisecond sampling interval. (Top)
 * Fixed missing range validation on `--temp-ndigits`, `--percent-ndigits`, `--fraction-ndigits`, and `--freq-ndigits`. (General)

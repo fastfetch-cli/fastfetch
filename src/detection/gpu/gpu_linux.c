@@ -51,7 +51,8 @@ static bool detectDriverFromSysfs(FFstrbuf* result, FFstrbuf* pciDir, FFstrbuf* 
     return true;
 }
 
-[[maybe_unused]] static const char* drmFindRenderFromCard(const char* drmCardKey, FFstrbuf* result) {
+#ifdef FF_GPU_HAS_DRM
+static const char* drmFindRenderFromCard(const char* drmCardKey, FFstrbuf* result) {
     char path[PATH_MAX];
     sprintf(path, "/sys/class/drm/%s/device/drm", drmCardKey);
     FF_AUTO_CLOSE_DIR DIR* dirp = opendir(path);
@@ -83,6 +84,7 @@ static const char* drmDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult
         return ffDrmDetectAmdgpu(options, gpu, buffer->chars);
     }
 }
+#endif
 
 static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
     // https://www.kernel.org/doc/html/v5.10/gpu/amdgpu.html#mem-info-vis-vram-total
@@ -210,6 +212,7 @@ static void pciDetectIntelSpecific(const FFGPUOptions* options, FFGPUResult* gpu
     }
 }
 
+#ifdef FF_GPU_HAS_DRM
 static const char* drmDetectIntelSpecific(FFGPUResult* gpu, const char* drmKey, FFstrbuf* buffer) {
     ffStrbufSetS(buffer, "/dev/dri/");
     ffStrbufAppendS(buffer, drmKey);
@@ -227,6 +230,7 @@ static const char* drmDetectIntelSpecific(FFGPUResult* gpu, const char* drmKey, 
     FF_DEBUG("Unknown Intel GPU driver");
     return "Unknown Intel GPU driver";
 }
+#endif
 
 static const char* pciDetectTempGeneral(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
     if (options->temp) {
@@ -255,6 +259,7 @@ static const char* pciDetectTempGeneral(const FFGPUOptions* options, FFGPUResult
     return nullptr;
 }
 
+#ifdef FF_GPU_HAS_DRM
 static const char* drmDetectNouveauSpecific(FFGPUResult* gpu, const char* drmKey, FFstrbuf* buffer) {
     ffStrbufSetS(buffer, "/dev/dri/");
     ffStrbufAppendS(buffer, drmKey);
@@ -266,6 +271,7 @@ static const char* drmDetectNouveauSpecific(FFGPUResult* gpu, const char* drmKey
 
     return ffDrmDetectNouveau(gpu, fd);
 }
+#endif
 
 static const char* pciDetectZxSpecific(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
     gpu->type = FF_GPU_TYPE_INTEGRATED;
@@ -479,9 +485,11 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
 
     if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_AMD) {
         bool ok = false;
+#ifdef FF_GPU_HAS_DRM
         if (drmKey && options->driverSpecific) {
             ok = drmDetectAmdSpecific(options, gpu, drmKey, buffer) == nullptr;
         }
+#endif
 
         if (!ok) {
             pciDetectAmdSpecific(options, gpu, deviceDir, buffer);
@@ -500,14 +508,18 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
     } else if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_INTEL) {
         pciDetectIntelSpecific(options, gpu, deviceDir, buffer, drmKey);
         ffStrbufSubstrBefore(deviceDir, drmDirPathLength);
+#ifdef FF_GPU_HAS_DRM
         if (options->driverSpecific && drmKey) {
             drmDetectIntelSpecific(gpu, drmKey, buffer);
         }
+#endif
     } else if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_NVIDIA && ffStrbufEqualS(&gpu->driver, "nouveau")) {
         pciDetectTempGeneral(options, gpu, deviceDir, buffer);
+#ifdef FF_GPU_HAS_DRM
         if (options->driverSpecific && drmKey) {
             drmDetectNouveauSpecific(gpu, drmKey, buffer);
         }
+#endif
     } else if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_ZHAOXIN && ffStrbufStartsWithS(&gpu->driver, "zx")) {
         pciDetectTempGeneral(options, gpu, deviceDir, buffer);
         pciDetectZxSpecific(options, gpu, deviceDir, buffer);
@@ -573,12 +585,14 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
     }
     ffStrbufSetStatic(&gpu->vendor, FF_GPU_VENDOR_NAME_APPLE);
 
+    #ifdef FF_GPU_HAS_DRM
     ffStrbufSetS(buffer, "/dev/dri/");
     ffStrbufAppendS(buffer, drmKey);
     FF_AUTO_CLOSE_FD int fd = open(buffer->chars, O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         return ffDrmDetectAsahi(gpu, fd);
     }
+    #endif
 
     return nullptr;
 }
