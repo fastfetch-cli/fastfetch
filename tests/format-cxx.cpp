@@ -3,6 +3,9 @@
 
 extern "C" {
 #include "fastfetch.h"
+#if FF_HAVE_LUA
+const char* ffLuaLoadState(void);
+#endif
 }
 
 #include <stdio.h>
@@ -23,6 +26,11 @@ static_assert(CanFormat<char*>::value && CanFormat<const char(&)[4]>::value);
 static_assert(!CanFormat<uint32_t>::value && !CanFormat<volatile uint32_t&>::value);
 static_assert(!CanFormat<short&>::value && !CanFormat<std::nullptr_t>::value);
 static_assert(!CanFormat<ff::FFlist<FFstrbuf>&>::value);
+static_assert(CanFormat<FFFormatListView&>::value && CanFormat<const FFFormatListView&>::value);
+static_assert(!CanFormat<FFFormatListView>::value);
+static_assert(!std::is_constructible_v<FFFormatListView, ff::FFlist<FFstrbuf>&&>);
+static_assert(!std::is_constructible_v<FFFormatListView, ff::FFlist<int>&>);
+static_assert(!std::is_copy_constructible_v<FFFormatListView>);
 static_assert(CanCount<int(&)[3]>::value && !CanCount<int*>::value);
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
@@ -32,7 +40,25 @@ static const char* countedString(int& calls) {
     return "example";
 }
 
-int main() {
+struct StringList {
+    ff::FFlist<FFstrbuf> value{};
+    ~StringList() { value.destroy(); }
+};
+
+int main(int argc, char** argv) {
+    bool testLua = argc > 1 && strcmp(argv[1], "--lua") == 0;
+    if (testLua) {
+#if FF_HAVE_LUA
+        if (const char* error = ffLuaLoadState()) {
+            fprintf(stderr, "Lua initialization failed: %s\n", error);
+            return strncmp(error, "dlopen(", 7) == 0 ? 77 : 1;
+        }
+#else
+        fputs("Lua support is not enabled\n", stderr);
+        return 77;
+#endif
+    }
+
     uint32_t u32 = 42;
     uint64_t u64 = 123;
     uint16_t u16 = 16;
@@ -88,5 +114,47 @@ int main() {
     CHECK(ARRAY_SIZE(nestedArgs[index++]) == 1 && index == 0);
     FF_PARSE_FORMAT_STRING_CHECKED(&output, &singleFormat, nestedArgs[index++])
     CHECK(index == 1 && ffStrbufEqualS(&output, "42"));
+
+    StringList strings;
+    {
+        const FFFormatListView emptyView(strings.value);
+        const FFformatarg emptyArg = ffFormatArg(emptyView, "types");
+        const FFstrbuf conditional = ffStrbufCreateStatic("{?types}set{?}{/types}empty{/}");
+        ffStrbufClear(&output);
+        CHECK(ffParseFormatString(&output, &conditional, 1, &emptyArg));
+        CHECK(ffStrbufEqualS(&output, "empty"));
+        ffStrbufClear(&output);
+        ffFormatAppendFormatArg(&output, &emptyArg);
+        CHECK(output.length == 0);
+#if FF_HAVE_LUA
+        if (testLua) {
+            const FFstrbuf emptyLua = ffStrbufCreateStatic("lua:local a = ...; return #a.types");
+            CHECK(ffParseFormatString(&output, &emptyLua, 1, &emptyArg));
+            CHECK(ffStrbufEqualS(&output, "0"));
+        }
+#endif
+    }
+
+    FFstrbuf* item = strings.value.add();
+    CHECK(item);
+    ffStrbufInitStatic(item, "first");
+    item = strings.value.add();
+    CHECK(item);
+    ffStrbufInitStatic(item, "second");
+    const FFFormatListView listView(strings.value);
+    const FFformatarg listArg = ffFormatArg(listView, "types");
+    const FFstrbuf listFormat = ffStrbufCreateStatic("{?types}set: {?}{types}");
+    ffStrbufClear(&output);
+    CHECK(ffParseFormatString(&output, &listFormat, 1, &listArg));
+    CHECK(ffStrbufEqualS(&output, "set: first, second"));
+
+#if FF_HAVE_LUA
+    if (testLua) {
+        const FFstrbuf luaFormat = ffStrbufCreateStatic("lua:local a = ...; return a.types[1] .. '|' .. a.types[2]");
+        ffStrbufClear(&output);
+        CHECK(ffParseFormatString(&output, &luaFormat, 1, &listArg));
+        CHECK(ffStrbufEqualS(&output, "first|second"));
+    }
+#endif
     return 0;
 }
