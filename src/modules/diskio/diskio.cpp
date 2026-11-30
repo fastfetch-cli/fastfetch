@@ -1,12 +1,16 @@
+extern "C" {
 #include "common/printing.h"
 #include "common/jsonconfig.h"
 #include "common/size.h"
 #include "common/strutil.h"
 #include "detection/diskio/diskio.h"
 #include "modules/diskio/diskio.h"
+}
+#include "common/format.hpp"
+#include "common/option.hpp"
 
-static int sortDevices(const FFDiskIOResult* left, const FFDiskIOResult* right) {
-    return ffStrbufComp(&left->name, &right->name);
+static int sortDevices(const void* left, const void* right) {
+    return ffStrbufComp(&static_cast<const FFDiskIOResult*>(left)->name, &static_cast<const FFDiskIOResult*>(right)->name);
 }
 
 static void formatKey(const FFDiskIOOptions* options, FFDiskIOResult* dev, uint32_t index, FFstrbuf* key) {
@@ -14,13 +18,14 @@ static void formatKey(const FFDiskIOOptions* options, FFDiskIOResult* dev, uint3
         ffStrbufSetF(key, "%s (%s)", FF_MODULE_GET_DISPLAY_NAME(DiskIO), dev->name.length ? dev->name.chars : dev->devPath.chars);
     } else {
         ffStrbufClear(key);
-        FF_PARSE_FORMAT_STRING_CHECKED(key, &options->moduleArgs.key, ((FFformatarg[]) {
-                                                                          FF_ARG(index, "index"),
-                                                                          FF_ARG(dev->name, "name"),
-                                                                          FF_ARG(dev->devPath, "dev-path"),
-                                                                          FF_ARG(options->moduleArgs.keyIcon, "icon"),
-                                                                          FF_ARG(FF_MODULE_GET_DISPLAY_NAME(DiskIO), "module-name"),
-                                                                      }));
+        const FFformatarg args[] = {
+            ffFormatArg(index, "index"),
+            ffFormatArg(dev->name, "name"),
+            ffFormatArg(dev->devPath, "dev-path"),
+            ffFormatArg(options->moduleArgs.keyIcon, "icon"),
+            ffFormatArg(FF_MODULE_GET_DISPLAY_NAME(DiskIO), "module-name"),
+        };
+        FF_PARSE_FORMAT_STRING_CHECKED(key, &options->moduleArgs.key, args);
     }
 }
 
@@ -33,7 +38,7 @@ bool ffPrintDiskIO(FFDiskIOOptions* options) {
         return false;
     }
 
-    ffListSort(&result, sizeof(FFDiskIOResult), (const void*) sortDevices);
+    ffListSort(&result, sizeof(FFDiskIOResult), sortDevices);
 
     uint32_t index = 0;
     FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
@@ -70,16 +75,17 @@ bool ffPrintDiskIO(FFDiskIOOptions* options) {
                 ffStrbufAppendS(&buffer2, "/s");
             }
 
-            FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]) {
-                                                                                                         FF_ARG(buffer, "size-read"),
-                                                                                                         FF_ARG(buffer2, "size-written"),
-                                                                                                         FF_ARG(dev->name, "name"),
-                                                                                                         FF_ARG(dev->devPath, "dev-path"),
-                                                                                                         FF_ARG(dev->bytesRead, "bytes-read"),
-                                                                                                         FF_ARG(dev->bytesWritten, "bytes-written"),
-                                                                                                         FF_ARG(dev->readCount, "read-count"),
-                                                                                                         FF_ARG(dev->writeCount, "write-count"),
-                                                                                                     }));
+            const FFformatarg args[] = {
+                ffFormatArg(buffer, "size-read"),
+                ffFormatArg(buffer2, "size-written"),
+                ffFormatArg(dev->name, "name"),
+                ffFormatArg(dev->devPath, "dev-path"),
+                ffFormatArg(dev->bytesRead, "bytes-read"),
+                ffFormatArg(dev->bytesWritten, "bytes-written"),
+                ffFormatArg(dev->readCount, "read-count"),
+                ffFormatArg(dev->writeCount, "write-count"),
+            };
+            FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, args);
         }
         ++index;
     }
@@ -177,47 +183,74 @@ void ffDestroyDiskIOOptions(FFDiskIOOptions* options) {
     ffStrbufDestroy(&options->namePrefix);
 }
 
+class DiskIOModuleOptions final : public FFModuleOptions {
+public:
+    DiskIOModuleOptions() { ffInitDiskIOOptions(&options); }
+    ~DiskIOModuleOptions() { ffDestroyDiskIOOptions(&options); }
+
+    void prepare() override { ffPrepareDiskIO(&options); }
+    void parseJsonObject(yyjson_val* module) override { ffParseDiskIOJsonObject(&options, module); }
+    bool printModule() override { return ffPrintDiskIO(&options); }
+    bool generateJsonResult(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        return ffGenerateDiskIOJsonResult(&options, doc, module);
+    }
+    void generateJsonConfig(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        ffGenerateDiskIOJsonConfig(&options, doc, module);
+    }
+
+private:
+    FFDiskIOOptions options;
+};
+
+using DiskIOCallbacks = FFModuleOptionCallbacks<DiskIOModuleOptions>;
+
+void ffPrepareDiskIOModule(void* storage) {
+    DiskIOCallbacks::prepare(storage);
+}
+
+static FFModuleFormatArg diskIOFormatArgs[] = {
+    { "Size of data read [per second] (formatted)", "size-read" },
+    { "Size of data written [per second] (formatted)", "size-written" },
+    { "Device name *", "name" },
+    { "Device raw file path *", "dev-path" },
+    { "Size of data read [per second] (in bytes)", "bytes-read" },
+    { "Size of data written [per second] (in bytes)", "bytes-written" },
+    { "Number of reads", "read-count" },
+    { "Number of writes", "write-count" },
+};
+
 FFModuleBaseInfo ffDiskIOModuleInfo = {
-    .name = "DiskIO",
-    .description = "Print physical disk I/O throughput",
-    .displayName = {
-        .en = "Disk I/O",
-        .ar = "إدخال/إخراج القرص",
-        .cs = "Diskové I/O",
-        .de = "Festplatten I/O",
-        .es = "E/S del disco",
-        .fi = "Levyn I/O",
-        .fr = "Entrée/Sortie disque",
-        .gl = "E/S do disco",
-        .he = "קלט/פלט דיסק",
-        .id = "I/O Disk",
-        .it = "I/O del disco",
-        .ja = "ディスク I/O",
-        .ko = "디스크 I/O",
-        .pl = "Dysk I/O",
-        .pt = "Disco I/O",
-        .ru = "Дисковый I/O",
-        .tr = "Disk G/Ç",
-        .uk = "Диск В/В",
-        .vi = "Đĩa I/O",
-        .zh_CN = "磁盘 I/O",
-        .zh_TW = "磁碟 I/O",
+    "DiskIO",
+    "Print physical disk I/O throughput",
+    {
+        "Disk I/O",
+        "إدخال/إخراج القرص",
+        "Diskové I/O",
+        "Festplatten I/O",
+        "E/S del disco",
+        "Levyn I/O",
+        "Entrée/Sortie disque",
+        "E/S do disco",
+        "קלט/פלט דיסק",
+        "I/O Disk",
+        "I/O del disco",
+        "ディスク I/O",
+        "디스크 I/O",
+        "Dysk I/O",
+        "Disco I/O",
+        "Дисковый I/O",
+        "Disk G/Ç",
+        "Диск В/В",
+        "Đĩa I/O",
+        "磁盘 I/O",
+        "磁碟 I/O",
     },
-    .initOptions = (void*) ffInitDiskIOOptions,
-    .destroyOptions = (void*) ffDestroyDiskIOOptions,
-    .parseJsonObject = (void*) ffParseDiskIOJsonObject,
-    .printModule = (void*) ffPrintDiskIO,
-    .generateJsonResult = (void*) ffGenerateDiskIOJsonResult,
-    .generateJsonConfig = (void*) ffGenerateDiskIOJsonConfig,
-    .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
-        { "Size of data read [per second] (formatted)"   , "size-read" },
-        { "Size of data written [per second] (formatted)", "size-written" },
-        { "Device name *", "name" },
-        { "Device raw file path *", "dev-path" },
-        { "Size of data read [per second] (in bytes)", "bytes-read" },
-        { "Size of data written [per second] (in bytes)", "bytes-written" },
-        { "Number of reads", "read-count" },
-        { "Number of writes", "write-count" },
-    })),
-    .defaultOrder = 68,
+    DiskIOCallbacks::init,
+    DiskIOCallbacks::destroy,
+    DiskIOCallbacks::parseJsonObject,
+    DiskIOCallbacks::printModule,
+    DiskIOCallbacks::generateJsonResult,
+    DiskIOCallbacks::generateJsonConfig,
+    {diskIOFormatArgs, ARRAY_SIZE(diskIOFormatArgs)},
+    68,
 };

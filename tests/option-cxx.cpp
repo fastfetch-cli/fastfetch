@@ -10,6 +10,7 @@ struct TestOptions final : Prefix, FFModuleOptions {
     explicit TestOptions() { ++constructed; }
     ~TestOptions() { ++destroyed; }
 
+    void prepare() override { ++calls; }
     void parseJsonObject(yyjson_val*) override { ++calls; }
     bool printModule() override { ++calls; return true; }
     bool generateJsonResult(yyjson_mut_doc*, yyjson_mut_val*) override { ++calls; return true; }
@@ -46,11 +47,12 @@ int main() {
 
     using Callbacks = FFModuleOptionCallbacks<TestOptions>;
     Callbacks::init(storage);
+    Callbacks::prepare(storage);
     Callbacks::parseJsonObject(storage, nullptr);
     CHECK(Callbacks::printModule(storage));
     CHECK(Callbacks::generateJsonResult(storage, nullptr, nullptr));
     Callbacks::generateJsonConfig(storage, nullptr, nullptr);
-    CHECK(static_cast<TestOptions*>(ffOptionsFromStorage<TestOptions>(storage))->calls == 4);
+    CHECK(static_cast<TestOptions*>(ffOptionsFromStorage<TestOptions>(storage))->calls == 5);
     Callbacks::destroy(storage);
     CHECK(TestOptions::constructed == 3 && TestOptions::destroyed == 3);
     return 0;

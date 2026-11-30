@@ -178,12 +178,13 @@ static void prepareModuleJsonObject(const char* type, yyjson_val* module) {
         case 'd':
         case 'D': {
             if (ffStrEqualsIgnCase(type, ffDiskIOModuleInfo.name)) {
-                [[gnu::cleanup(ffDestroyDiskIOOptions)]] FFDiskIOOptions options;
-                ffInitDiskIOOptions(&options);
+                alignas(uint64_t) uint8_t options[FF_OPTION_MAX_SIZE];
+                ffDiskIOModuleInfo.initOptions(options);
                 if (module) {
-                    ffDiskIOModuleInfo.parseJsonObject(&options, module);
+                    ffDiskIOModuleInfo.parseJsonObject(options, module);
                 }
-                ffPrepareDiskIO(&options);
+                ffPrepareDiskIOModule(options);
+                ffDiskIOModuleInfo.destroyOptions(options);
             }
             break;
         }

@@ -13,6 +13,7 @@ public:
     FFModuleOptions(const FFModuleOptions&) = delete;
     FFModuleOptions& operator=(const FFModuleOptions&) = delete;
 
+    virtual void prepare() {}
     virtual void parseJsonObject(yyjson_val* module) = 0;
     virtual bool printModule() = 0;
     virtual bool generateJsonResult(yyjson_mut_doc* doc, yyjson_mut_val* module) = 0;
@@ -47,6 +48,7 @@ template<typename T>
 struct FFModuleOptionCallbacks {
     static void init(void* storage) { (void) ffConstructOptions<T>(storage); }
     static void destroy(void* storage) { ffDestroyOptions<T>(ffOptionsFromStorage<T>(storage)); }
+    static void prepare(void* storage) { ffOptionsFromStorage<T>(storage)->prepare(); }
     static void parseJsonObject(void* storage, yyjson_val* module) {
         ffOptionsFromStorage<T>(storage)->parseJsonObject(module);
     }

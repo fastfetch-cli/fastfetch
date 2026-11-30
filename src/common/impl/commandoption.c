@@ -115,9 +115,10 @@ void ffPrepareCommandOption(FFdata* data) {
             case 'D':
             case 'd':
                 FF_IF_MODULE_MATCH(ffDiskIOModuleInfo.name) {
-                    [[gnu::cleanup(ffDestroyDiskIOOptions)]] FFDiskIOOptions options;
-                    initStructureModuleOptions(data, &ffDiskIOModuleInfo, &options);
-                    ffPrepareDiskIO(&options);
+                    alignas(uint64_t) uint8_t options[FF_OPTION_MAX_SIZE];
+                    initStructureModuleOptions(data, &ffDiskIOModuleInfo, options);
+                    ffPrepareDiskIOModule(options);
+                    ffDiskIOModuleInfo.destroyOptions(options);
                 }
                 break;
 #endif
