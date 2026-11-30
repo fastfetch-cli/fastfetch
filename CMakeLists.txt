@@ -2,10 +2,14 @@ cmake_minimum_required(VERSION 3.21.0) # C_STANDARD C17 and C23
 
 project(fastfetch
     VERSION 2.72.0
-    LANGUAGES C
+    LANGUAGES C CXX
     DESCRIPTION "Fast neofetch-like system information tool"
     HOMEPAGE_URL "https://github.com/fastfetch-cli/fastfetch"
 )
+
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 
 set(PROJECT_LICENSE "MIT license")
 
@@ -132,17 +136,24 @@ if(APPLE)
     option(ENABLE_APPLE_MEMSIZE_USABLE "Use usable memory size as total memory size in Memory module, to match other systems" OFF)
 endif()
 
-# A module is a directory `src/modules/<module>/` that contains `<module>.c`.
+# A module is a directory `src/modules/<module>/` that contains `<module>.c` or `<module>.cpp`.
 # Globbing the sources rather than the directories skips empty directories and
 # other leftovers, and makes `CONFIGURE_DEPENDS` react to added or removed sources.
-file(GLOB FF_MODULE_SRCS CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/src/modules" "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*/*.c")
+file(GLOB FF_MODULE_SRCS CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/src/modules"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*/*.cpp")
 set(FF_MODULE_DIRS "")
+set(FF_MODULE_ENTRY_SRCS "")
 set(FF_MODULE_SRC_DIRS "")
 foreach(FF_MODULE_SRC ${FF_MODULE_SRCS})
     get_filename_component(FF_MODULE_DIR "${FF_MODULE_SRC}" DIRECTORY)
     get_filename_component(FF_MODULE_NAME "${FF_MODULE_SRC}" NAME_WE)
     if("${FF_MODULE_DIR}" STREQUAL "${FF_MODULE_NAME}")
+        if(FF_MODULE_DIR IN_LIST FF_MODULE_DIRS)
+            message(FATAL_ERROR "Module ${FF_MODULE_DIR} has both C and C++ entry sources")
+        endif()
         list(APPEND FF_MODULE_DIRS "${FF_MODULE_DIR}")
+        list(APPEND FF_MODULE_ENTRY_SRCS "src/modules/${FF_MODULE_SRC}")
     endif()
     list(APPEND FF_MODULE_SRC_DIRS "${FF_MODULE_DIR}")
 endforeach()
@@ -151,11 +162,11 @@ unset(FF_MODULE_SRCS)
 # A directory of sources whose name no source carries registers no module at all, and nothing else
 # in the build says so -- the module simply never appears. Reported rather than left to be noticed.
 # Directories are compared rather than sources, so that a module which keeps helper sources next to
-# its own `<module>.c` does not warn about every one of them.
+# its own entry source does not warn about every one of them.
 list(REMOVE_DUPLICATES FF_MODULE_SRC_DIRS)
 foreach(FF_MODULE_DIR ${FF_MODULE_SRC_DIRS})
     if(NOT FF_MODULE_DIR IN_LIST FF_MODULE_DIRS)
-        message(WARNING "src/modules/${FF_MODULE_DIR}/ contains C sources but no ${FF_MODULE_DIR}.c, "
+        message(WARNING "src/modules/${FF_MODULE_DIR}/ contains sources but no ${FF_MODULE_DIR}.c or ${FF_MODULE_DIR}.cpp, "
             "so no module is registered for it. A module directory must hold a source file named after it.")
     endif()
 endforeach()
@@ -239,15 +250,23 @@ endif()
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${WARNING_FLAGS} -Werror=incompatible-pointer-types -Werror=implicit-function-declaration -Werror=int-conversion")
 
-if(WIN32 OR Haiku)
-    enable_language(CXX)
-    if(WIN32)
-        set(CMAKE_CXX_STANDARD 20)
-    else()
-        set(CMAKE_CXX_STANDARD 17)
-    endif()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${WARNING_FLAGS}")
+if(WIN32)
+    set(CMAKE_CXX_STANDARD 20)
+else()
+    set(CMAKE_CXX_STANDARD 17)
 endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${WARNING_FLAGS}")
+if(APPLE)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    set(CMAKE_OBJCXX_FLAGS "${CMAKE_OBJCXX_FLAGS} ${WARNING_FLAGS}")
+endif()
+
+add_compile_options(
+    "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-exceptions>"
+    "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-rtti>"
+)
 
 if(WIN32)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--tsaware -Wl,--build-id")
@@ -260,6 +279,9 @@ if(WIN32)
 elseif(APPLE AND CMAKE_C_COMPILER_ID MATCHES "Clang")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fobjc-arc")
 endif()
+if(APPLE AND CMAKE_OBJCXX_COMPILER_ID MATCHES "Clang")
+    set(CMAKE_OBJCXX_FLAGS "${CMAKE_OBJCXX_FLAGS} -fobjc-arc")
+endif()
 
 set(FASTFETCH_FLAGS_DEBUG "-fno-omit-frame-pointer")
 if(ENABLE_ASAN)
@@ -267,6 +289,10 @@ if(ENABLE_ASAN)
     set(FASTFETCH_FLAGS_DEBUG "${FASTFETCH_FLAGS_DEBUG} -fsanitize=address")
 endif()
 set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} ${FASTFETCH_FLAGS_DEBUG}")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${FASTFETCH_FLAGS_DEBUG}")
+if(APPLE)
+    set(CMAKE_OBJCXX_FLAGS_DEBUG "${CMAKE_OBJCXX_FLAGS_DEBUG} ${FASTFETCH_FLAGS_DEBUG}")
+endif()
 set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} ${FASTFETCH_FLAGS_DEBUG} -fstack-protector-all -fno-delete-null-pointer-checks")
 if(NOT WIN32)
     set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} -rdynamic")
@@ -295,6 +321,9 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel"
     # backtrace() / gdb / perf / crash-dump stack walking in a release binary.
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-asynchronous-unwind-tables")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-asynchronous-unwind-tables")
+    if(APPLE)
+        set(CMAKE_OBJCXX_FLAGS "${CMAKE_OBJCXX_FLAGS} -fno-asynchronous-unwind-tables")
+    endif()
 endif()
 
 #######################
@@ -586,11 +615,7 @@ if(ENABLE_IMAGE_LOGO)
     endif()
 endif()
 
-foreach(FF_MODULE_DIR ${FF_MODULE_DIRS})
-    list(APPEND LIBFASTFETCH_SRC
-        src/modules/${FF_MODULE_DIR}/${FF_MODULE_DIR}.c
-    )
-endforeach()
+list(APPEND LIBFASTFETCH_SRC ${FF_MODULE_ENTRY_SRCS})
 
 if(LINUX)
     list(APPEND LIBFASTFETCH_SRC
@@ -1470,6 +1495,16 @@ if(ENABLE_TRACER)
     else()
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -finstrument-functions -Dinline=\"__attribute__((no_instrument_function)) inline\"")
     endif()
+    foreach(FF_LANG CXX OBJCXX)
+        if(FF_LANG STREQUAL "OBJCXX" AND NOT APPLE)
+            continue()
+        endif()
+        if(CMAKE_${FF_LANG}_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+            set(CMAKE_${FF_LANG}_FLAGS "${CMAKE_${FF_LANG}_FLAGS} -finstrument-functions-after-inlining")
+        else()
+            set(CMAKE_${FF_LANG}_FLAGS "${CMAKE_${FF_LANG}_FLAGS} -finstrument-functions")
+        endif()
+    endforeach()
     if(NOT WIN32)
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -rdynamic")
     elseif(CMAKE_C_COMPILER_ID MATCHES "Clang")
@@ -2190,9 +2225,6 @@ target_link_libraries(libfastfetch
     PRIVATE ${CMAKE_DL_LIBS}
 )
 
-target_compile_options(libfastfetch PUBLIC
-    $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
-
 if(FreeBSD)
     set(CMAKE_REQUIRED_INCLUDES "/usr/local/include" "/usr/include")
 endif()
@@ -2519,6 +2551,23 @@ if (BUILD_TESTS)
         PRIVATE libfastfetch
     )
 
+    add_executable(fastfetch-test-cxx
+        tests/language-cxx.cpp
+    )
+    target_link_libraries(fastfetch-test-cxx PRIVATE libfastfetch)
+
+    if(APPLE)
+        add_executable(fastfetch-test-objcxx tests/language-objcxx.mm)
+        target_link_libraries(fastfetch-test-objcxx PRIVATE "-framework Foundation" "-lobjc")
+    endif()
+
+    get_property(FF_BUILD_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(FF_BUILD_TARGET ${FF_BUILD_TARGETS})
+        if(FF_BUILD_TARGET MATCHES "^fastfetch-test-")
+            set_target_properties(${FF_BUILD_TARGET} PROPERTIES LINKER_LANGUAGE C)
+        endif()
+    endforeach()
+
     enable_testing()
     add_test(NAME test-cache COMMAND fastfetch-test-cache)
     add_test(NAME test-logo COMMAND fastfetch-test-logo)
@@ -2544,6 +2593,10 @@ if (BUILD_TESTS)
     add_test(NAME test-endian-bigendian COMMAND fastfetch-test-endian-bigendian)
     add_test(NAME test-gpu-pci COMMAND fastfetch-test-gpu-pci)
     add_test(NAME test-edid COMMAND fastfetch-test-edid)
+    add_test(NAME test-cxx COMMAND fastfetch-test-cxx)
+    if(APPLE)
+        add_test(NAME test-objcxx COMMAND fastfetch-test-objcxx)
+    endif()
     # A regression in the EDID parser can turn the scan into an infinite loop.
     set_tests_properties(test-edid PROPERTIES TIMEOUT 30)
 endif()

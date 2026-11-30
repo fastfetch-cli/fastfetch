@@ -94,7 +94,7 @@ cmake -DBUILD_TESTS=On -DENABLE_VULKAN=OFF -DENABLE_WAYLAND=OFF -DENABLE_X11=OFF
 
 ### Dependencies
 
-Required: CMake ≥ 3.21 and a C23 compiler (GCC, Clang or MSVC). Everything else is optional.
+Required: CMake ≥ 3.21 and matching GCC or Clang C and C++ compilers. The existing C sources use C23; C++ sources use C++20 on Windows and C++17 elsewhere. Apple builds also require an Objective-C++ compiler with ARC support. Everything else is optional.
 
 Optional dependencies are auto-detected: libpci, libdrm, vulkan, wayland, xcb, xrandr, dbus, sqlite3, rpm, imagemagick{6,7}, chafa, zlib, egl, glx, opencl, freetype, elf, libzfs, and more.
 
@@ -241,16 +241,22 @@ The three dispatch entry points:
 
 ### Build-time module discovery
 
-`CMakeLists.txt:134` globs `src/modules/*/*.c`, keeps only the entries whose file name matches their directory name, and generates a `MODULE_DISABLE_<UPPER>` option for each:
+`CMakeLists.txt` globs `src/modules/*/*.c` and `src/modules/*/*.cpp`, keeps only the entries whose file name matches their directory name, and generates a `MODULE_DISABLE_<UPPER>` option for each:
 
 ```cmake
-file(GLOB FF_MODULE_SRCS CONFIGURE_DEPENDS RELATIVE "..." ".../src/modules/*/*.c")
+file(GLOB FF_MODULE_SRCS CONFIGURE_DEPENDS RELATIVE "..."
+    ".../src/modules/*/*.c" ".../src/modules/*/*.cpp")
 set(FF_MODULE_DIRS "")
+set(FF_MODULE_ENTRY_SRCS "")
 foreach(FF_MODULE_SRC ${FF_MODULE_SRCS})
     get_filename_component(FF_MODULE_DIR "${FF_MODULE_SRC}" DIRECTORY)
     get_filename_component(FF_MODULE_NAME "${FF_MODULE_SRC}" NAME_WE)
     if("${FF_MODULE_DIR}" STREQUAL "${FF_MODULE_NAME}")
+        if(FF_MODULE_DIR IN_LIST FF_MODULE_DIRS)
+            message(FATAL_ERROR "Module ${FF_MODULE_DIR} has both C and C++ entry sources")
+        endif()
         list(APPEND FF_MODULE_DIRS "${FF_MODULE_DIR}")
+        list(APPEND FF_MODULE_ENTRY_SRCS "src/modules/${FF_MODULE_SRC}")
     endif()
 endforeach()
 
@@ -260,24 +266,20 @@ foreach(FF_MODULE_DIR ${FF_MODULE_DIRS})
 endforeach()
 ```
 
-Because the glob matches sources rather than directories, a directory counts as a module only when `src/modules/<name>/<name>.c` exists. Empty directories — which git does not track, so they are easy to leave behind — and stray files are ignored instead of breaking the configure step with `Cannot find source file`.
+Because the glob matches sources rather than directories, a directory counts as a module only when `src/modules/<name>/<name>.c` or `src/modules/<name>/<name>.cpp` exists. Providing both is an error. Empty directories are ignored, and directories with only differently named sources produce a warning.
 
 ### Module sources are discovered automatically
 
-`FF_MODULE_DIRS` also drives the source list (`CMakeLists.txt:516`):
+The discovered entry sources are added to the source list:
 
 ```cmake
-foreach(FF_MODULE_DIR ${FF_MODULE_DIRS})
-    list(APPEND LIBFASTFETCH_SRC
-        src/modules/${FF_MODULE_DIR}/${FF_MODULE_DIR}.c
-    )
-endforeach()
+list(APPEND LIBFASTFETCH_SRC ${FF_MODULE_ENTRY_SRCS})
 ```
 
 Consequences:
 
-- `src/modules/<name>/<name>.c` is compiled as soon as the file exists — **there is no source list to edit for the module layer**.
-- The file name must match the directory name. A directory whose `.c` file is named differently, or has none at all, is silently not a module: a typo therefore shows up as a module missing from `fastfetch --list-modules`, not as a build error.
+- `src/modules/<name>/<name>.c` or `.cpp` is compiled as soon as the file exists — **there is no source list to edit for the module layer**.
+- The file name must match the directory name. A directory with only differently named C or C++ sources is not a module and produces a warning.
 - The glob uses `CONFIGURE_DEPENDS`, so with the Makefile and Ninja generators the build re-evaluates it and re-runs CMake when a module source is added or removed. With other generators, or to be safe, re-run `cmake -B build` explicitly.
 
 Only the module layer is automated. Sources under `src/detection/` and `src/common/impl/` are **not** globbed and must still be listed by hand — see [step 5](#5-add-the-platform-sources-to-cmakeliststxt).
