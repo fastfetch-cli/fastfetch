@@ -1,6 +1,8 @@
 #include "camera.h"
+extern "C" {
 #include "common/debug.h"
 #include "common/io.h"
+}
 
 #include <unistd.h>
 #include <fcntl.h>
@@ -14,7 +16,7 @@
     #define FF_HAVE_LINUX_VIDEODEV2 1
 #endif
 
-const char* ffDetectCamera(FFlist* result) {
+extern "C" const char* ffDetectCamera(ff::FFlist<FFCameraResult>* result) {
 #if FF_HAVE_LINUX_VIDEODEV2
     char path[] = "/dev/videoN";
 
@@ -37,12 +39,15 @@ const char* ffDetectCamera(FFlist* result) {
             continue;
         }
 
-        struct v4l2_format fmt = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE };
+        struct v4l2_format fmt = {};
+        fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
         if (ioctl(fd, VIDIOC_G_FMT, &fmt) < 0) {
             continue;
         }
 
-        FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
+        FFCameraResult* camera = result->add();
+        if (!camera)
+            return "Failed to allocate camera list";
         ffStrbufInitS(&camera->name, (const char*) cap.card);
         ffStrbufInit(&camera->vendor);
         ffStrbufInitS(&camera->id, (const char*) cap.bus_info);

@@ -1,5 +1,7 @@
 #include "camera.h"
+extern "C" {
 #include "common/debug.h"
+}
 
 #include <camera/NdkCameraManager.h>
 #include <camera/NdkCameraMetadata.h>
@@ -40,41 +42,51 @@ static void getMaxStreamSize(const ACameraMetadata* metadata, int32_t format, ui
     }
 }
 
-const char* ffDetectCamera(FFlist* result) {
+extern "C" const char* ffDetectCamera(ff::FFlist<FFCameraResult>* result) {
     // The camera2 NDK and every entry point below were introduced in API 24, which is the API level
     // this build targets, so nothing here is newer than the minimum supported version and
     // common/android/api.h has nothing to guard. That header covers the opposite case: entry points
     // the NDK marks unavailable because they postdate the target, such as AImageDecoder (30) or
     // AMediaCodec_getName (28). It also only ever makes *symbols* weak -- libcamera2ndk.so itself is
     // API 24, so linking it unconditionally in CMakeLists.txt is fine on every supported device.
-    ACameraManager* manager = ACameraManager_create();
-    if (!manager) {
+    struct Manager {
+        ACameraManager* value = ACameraManager_create();
+        ~Manager() { if (value) ACameraManager_delete(value); }
+    } manager;
+    if (!manager.value) {
         FF_DEBUG("ACameraManager_create() failed");
         return "ACameraManager_create() failed";
     }
 
-    ACameraIdList* idList = nullptr;
-    if (ACameraManager_getCameraIdList(manager, &idList) != ACAMERA_OK || !idList) {
+    struct IdList {
+        ACameraIdList* value = nullptr;
+        ~IdList() { if (value) ACameraManager_deleteCameraIdList(value); }
+    } idList;
+    if (ACameraManager_getCameraIdList(manager.value, &idList.value) != ACAMERA_OK || !idList.value) {
         FF_DEBUG("ACameraManager_getCameraIdList() failed");
-        ACameraManager_delete(manager);
         return "ACameraManager_getCameraIdList() failed";
     }
 
-    for (int32_t i = 0; i < idList->numCameras; ++i) {
-        const char* id = idList->cameraIds[i];
+    for (int32_t i = 0; i < idList.value->numCameras; ++i) {
+        const char* id = idList.value->cameraIds[i];
 
-        ACameraMetadata* metadata = nullptr;
-        if (ACameraManager_getCameraCharacteristics(manager, id, &metadata) != ACAMERA_OK || !metadata) {
+        struct Metadata {
+            ACameraMetadata* value = nullptr;
+            ~Metadata() { if (value) ACameraMetadata_free(value); }
+        } metadata;
+        if (ACameraManager_getCameraCharacteristics(manager.value, id, &metadata.value) != ACAMERA_OK || !metadata.value) {
             continue;
         }
 
-        FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
+        FFCameraResult* camera = result->add();
+        if (!camera)
+            return "Failed to allocate camera list";
         ffStrbufInit(&camera->vendor);
         ffStrbufInit(&camera->colorspace);
         ffStrbufInitS(&camera->id, id);
 
         ACameraMetadata_const_entry facing;
-        if (ACameraMetadata_getConstEntry(metadata, ACAMERA_LENS_FACING, &facing) == ACAMERA_OK && facing.type == ACAMERA_TYPE_BYTE && facing.count >= 1) {
+        if (ACameraMetadata_getConstEntry(metadata.value, ACAMERA_LENS_FACING, &facing) == ACAMERA_OK && facing.type == ACAMERA_TYPE_BYTE && facing.count >= 1) {
             switch (facing.data.u8[0]) {
                 case ACAMERA_LENS_FACING_FRONT:
                     ffStrbufInitStatic(&camera->name, "builtin-front");
@@ -94,18 +106,13 @@ const char* ffDetectCamera(FFlist* result) {
         }
 
         camera->width = camera->height = 0;
-        getMaxStreamSize(metadata, FF_ANDROID_PIXEL_FORMAT_JPEG, &camera->width, &camera->height);
+        getMaxStreamSize(metadata.value, FF_ANDROID_PIXEL_FORMAT_JPEG, &camera->width, &camera->height);
         if (camera->width == 0) {
             // Not every camera HAL lists a JPEG format. The largest size of any output format is the
             // same resolution on those devices.
-            getMaxStreamSize(metadata, -1, &camera->width, &camera->height);
+            getMaxStreamSize(metadata.value, -1, &camera->width, &camera->height);
         }
-
-        ACameraMetadata_free(metadata);
     }
-
-    ACameraManager_deleteCameraIdList(idList);
-    ACameraManager_delete(manager);
 
     return nullptr;
 }

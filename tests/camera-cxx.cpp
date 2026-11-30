@@ -1,25 +1,44 @@
 extern "C" {
 #include "fastfetch.h"
-#include "detection/camera/camera.h"
 #include "modules/camera/camera.h"
 }
+#include "detection/camera/camera.h"
 
-enum class Detection { Devices, Empty, Error };
+enum class Detection { Devices, Empty, Error, PartialError };
 static Detection detection;
+static void* ownedName;
+static unsigned freedNames;
 
-extern "C" const char* __wrap_ffDetectCamera(FFlist* result) {
+extern "C" void __real_free(void* ptr);
+extern "C" void __wrap_free(void* ptr) {
+    if (ptr && ptr == ownedName) {
+        ownedName = nullptr;
+        ++freedNames;
+    }
+    __real_free(ptr);
+}
+extern "C" const char* __wrap_ffDetectCamera(ff::FFlist<FFCameraResult>* result) {
     if (detection == Detection::Error)
         return "Camera test error";
     if (detection == Detection::Empty)
         return nullptr;
 
-    FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
-    camera->name = ffStrbufCreateStatic("Test Camera");
+    FFCameraResult* camera = result->add();
+    if (!camera)
+        return "Failed to allocate camera list";
+    camera->name = detection == Detection::PartialError
+        ? ffStrbufCreateS("Test Camera") : ffStrbufCreateStatic("Test Camera");
     camera->vendor = ffStrbufCreateStatic("Test Vendor");
     camera->id = ffStrbufCreateStatic("test-id");
     camera->colorspace = ffStrbufCreateStatic("sRGB");
     camera->width = 1920;
     camera->height = 1080;
+    if (detection == Detection::PartialError) {
+        if (!camera->name.allocated)
+            return "Failed to allocate test name";
+        ownedName = camera->name.chars;
+        return "Camera test error";
+    }
     return nullptr;
 }
 
@@ -44,6 +63,8 @@ int main(int argc, char** argv) {
         detection = Detection::Empty;
     else if (argc > 1 && strcmp(argv[1], "--error") == 0)
         detection = Detection::Error;
+    else if (argc > 1 && strcmp(argv[1], "--partial-error") == 0)
+        detection = Detection::PartialError;
 
     instance.config.display.pipe = true;
     instance.config.display.keyType = FF_MODULE_KEY_TYPE_NONE;
@@ -79,9 +100,13 @@ int main(int argc, char** argv) {
 
     bool jsonSuccess = ffCameraModuleInfo.generateJsonResult(options.storage, doc.doc, resultObj);
     yyjson_mut_val* results = yyjson_mut_obj_get(resultObj, "result");
-    if (detection == Detection::Error) {
+    if (detection == Detection::Error || detection == Detection::PartialError) {
         if (jsonSuccess || !equalJsonString(yyjson_mut_obj_get(resultObj, "error"), "Camera test error")) {
             fputs("Incorrect Camera JSON error\n", stderr);
+            return 1;
+        }
+        if (detection == Detection::PartialError && (ownedName || freedNames != 1)) {
+            fputs("Camera JSON did not release a partial result\n", stderr);
             return 1;
         }
     } else if (!jsonSuccess || !yyjson_mut_is_arr(results) ||
@@ -102,5 +127,9 @@ int main(int argc, char** argv) {
     }
 
     bool success = ffCameraModuleInfo.printModule(options.storage);
+    if (detection == Detection::PartialError && (ownedName || freedNames != 2)) {
+        fputs("Camera printing did not release a partial result\n", stderr);
+        return 1;
+    }
     return success == (detection == Detection::Devices) ? 0 : 1;
 }

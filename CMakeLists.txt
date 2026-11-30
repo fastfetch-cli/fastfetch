@@ -704,7 +704,7 @@ if(LINUX)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_linux.c
+        src/detection/camera/camera_linux.cpp
     )
 elseif(ANDROID)
     list(APPEND LIBFASTFETCH_SRC
@@ -796,7 +796,7 @@ elseif(ANDROID)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_android.c
+        src/detection/camera/camera_android.cpp
     )
 elseif(FreeBSD)
     list(APPEND LIBFASTFETCH_SRC
@@ -879,7 +879,7 @@ elseif(FreeBSD)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_linux.c
+        src/detection/camera/camera_linux.cpp
     )
     if(DragonFly)
         list(APPEND LIBFASTFETCH_SRC
@@ -979,7 +979,7 @@ elseif(NetBSD)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_linux.c
+        src/detection/camera/camera_linux.cpp
     )
 elseif(OpenBSD)
     list(APPEND LIBFASTFETCH_SRC
@@ -1067,7 +1067,7 @@ elseif(OpenBSD)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_linux.c
+        src/detection/camera/camera_linux.cpp
     )
 elseif(APPLE)
     list(APPEND LIBFASTFETCH_SRC
@@ -1137,7 +1137,7 @@ elseif(APPLE)
         src/detection/wm/wm_apple.m
         src/detection/de/de_nosupport.c
         src/detection/wmtheme/wmtheme_apple.c
-        src/detection/camera/camera_apple.m
+        src/detection/camera/camera_apple.mm
     )
     if(ENABLE_IMAGE_LOGO)
         list(APPEND LIBFASTFETCH_SRC
@@ -1328,7 +1328,7 @@ elseif(SunOS)
         src/detection/wm/wm_nosupport.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_nosupport.c
+        src/detection/camera/camera_nosupport.cpp
     )
 elseif(Haiku)
     list(APPEND LIBFASTFETCH_SRC
@@ -1399,7 +1399,7 @@ elseif(Haiku)
         src/detection/wm/wm_nosupport.c
         src/detection/de/de_nosupport.c
         src/detection/wmtheme/wmtheme_haiku.cpp
-        src/detection/camera/camera_nosupport.c
+        src/detection/camera/camera_nosupport.cpp
     )
     set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_REQUIRED_LIBRARIES} bsd)
     check_function_exists(getloadavg HAVE_GETLOADAVG)
@@ -1485,7 +1485,7 @@ elseif(GNU)
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_nosupport.c
+        src/detection/camera/camera_nosupport.cpp
    )
 endif()
 
@@ -2181,7 +2181,7 @@ elseif(ANDROID)
     # not the symbol, so it would send the call straight through a NULL pointer on every device new
     # enough to pass the guard.
     #
-    # camera_android.c is deliberately not in this list. The camera2 NDK is a *library* that starts at
+    # camera_android.cpp is deliberately not in this list. The camera2 NDK is a *library* that starts at
     # API 24, and a weak reference weakens the symbol, never the library: DT_NEEDED would still name
     # libcamera2ndk.so, and a device below API 24 would fail to load fastfetch at all. The NDK's guide
     # is explicit that there is no such thing as a weak library reference, and that dlopen is the only
@@ -2577,7 +2577,7 @@ if (BUILD_TESTS)
         target_link_options(fastfetch-test-codec-cxx PRIVATE -Wl,--wrap=ffDetectCodec -Wl,--wrap=malloc)
         add_executable(fastfetch-test-camera-cxx tests/camera-cxx.cpp)
         target_link_libraries(fastfetch-test-camera-cxx PRIVATE libfastfetch)
-        target_link_options(fastfetch-test-camera-cxx PRIVATE -Wl,--wrap=ffDetectCamera)
+        target_link_options(fastfetch-test-camera-cxx PRIVATE -Wl,--wrap=ffDetectCamera -Wl,--wrap=free)
     endif()
 
     add_library(list-cxx-invalid-nontrivial OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
@@ -2642,7 +2642,7 @@ if (BUILD_TESTS)
             COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
         add_test(NAME test-codec-cxx-allocation-failure
             COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -DFAIL_ALLOC=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
-        foreach(MODE IN ITEMS devices empty error)
+        foreach(MODE IN ITEMS devices empty error partial-error)
             add_test(NAME test-camera-cxx-${MODE}
                 COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-camera-cxx> -DMODE=${MODE} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/camera-cxx.cmake)
         endforeach()

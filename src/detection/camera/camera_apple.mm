@@ -1,5 +1,7 @@
 #include "camera.h"
+extern "C" {
 #include "common/io.h"
+}
 
 #import <AVFoundation/AVCaptureDevice.h>
 
@@ -11,7 +13,7 @@
 [[clang::weak_import]] AVF_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeExternal;
 #endif
 
-const char* ffDetectCamera(FFlist* result)
+extern "C" const char* ffDetectCamera(ff::FFlist<FFCameraResult>* result)
 {
     #ifdef MAC_OS_X_VERSION_10_15
     FF_SUPPRESS_IO(); // #822
@@ -33,7 +35,9 @@ const char* ffDetectCamera(FFlist* result)
 
     for (AVCaptureDevice* device in session.devices)
     {
-        FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
+        FFCameraResult* camera = result->add();
+        if (!camera)
+            return "Failed to allocate camera list";
         ffStrbufInitS(&camera->name, device.localizedName.UTF8String);
         ffStrbufInitS(&camera->vendor, device.manufacturer.UTF8String);
         ffStrbufInitS(&camera->id, device.uniqueID.UTF8String);

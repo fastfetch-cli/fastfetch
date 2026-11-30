@@ -1,5 +1,5 @@
-extern "C" {
 #include "camera.h"
+extern "C" {
 #include "common/debug.h"
 #include "common/library.h"
 #include "common/windows/com.h"
@@ -11,7 +11,7 @@ extern "C" {
 #include <mfapi.h>
 #include <mfidl.h>
 
-extern "C" const char* ffDetectCamera([[maybe_unused]] FFlist* result) {
+extern "C" const char* ffDetectCamera(ff::FFlist<FFCameraResult>* result) {
     FF_LIBRARY_LOAD_MESSAGE(mfplat, "mfplat" FF_LIBRARY_EXTENSION, 1)
     FF_LIBRARY_LOAD_SYMBOL_MESSAGE(mfplat, MFCreateAttributes)
     FF_LIBRARY_LOAD_MESSAGE(mf, "mf" FF_LIBRARY_EXTENSION, 1)
@@ -37,17 +37,24 @@ extern "C" const char* ffDetectCamera([[maybe_unused]] FFlist* result) {
         return "SetGUID(MF_*) failed";
     }
 
-    IMFActivate** devices = nullptr;
-    uint32_t count;
+    struct Devices {
+        IMFActivate** data = nullptr;
+        uint32_t count = 0;
+        ~Devices() {
+            for (uint32_t i = 0; i < count; ++i)
+                data[i]->Release();
+            CoTaskMemFree(data);
+        }
+    } devices;
 
-    hr = ffMFEnumDeviceSources(attrs, &devices, &count);
+    hr = ffMFEnumDeviceSources(attrs, &devices.data, &devices.count);
     if (FAILED(hr)) {
         FF_DEBUG("MFEnumDeviceSources() failed: %s", ffDebugHResult(hr));
         return "MFEnumDeviceSources() failed";
     }
 
-    for (uint32_t i = 0; i < count; i++) {
-        FF_AUTO_RELEASE_COM_OBJECT IMFActivate* device = devices[i];
+    for (uint32_t i = 0; i < devices.count; i++) {
+        IMFActivate* device = devices.data[i];
 
         wchar_t buffer[256];
         uint32_t length = 0;
@@ -55,7 +62,9 @@ extern "C" const char* ffDetectCamera([[maybe_unused]] FFlist* result) {
             continue;
         }
 
-        FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
+        FFCameraResult* camera = result->add();
+        if (!camera)
+            return "Failed to allocate camera list";
         ffStrbufInitNWS(&camera->name, length, buffer);
         ffStrbufInit(&camera->colorspace);
         ffStrbufInit(&camera->vendor);
@@ -151,10 +160,6 @@ extern "C" const char* ffDetectCamera([[maybe_unused]] FFlist* result) {
             MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &camera->width, &camera->height);
             break;
         }
-    }
-
-    if (devices) {
-        CoTaskMemFree(devices);
     }
 
     return nullptr;

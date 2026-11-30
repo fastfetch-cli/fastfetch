@@ -1,7 +1,9 @@
 #pragma once
 
+extern "C" {
 #include "fastfetch.h"
-#include "modules/camera/option.h"
+}
+#include "common/FFlist.hpp"
 
 typedef struct FFCameraResult {
     FFstrbuf name;
@@ -12,4 +14,4 @@ typedef struct FFCameraResult {
     uint32_t height;
 } FFCameraResult;
 
-const char* ffDetectCamera(FFlist* result /* list of FFCameraResult */);
+extern "C" const char* ffDetectCamera(ff::FFlist<FFCameraResult>* result);
