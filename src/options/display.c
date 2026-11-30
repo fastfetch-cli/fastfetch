@@ -831,7 +831,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
                                                                                       {},
                                                                                   });
         } else if (ffStrEqualsIgnCase(subkey, "ndigits")) {
-            options->tempNdigits = (uint8_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > 9) {
+                fprintf(stderr, "Error: %s must be between 0 and 9\n", key);
+                exit(479);
+            }
+            options->tempNdigits = (uint8_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "color-green")) {
             ffOptionParseColor(value, &options->tempColorGreen);
         } else if (ffStrEqualsIgnCase(subkey, "color-yellow")) {
@@ -853,7 +858,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
         if (ffStrEqualsIgnCase(subkey, "type")) {
             options->percentType = (uint8_t) ffOptionParseUInt32(key, value);
         } else if (ffStrEqualsIgnCase(subkey, "ndigits")) {
-            options->percentNdigits = (uint8_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > 9) {
+                fprintf(stderr, "Error: %s must be between 0 and 9\n", key);
+                exit(479);
+            }
+            options->percentNdigits = (uint8_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "color-green")) {
             ffOptionParseColor(value, &options->percentColorGreen);
         } else if (ffStrEqualsIgnCase(subkey, "color-yellow")) {
@@ -873,7 +883,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
             return false;
         }
     } else if (ffStrEqualsIgnCase(key, "--fraction-ndigits")) {
-        options->fractionNdigits = (int8_t) ffOptionParseInt32(key, value);
+        int32_t num = ffOptionParseInt32(key, value);
+        if (num < -1 || num > 9) {
+            fprintf(stderr, "Error: %s must be between -1 and 9\n", key);
+            exit(479);
+        }
+        options->fractionNdigits = (int8_t) num;
     } else if (ffStrEqualsIgnCase(key, "--fraction-trailing-zeros")) {
         options->fractionTrailingZeros = (FFFractionTrailingZerosType) ffOptionParseEnum(key, value, (FFKeyValuePair[]) {
                                                                                                          { "default", FF_FRACTION_TRAILING_ZEROS_TYPE_DEFAULT },
@@ -917,7 +932,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
     } else if (ffStrStartsWithIgnCase(key, "--freq-")) {
         const char* subkey = key + strlen("--freq-");
         if (ffStrEqualsIgnCase(subkey, "ndigits")) {
-            options->freqNdigits = (int8_t) ffOptionParseInt32(key, value);
+            int32_t num = ffOptionParseInt32(key, value);
+            if (num < -1 || num > 9) {
+                fprintf(stderr, "Error: %s must be between -1 and 9\n", key);
+                exit(479);
+            }
+            options->freqNdigits = (int8_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "space-before-unit")) {
             options->freqSpaceBeforeUnit = (FFSpaceBeforeUnitType) ffOptionParseEnum(key, value, (FFKeyValuePair[]) {
                                                                                                      { "default", FF_SPACE_BEFORE_UNIT_DEFAULT },
