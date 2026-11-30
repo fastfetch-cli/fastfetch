@@ -18,7 +18,7 @@
 
 typedef struct FFRegValueArg {
     FFArgType type;
-    const void* value;
+    void* value;
     const wchar_t* name;
 } FFRegValueArg;
 
@@ -36,34 +36,18 @@ static inline bool ffRegOpenKeyForRead(HKEY hRootKey, const wchar_t* subKeyW, HA
 }
 
 static inline bool ffRegReadStrbuf(HANDLE hKey, const wchar_t* valueNameW, FFstrbuf* result, FFstrbuf* error) {
-    return ffRegReadValue(hKey, &(FFRegValueArg) {
-                                    .type = FF_ARG_TYPE_STRBUF,
-                                    .value = result,
-                                    .name = valueNameW,
-                                },
-        error);
+    const FFRegValueArg arg = {FF_ARG_TYPE_STRBUF, result, valueNameW};
+    return ffRegReadValue(hKey, &arg, error);
 }
 static inline bool ffRegReadUint(HANDLE hKey, const wchar_t* valueNameW, uint32_t* result, FFstrbuf* error) {
-    return ffRegReadValue(hKey, &(FFRegValueArg) {
-                                    .type = FF_ARG_TYPE_UINT,
-                                    .value = result,
-                                    .name = valueNameW,
-                                },
-        error);
+    const FFRegValueArg arg = {FF_ARG_TYPE_UINT, result, valueNameW};
+    return ffRegReadValue(hKey, &arg, error);
 }
 static inline bool ffRegReadUint64(HANDLE hKey, const wchar_t* valueNameW, uint64_t* result, FFstrbuf* error) {
-    return ffRegReadValue(hKey, &(FFRegValueArg) {
-                                    .type = FF_ARG_TYPE_UINT64,
-                                    .value = result,
-                                    .name = valueNameW,
-                                },
-        error);
+    const FFRegValueArg arg = {FF_ARG_TYPE_UINT64, result, valueNameW};
+    return ffRegReadValue(hKey, &arg, error);
 }
 static inline bool ffRegReadData(HANDLE hKey, const wchar_t* valueNameW, FFArgBuffer* buffer, FFstrbuf* error) {
-    return ffRegReadValue(hKey, &(FFRegValueArg) {
-                                    .type = FF_ARG_TYPE_BUFFER,
-                                    .value = buffer,
-                                    .name = valueNameW,
-                                },
-        error);
+    const FFRegValueArg arg = {FF_ARG_TYPE_BUFFER, buffer, valueNameW};
+    return ffRegReadValue(hKey, &arg, error);
 }

@@ -1,7 +1,9 @@
+extern "C" {
 #include "font.h"
 #include "common/debug.h"
 #include "common/windows/unicode.h"
-#include "common/windows/registry.h"
+}
+#include "common/windows/registry.hpp"
 
 #include <windows.h>
 
@@ -21,7 +23,7 @@ static void generateString(FFFontResult* font) {
     ffStrbufAppendC(&font->display, ']');
 }
 
-const char* ffDetectFontImpl(FFFontResult* result) {
+extern "C" const char* ffDetectFontImpl(FFFontResult* result) {
     FF_AUTO_CLOSE_FD HANDLE hKey = nullptr;
     if (!ffRegOpenKeyForRead(HKEY_CURRENT_USER, L"Control Panel\\Desktop\\WindowMetrics", &hKey, nullptr)) {
         FF_DEBUG("ffRegOpenKeyForRead(Control Panel\\Desktop\\WindowMetrics) failed");
@@ -30,19 +32,19 @@ const char* ffDetectFontImpl(FFFontResult* result) {
 
     LOGFONTW fonts[4];
     FFArgBuffer fontBuffers[4] = {
-        { .data = &fonts[0], .length = sizeof(fonts[0]) },
-        { .data = &fonts[1], .length = sizeof(fonts[1]) },
-        { .data = &fonts[2], .length = sizeof(fonts[2]) },
-        { .data = &fonts[3], .length = sizeof(fonts[3]) },
+        { &fonts[0], sizeof(fonts[0]) },
+        { &fonts[1], sizeof(fonts[1]) },
+        { &fonts[2], sizeof(fonts[2]) },
+        { &fonts[3], sizeof(fonts[3]) },
     };
 
-    if (!ffRegReadValues(hKey, 4, (FFRegValueArg[]) {
-                                      FF_ARG(fontBuffers[0], L"CaptionFont"),
-                                      FF_ARG(fontBuffers[1], L"MenuFont"),
-                                      FF_ARG(fontBuffers[2], L"MessageFont"),
-                                      FF_ARG(fontBuffers[3], L"StatusFont"),
-                                  },
-            nullptr)) {
+    const FFRegValueArg args[] = {
+        ffRegArg(fontBuffers[0], L"CaptionFont"),
+        ffRegArg(fontBuffers[1], L"MenuFont"),
+        ffRegArg(fontBuffers[2], L"MessageFont"),
+        ffRegArg(fontBuffers[3], L"StatusFont"),
+    };
+    if (!ffRegReadValues(hKey, ARRAY_SIZE(args), args, nullptr)) {
         FF_DEBUG("ffRegReadValues(CaptionFont/MenuFont/MessageFont/StatusFont) failed");
         return "ffRegReadValues(HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics) failed";
     }

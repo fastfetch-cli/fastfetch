@@ -18,8 +18,13 @@ void ffPrintLogoAndKey(const char* moduleName, uint32_t moduleIndex, const FFMod
 // Same for `moduleArgs`; `numArgs` / `arguments` are only read when `moduleArgs` is non-null, so
 // `arguments` is not `nonnull(6)` either. At least one caller discards the result, so not `nodiscard`.
 bool ffPrintFormat(const char* moduleName, uint32_t moduleIndex, const FFModuleArgs* moduleArgs, FFPrintType printType, uint32_t numArgs, const FFformatarg* arguments);
+#ifdef __cplusplus
+#define FF_PRINT_FORMAT_CHECKED(moduleName, moduleIndex, moduleArgs, printType, arguments) \
+    ffPrintFormat((moduleName), (moduleIndex), (moduleArgs), (printType), ARRAY_SIZE(arguments), (arguments));
+#else
 #define FF_PRINT_FORMAT_CHECKED(moduleName, moduleIndex, moduleArgs, printType, arguments) \
     ffPrintFormat((moduleName), (moduleIndex), (moduleArgs), (printType), (sizeof(arguments) / sizeof(*arguments)), (arguments));
+#endif
 // `moduleName` / `moduleArgs` are forwarded to ffPrintLogoAndKey, which accepts null for both;
 // only `message` is dereferenced here (by `vprintf`).
 [[gnu::format(printf, 5, 6), gnu::nonnull(5)]] void ffPrintError(const char* moduleName, uint32_t moduleIndex, const FFModuleArgs* moduleArgs, FFPrintType printType, const char* message, ...);

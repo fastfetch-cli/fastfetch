@@ -1199,7 +1199,7 @@ elseif(WIN32)
         src/detection/diskio/diskio_windows.c
         src/detection/displayserver/displayserver_windows.c
         src/detection/dns/dns_windows.c
-        src/detection/font/font_windows.c
+        src/detection/font/font_windows.cpp
         src/detection/gpu/gpu_windows.c
         src/detection/gpu/gpu_windows.cpp
         src/detection/host/host_windows.c
@@ -2562,6 +2562,12 @@ if (BUILD_TESTS)
     target_link_libraries(fastfetch-test-endian-cxx PRIVATE libfastfetch)
     add_executable(fastfetch-test-endian-cxx-bigendian tests/endian-cxx-bigendian.cpp)
     target_link_libraries(fastfetch-test-endian-cxx-bigendian PRIVATE libfastfetch)
+    add_executable(fastfetch-test-format-cxx tests/format-cxx.cpp)
+    target_link_libraries(fastfetch-test-format-cxx PRIVATE libfastfetch)
+    if(WIN32)
+        add_executable(fastfetch-test-registry-cxx tests/registry-cxx.cpp)
+        target_link_libraries(fastfetch-test-registry-cxx PRIVATE libfastfetch)
+    endif()
 
     add_library(list-cxx-invalid-nontrivial OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
     target_include_directories(list-cxx-invalid-nontrivial PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -2610,6 +2616,10 @@ if (BUILD_TESTS)
     add_test(NAME test-list-cxx COMMAND fastfetch-test-list-cxx)
     add_test(NAME test-endian-cxx COMMAND fastfetch-test-endian-cxx)
     add_test(NAME test-endian-cxx-bigendian COMMAND fastfetch-test-endian-cxx-bigendian)
+    add_test(NAME test-format-cxx COMMAND fastfetch-test-format-cxx)
+    if(WIN32)
+        add_test(NAME test-registry-cxx COMMAND fastfetch-test-registry-cxx)
+    endif()
     add_test(NAME test-list-cxx-nontrivial
         COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
     add_test(NAME test-list-cxx-overaligned
