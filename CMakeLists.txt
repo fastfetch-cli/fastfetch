@@ -1175,6 +1175,7 @@ elseif(WIN32)
         src/common/windows/folders.c
         src/common/windows/glob.c
         src/common/windows/registry.c
+        src/common/windows/registry_list.cpp
         src/common/windows/unicode.c
         src/common/windows/variant.cpp
         src/common/windows/winrt.cpp
@@ -2567,6 +2568,7 @@ if (BUILD_TESTS)
     if(WIN32)
         add_executable(fastfetch-test-registry-cxx tests/registry-cxx.cpp)
         target_link_libraries(fastfetch-test-registry-cxx PRIVATE libfastfetch)
+        target_link_options(fastfetch-test-registry-cxx PRIVATE -Wl,--wrap=malloc -Wl,--wrap=free)
         add_executable(fastfetch-test-codec-cxx tests/codec-cxx.cpp)
         target_link_libraries(fastfetch-test-codec-cxx PRIVATE libfastfetch)
         target_link_options(fastfetch-test-codec-cxx PRIVATE -Wl,--wrap=ffDetectCodec -Wl,--wrap=malloc)

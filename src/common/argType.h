@@ -24,6 +24,7 @@ typedef enum FFArgType: uint8_t {
     FF_ARG_TYPE_LIST,
     FF_ARG_TYPE_BOOL,
     FF_ARG_TYPE_BUFFER,
+    FF_ARG_TYPE_CXX_STRBUF_LIST,
 } FFArgType;
 
 #define FF_ARG(variable, var_name) { _Generic((variable),                                   \

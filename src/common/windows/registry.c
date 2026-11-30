@@ -1,4 +1,5 @@
 #include "registry.h"
+#include "registry_internal.h"
 #include "unicode.h"
 #include "common/mallocHelper.h"
 #include "common/debug.h"
@@ -190,6 +191,12 @@ static bool processRegValue(const FFRegValueArg* arg, const ULONG regType, const
             }
             break;
         }
+
+        case FF_ARG_TYPE_CXX_STRBUF_LIST:
+            if (regType != REG_MULTI_SZ) {
+                goto type_mismatch;
+            }
+            return ffRegSetCxxStringList(arg->value, regData, regDataLen, error);
 
         case FF_ARG_TYPE_BUFFER: {
             FFArgBuffer* buffer = (FFArgBuffer*) arg->value;
