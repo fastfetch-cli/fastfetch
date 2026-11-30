@@ -11,7 +11,7 @@
 #define FF_UDEV_MEMORY_DEVICE_PREFIX "E:MEMORY_DEVICE_"
 #define FF_UDEV_MAX_MEMORY_DEVICES 256
 
-static void ffUdevResultAdd(FFlist* result) {
+static void udevResultAdd(FFlist* result) {
     *FF_LIST_ADD(FFPhysicalMemoryResult, *result) = (FFPhysicalMemoryResult){
         // Doubles as parse-time state: absent PRESENT / SIZE means "present, unknown
         // size", so it starts true and is only ever cleared by PRESENT=0 or SIZE=0.
@@ -25,7 +25,7 @@ static void ffUdevResultAdd(FFlist* result) {
     };
 }
 
-static void ffUdevResultDestroy(FFPhysicalMemoryResult* device) {
+static void udevResultDestroy(FFPhysicalMemoryResult* device) {
     ffStrbufDestroy(&device->type);
     ffStrbufDestroy(&device->formFactor);
     ffStrbufDestroy(&device->locator);
@@ -36,7 +36,7 @@ static void ffUdevResultDestroy(FFPhysicalMemoryResult* device) {
 
 // udev hex-escapes characters that are not allowed in property values (\xHH).
 // Also drop the placeholder strings ("Unknown", "0x0000...", "<OUT OF SPEC>", ...).
-static void ffUdevSetString(FFstrbuf* strbuf, const char* value) {
+static void udevSetString(FFstrbuf* strbuf, const char* value) {
     ffStrbufSetS(strbuf, value);
     ffStrbufDecodeHexEscapeSequences(strbuf);
     // Older systemd versions print an empty value, newer ones "<OUT OF SPEC>".
@@ -49,9 +49,9 @@ static void ffUdevSetString(FFstrbuf* strbuf, const char* value) {
 // `locator` is the "bank/device" join, but the two properties arrive in no guaranteed
 // order. Prepending the bank and appending the device yields the same result either way.
 // systemd emits each property at most once per device.
-static void ffUdevAppendLocator(FFPhysicalMemoryResult* device, const char* value, bool bank) {
+static void udevAppendLocator(FFPhysicalMemoryResult* device, const char* value, bool bank) {
     FF_STRBUF_AUTO_DESTROY part = ffStrbufCreate();
-    ffUdevSetString(&part, value);
+    udevSetString(&part, value);
     if (part.length == 0) {
         return;
     }
@@ -74,7 +74,7 @@ static void ffUdevAppendLocator(FFPhysicalMemoryResult* device, const char* valu
 // name, or nullptr when the line is unrelated or has an out-of-range device index.
 // The mere presence of such a line means the udev database describes the memory devices
 // completely, whether or not its field is recognized or its value is a placeholder.
-static const char* ffUdevParseHeader(char* line, uint32_t* index, const char** value) {
+static const char* udevParseHeader(char* line, uint32_t* index, const char** value) {
     if (!ffStrStartsWith(line, FF_UDEV_MEMORY_DEVICE_PREFIX)) {
         return nullptr;
     }
@@ -113,9 +113,9 @@ static bool ffDetectPhysicalMemoryFromUdev(FFPhysicalMemoryOptions* options, FFl
     // without a staging list, a comparator or any result copying. FFstrbuf holds no
     // pointer into itself, so FF_LIST_ADD may relocate existing entries freely.
     // Sparse indices leave placeholder entries behind; they are removed below.
-    bool seen[FF_UDEV_MAX_MEMORY_DEVICES] = { false };
-    uint16_t totalWidths[FF_UDEV_MAX_MEMORY_DEVICES] = { 0 };
-    uint16_t dataWidths[FF_UDEV_MAX_MEMORY_DEVICES] = { 0 };
+    bool seen[FF_UDEV_MAX_MEMORY_DEVICES] = {};
+    uint16_t totalWidths[FF_UDEV_MAX_MEMORY_DEVICES] = {};
+    uint16_t dataWidths[FF_UDEV_MAX_MEMORY_DEVICES] = {};
     const uint32_t base = result->length;
     bool found = false;
 
@@ -129,16 +129,15 @@ static bool ffDetectPhysicalMemoryFromUdev(FFPhysicalMemoryOptions* options, FFl
 
         uint32_t index;
         const char* value;
-        const char* field = ffUdevParseHeader(line, &index, &value);
+        const char* field = udevParseHeader(line, &index, &value);
         if (!field) {
             continue;
         }
 
         while (base + index >= result->length) {
-            ffUdevResultAdd(result);
+            udevResultAdd(result);
         }
         found = true;
-        seen[index] = true;
         FFPhysicalMemoryResult* device = FF_LIST_GET(FFPhysicalMemoryResult, *result, base + index);
 
         if (ffStrEquals(field, "SIZE")) {
@@ -146,6 +145,7 @@ static bool ffDetectPhysicalMemoryFromUdev(FFPhysicalMemoryOptions* options, FFl
             if (device->size == 0) {
                 device->installed = false;
             }
+            seen[index] = true;
         } else if (ffStrEquals(field, "PRESENT")) {
             if (strtoul(value, nullptr, 10) == 0) {
                 device->installed = false;
@@ -159,19 +159,19 @@ static bool ffDetectPhysicalMemoryFromUdev(FFPhysicalMemoryOptions* options, FFl
         } else if (ffStrEquals(field, "CONFIGURED_SPEED_MTS")) {
             device->runningSpeed = (uint32_t) strtoul(value, nullptr, 10);
         } else if (ffStrEquals(field, "FORM_FACTOR")) {
-            ffUdevSetString(&device->formFactor, value);
+            udevSetString(&device->formFactor, value);
         } else if (ffStrEquals(field, "BANK_LOCATOR")) {
-            ffUdevAppendLocator(device, value, true);
+            udevAppendLocator(device, value, true);
         } else if (ffStrEquals(field, "LOCATOR")) {
-            ffUdevAppendLocator(device, value, false);
+            udevAppendLocator(device, value, false);
         } else if (ffStrEquals(field, "TYPE")) {
-            ffUdevSetString(&device->type, value);
+            udevSetString(&device->type, value);
         } else if (ffStrEquals(field, "MANUFACTURER")) {
-            ffUdevSetString(&device->vendor, value);
+            udevSetString(&device->vendor, value);
         } else if (ffStrEquals(field, "SERIAL_NUMBER")) {
-            ffUdevSetString(&device->serial, value);
+            udevSetString(&device->serial, value);
         } else if (ffStrEquals(field, "PART_NUMBER")) {
-            ffUdevSetString(&device->partNumber, value);
+            udevSetString(&device->partNumber, value);
         }
     }
 
@@ -186,7 +186,7 @@ static bool ffDetectPhysicalMemoryFromUdev(FFPhysicalMemoryOptions* options, FFl
     for (uint32_t index = 0; i < result->length; ++index) {
         FFPhysicalMemoryResult* device = FF_LIST_GET(FFPhysicalMemoryResult, *result, i);
         if (!seen[index] || (!device->installed && !options->showEmptySlots)) {
-            ffUdevResultDestroy(device);
+            udevResultDestroy(device);
             FF_LIST_REMOVE_AT(FFPhysicalMemoryResult, *result, i);
             continue;
         }
