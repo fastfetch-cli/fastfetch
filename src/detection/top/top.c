@@ -147,8 +147,8 @@ const char* ffDetectTopProcesses(FFTopOptions* options, FFlist* result) {
             FFTopProcessResult* item = FF_LIST_ADD(FFTopProcessResult, *result);
             item->pid = newItem->pid;
             item->memBytes = newItem->memBytes;
-            item->bytesRead = (newItem->bytesRead - oldItem->bytesRead) * 1000u / (uint64_t) elapsed;
-            item->bytesWritten = (newItem->bytesWritten - oldItem->bytesWritten) * 1000u / (uint64_t) elapsed;
+            item->bytesRead = (uint64_t) ((double) ((newItem->bytesRead - oldItem->bytesRead) * 1000u) / elapsed + .5);
+            item->bytesWritten = (uint64_t) ((double) ((newItem->bytesWritten - oldItem->bytesWritten) * 1000u) / elapsed + .5);
             item->cpuPercent = (double) (newItem->cpuTime - oldItem->cpuTime) / elapsed * 100.0;
             item->startTime = newItem->startTime;
             item->threads = newItem->threads;
