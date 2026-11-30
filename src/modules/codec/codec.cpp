@@ -1,7 +1,10 @@
+extern "C" {
 #include "common/printing.h"
 #include "common/jsonconfig.h"
 #include "detection/codec/codec.h"
 #include "modules/codec/codec.h"
+}
+#include "common/format.hpp"
 
 static const char* ffCodecTypeToString(FFCodecType type) {
     switch (type) {
@@ -47,7 +50,7 @@ static const char* ffCodecTypeToString(FFCodecType type) {
     }
 }
 
-static void printCodecLine(const FFCodecOptions* options, uint8_t index, FFstrbuf* gpu, const char* direction, FFCodecType types, const char* platformApi) {
+static bool printCodecLine(const FFCodecOptions* options, uint8_t index, FFstrbuf* gpu, const char* direction, FFCodecType types, const char* platformApi) {
     FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
     if (options->moduleArgs.key.length == 0) {
         if (gpu->length > 0) {
@@ -56,44 +59,55 @@ static void printCodecLine(const FFCodecOptions* options, uint8_t index, FFstrbu
             ffStrbufSetF(&key, "%s (%s)", FF_MODULE_GET_DISPLAY_NAME(Codec), direction);
         }
     } else {
-        FF_PARSE_FORMAT_STRING_CHECKED(&key, &options->moduleArgs.key, ((FFformatarg[]){
-                                                                           FF_ARG(index, "index"),
-                                                                           FF_ARG(*gpu, "gpu"),
-                                                                           FF_ARG(direction, "direction"),
-                                                                           FF_ARG(options->moduleArgs.keyIcon, "icon"),
-                                                                           FF_ARG(FF_MODULE_GET_DISPLAY_NAME(Codec), "module-name"),
-                                                                       }));
+        const FFformatarg args[] = {
+            ffFormatArg(index, "index"),
+            ffFormatArg(*gpu, "gpu"),
+            ffFormatArg(direction, "direction"),
+            ffFormatArg(options->moduleArgs.keyIcon, "icon"),
+            ffFormatArg(FF_MODULE_GET_DISPLAY_NAME(Codec), "module-name"),
+        };
+        FF_PARSE_FORMAT_STRING_CHECKED(&key, &options->moduleArgs.key, args)
     }
 
     if (options->moduleArgs.outputFormat.length == 0) {
         FF_STRBUF_AUTO_DESTROY typesJoined = ffStrbufCreate();
-        for (FFCodecType type = FF_CODEC_TYPE_H261; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
+        for (uint32_t type = FF_CODEC_TYPE_H261; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
             if ((types & type) == 0) {
                 continue;
             }
             if (typesJoined.length > 0) {
                 ffStrbufAppendS(&typesJoined, ", ");
             }
-            ffStrbufAppendS(&typesJoined, ffCodecTypeToString(type));
+            ffStrbufAppendS(&typesJoined, ffCodecTypeToString(static_cast<FFCodecType>(type)));
         }
         ffPrintLogoAndKey(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY);
         puts(typesJoined.length ? typesJoined.chars : "None");
     } else {
-        FF_LIST_AUTO_DESTROY typeList = ffListCreate(); // Use list instead of pre-joined string for lua
-        for (FFCodecType type = FF_CODEC_TYPE_H261; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
+        struct TypeList {
+            ff::FFlist<FFstrbuf> value{};
+            ~TypeList() { value.destroy(); }
+        } typeList;
+        for (uint32_t type = FF_CODEC_TYPE_H261; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
             if ((types & type) == 0) {
                 continue;
             }
-            ffStrbufInitStatic(FF_LIST_ADD(FFstrbuf, typeList), ffCodecTypeToString(type));
+            FFstrbuf* item = typeList.value.add();
+            if (!item) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Failed to allocate codec type list");
+                return false;
+            }
+            ffStrbufInitStatic(item, ffCodecTypeToString(static_cast<FFCodecType>(type)));
         }
-        FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]){
-                                                                                                     FF_ARG(*gpu, "gpu"),
-                                                                                                     FF_ARG(direction, "direction"),
-                                                                                                     FF_ARG(typeList, "types"),
-                                                                                                     FF_ARG(platformApi, "platform-api"),
-                                                                                                 }));
-        // No need to destroy strings in lists, as they are static strings
+        const FFFormatListView listView(typeList.value);
+        const FFformatarg args[] = {
+            ffFormatArg(*gpu, "gpu"),
+            ffFormatArg(direction, "direction"),
+            ffFormatArg(listView, "types"),
+            ffFormatArg(platformApi, "platform-api"),
+        };
+        FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, args)
     }
+    return true;
 }
 
 bool ffPrintCodec(FFCodecOptions* options) {
@@ -111,41 +125,38 @@ bool ffPrintCodec(FFCodecOptions* options) {
     }
 
     FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
+    bool success = true;
     if (options->splitGPU) {
         for (uint32_t i = 0; i < result.length; ++i) {
             FFCodecResult* item = FF_LIST_GET(FFCodecResult, result, i);
             uint8_t index = (uint8_t) (result.length == 1 ? 0 : i + 1);
             if (options->showType & FF_CODEC_SHOW_TYPE_ENCODER) {
-                printCodecLine(options, index, &item->gpu, "Encoder", item->encoders, item->platformApi);
+                success = printCodecLine(options, index, &item->gpu, "Encoder", item->encoders, item->platformApi) && success;
             }
             if (options->showType & FF_CODEC_SHOW_TYPE_DECODER) {
-                printCodecLine(options, index, &item->gpu, "Decoder", item->decoders, item->platformApi);
+                success = printCodecLine(options, index, &item->gpu, "Decoder", item->decoders, item->platformApi) && success;
             }
         }
     } else {
-        FFCodecResult merged = {
-            .gpu = ffStrbufCreate(),
-            .decoders = FF_CODEC_TYPE_NONE,
-            .encoders = FF_CODEC_TYPE_NONE,
-        };
+        FFCodecResult merged = {ffStrbufCreate(), FF_CODEC_TYPE_NONE, FF_CODEC_TYPE_NONE, nullptr};
 
         FF_LIST_FOR_EACH (FFCodecResult, item, result) {
-            merged.decoders |= item->decoders;
-            merged.encoders |= item->encoders;
+            merged.decoders = static_cast<FFCodecType>(merged.decoders | item->decoders);
+            merged.encoders = static_cast<FFCodecType>(merged.encoders | item->encoders);
             merged.platformApi = item->platformApi;
         }
         if (options->showType & FF_CODEC_SHOW_TYPE_ENCODER) {
-            printCodecLine(options, 0, &merged.gpu, "Encoder", merged.encoders, merged.platformApi);
+            success = printCodecLine(options, 0, &merged.gpu, "Encoder", merged.encoders, merged.platformApi) && success;
         }
         if (options->showType & FF_CODEC_SHOW_TYPE_DECODER) {
-            printCodecLine(options, 0, &merged.gpu, "Decoder", merged.decoders, merged.platformApi);
+            success = printCodecLine(options, 0, &merged.gpu, "Decoder", merged.decoders, merged.platformApi) && success;
         }
     }
 
     FF_LIST_FOR_EACH (FFCodecResult, item, result) {
         ffStrbufDestroy(&item->gpu);
     }
-    return true;
+    return success;
 }
 
 void ffParseCodecJsonObject(FFCodecOptions* options, yyjson_val* module) {
@@ -168,12 +179,13 @@ void ffParseCodecJsonObject(FFCodecOptions* options, yyjson_val* module) {
 
         if (unsafe_yyjson_equals_str(key, "showType")) {
             int value;
-            const char* error = ffJsonConfigParseEnum(val, &value, (FFKeyValuePair[]){
-                                                                       { "encoder", FF_CODEC_SHOW_TYPE_ENCODER },
-                                                                       { "decoder", FF_CODEC_SHOW_TYPE_DECODER },
-                                                                       { "both", FF_CODEC_SHOW_TYPE_BOTH },
-                                                                       {},
-                                                                   });
+            FFKeyValuePair pairs[] = {
+                { "encoder", FF_CODEC_SHOW_TYPE_ENCODER },
+                { "decoder", FF_CODEC_SHOW_TYPE_DECODER },
+                { "both", FF_CODEC_SHOW_TYPE_BOTH },
+                {},
+            };
+            const char* error = ffJsonConfigParseEnum(val, &value, pairs);
             if (error) {
                 ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, nullptr, FF_PRINT_TYPE_NO_CUSTOM_KEY, "Invalid %s value: %s", unsafe_yyjson_get_str(key), error);
             } else {
@@ -224,12 +236,12 @@ bool ffGenerateCodecJsonResult(FFCodecOptions* options, yyjson_mut_doc* doc, yyj
         yyjson_mut_val* encoders = yyjson_mut_obj_add_arr(doc, obj, "encoders");
         yyjson_mut_val* decoders = yyjson_mut_obj_add_arr(doc, obj, "decoders");
 
-        for (FFCodecType type = FF_CODEC_TYPE_UNKNOWN; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
+        for (uint32_t type = FF_CODEC_TYPE_UNKNOWN; type <= FF_CODEC_TYPE_MAX; type <<= 1) {
             if (item->encoders & type) {
-                yyjson_mut_arr_add_str(doc, encoders, ffCodecTypeToString(type));
+                yyjson_mut_arr_add_str(doc, encoders, ffCodecTypeToString(static_cast<FFCodecType>(type)));
             }
             if (item->decoders & type) {
-                yyjson_mut_arr_add_str(doc, decoders, ffCodecTypeToString(type));
+                yyjson_mut_arr_add_str(doc, decoders, ffCodecTypeToString(static_cast<FFCodecType>(type)));
             }
         }
         yyjson_mut_obj_add_str(doc, obj, "platformApi", item->platformApi);
@@ -252,43 +264,64 @@ void ffDestroyCodecOptions(FFCodecOptions* options) {
     ffOptionDestroyModuleArg(&options->moduleArgs);
 }
 
+static void initCodecOptions(void* options) {
+    ffInitCodecOptions(static_cast<FFCodecOptions*>(options));
+}
+static void destroyCodecOptions(void* options) {
+    ffDestroyCodecOptions(static_cast<FFCodecOptions*>(options));
+}
+static void parseCodecJsonObject(void* options, yyjson_val* module) {
+    ffParseCodecJsonObject(static_cast<FFCodecOptions*>(options), module);
+}
+static bool printCodec(void* options) {
+    return ffPrintCodec(static_cast<FFCodecOptions*>(options));
+}
+static bool generateCodecJsonResult(void* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
+    return ffGenerateCodecJsonResult(static_cast<FFCodecOptions*>(options), doc, module);
+}
+static void generateCodecJsonConfig(void* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
+    ffGenerateCodecJsonConfig(static_cast<FFCodecOptions*>(options), doc, module);
+}
+
+static FFModuleFormatArg codecFormatArgs[] = {
+    { "GPU name *", "gpu" },
+    { "Decoder / Encoder *", "direction" },
+    { "Compatibility alias of codec types", "types" },
+    { "Platform API used for detection", "platform-api" },
+};
+
 FFModuleBaseInfo ffCodecModuleInfo = {
-    .name = "Codec",
-    .description = "Print hardware video acceleration codec types (decode / encode)",
-    .displayName = {
-        .en = "Codec",
-        .ar = "الترميز",
-        .cs = "Kodek",
-        .de = "Codec",
-        .es = "Códec",
-        .fi = "Koodekki",
-        .fr = "Codec",
-        .gl = "Códec",
-        .he = "קודק",
-        .id = "Kodek",
-        .it = "Codec",
-        .ja = "コーデック",
-        .ko = "코덱",
-        .pl = "Kodek",
-        .pt = "Codec",
-        .ru = "Кодек",
-        .tr = "Kodek",
-        .uk = "Кодек",
-        .vi = "Codec",
-        .zh_CN = "编解码器",
-        .zh_TW = "編解碼器",
+    "Codec",
+    "Print hardware video acceleration codec types (decode / encode)",
+    {
+        "Codec",
+        "الترميز",
+        "Kodek",
+        "Codec",
+        "Códec",
+        "Koodekki",
+        "Codec",
+        "Códec",
+        "קודק",
+        "Kodek",
+        "Codec",
+        "コーデック",
+        "코덱",
+        "Kodek",
+        "Codec",
+        "Кодек",
+        "Kodek",
+        "Кодек",
+        "Codec",
+        "编解码器",
+        "編解碼器",
     },
-    .initOptions = (void*) ffInitCodecOptions,
-    .destroyOptions = (void*) ffDestroyCodecOptions,
-    .parseJsonObject = (void*) ffParseCodecJsonObject,
-    .printModule = (void*) ffPrintCodec,
-    .generateJsonResult = (void*) ffGenerateCodecJsonResult,
-    .generateJsonConfig = (void*) ffGenerateCodecJsonConfig,
-    .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]){
-        { "GPU name *", "gpu" },
-        { "Decoder / Encoder *", "direction" },
-        { "Compatibility alias of codec types", "types" },
-        { "Platform API used for detection", "platform-api" },
-    })),
-    .defaultOrder = 38,
+    initCodecOptions,
+    destroyCodecOptions,
+    parseCodecJsonObject,
+    printCodec,
+    generateCodecJsonResult,
+    generateCodecJsonConfig,
+    {codecFormatArgs, ARRAY_SIZE(codecFormatArgs)},
+    38,
 };

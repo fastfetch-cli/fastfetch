@@ -2567,6 +2567,9 @@ if (BUILD_TESTS)
     if(WIN32)
         add_executable(fastfetch-test-registry-cxx tests/registry-cxx.cpp)
         target_link_libraries(fastfetch-test-registry-cxx PRIVATE libfastfetch)
+        add_executable(fastfetch-test-codec-cxx tests/codec-cxx.cpp)
+        target_link_libraries(fastfetch-test-codec-cxx PRIVATE libfastfetch)
+        target_link_options(fastfetch-test-codec-cxx PRIVATE -Wl,--wrap=ffDetectCodec -Wl,--wrap=malloc)
     endif()
 
     add_library(list-cxx-invalid-nontrivial OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
@@ -2621,6 +2624,10 @@ if (BUILD_TESTS)
     set_tests_properties(test-format-cxx-lua PROPERTIES SKIP_RETURN_CODE 77)
     if(WIN32)
         add_test(NAME test-registry-cxx COMMAND fastfetch-test-registry-cxx)
+        add_test(NAME test-codec-cxx
+            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
+        add_test(NAME test-codec-cxx-allocation-failure
+            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -DFAIL_ALLOC=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
     endif()
     add_test(NAME test-list-cxx-nontrivial
         COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
