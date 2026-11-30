@@ -1,0 +1,29 @@
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    // This preset demonstrates using sysage to show the system install date.
+    // Install sysage first:
+    //   Shell version: cp scripts/sysage.sh ~/.local/bin/sysage && chmod +x ~/.local/bin/sysage
+    //   Go version:    cd scripts/sysage-go && go build -o ~/.local/bin/sysage .
+    "modules": [
+        "title",
+        "separator",
+        "os",
+        "host",
+        "kernel",
+        "uptime",
+        {
+            "type": "command",
+            "key": "System Age",
+            "text": "sysage"
+        },
+        "packages",
+        "shell",
+        "terminal",
+        "cpu",
+        "gpu",
+        "memory",
+        "disk",
+        "break",
+        "colors"
+    ]
+}
