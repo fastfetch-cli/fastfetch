@@ -1,4 +1,6 @@
+extern "C" {
 #include "common/FFlist.h"
+}
 
 #include <stdlib.h>
 #include <string.h>

@@ -552,7 +552,7 @@ set(LIBFASTFETCH_SRC
     src/common/impl/edidHelper.c
     src/common/impl/base64.c
     src/common/impl/FFcache.c
-    src/common/impl/FFlist.c
+    src/common/impl/FFlist.cpp
     src/common/impl/FFstrbuf.c
     src/common/impl/path.c
     src/common/impl/FFPlatform.c
@@ -2556,6 +2556,19 @@ if (BUILD_TESTS)
     )
     target_link_libraries(fastfetch-test-cxx PRIVATE libfastfetch)
 
+    add_executable(fastfetch-test-list-cxx tests/list-cxx.cpp)
+    target_link_libraries(fastfetch-test-list-cxx PRIVATE libfastfetch)
+    add_executable(fastfetch-test-endian-cxx tests/endian-cxx.cpp)
+    target_link_libraries(fastfetch-test-endian-cxx PRIVATE libfastfetch)
+    add_executable(fastfetch-test-endian-cxx-bigendian tests/endian-cxx-bigendian.cpp)
+    target_link_libraries(fastfetch-test-endian-cxx-bigendian PRIVATE libfastfetch)
+
+    add_library(list-cxx-invalid-nontrivial OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
+    target_include_directories(list-cxx-invalid-nontrivial PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_library(list-cxx-invalid-overaligned OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
+    target_include_directories(list-cxx-invalid-overaligned PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(list-cxx-invalid-overaligned PRIVATE TEST_OVERALIGNED)
+
     if(APPLE)
         add_executable(fastfetch-test-objcxx tests/language-objcxx.mm)
         target_link_libraries(fastfetch-test-objcxx PRIVATE "-framework Foundation" "-lobjc")
@@ -2594,6 +2607,14 @@ if (BUILD_TESTS)
     add_test(NAME test-gpu-pci COMMAND fastfetch-test-gpu-pci)
     add_test(NAME test-edid COMMAND fastfetch-test-edid)
     add_test(NAME test-cxx COMMAND fastfetch-test-cxx)
+    add_test(NAME test-list-cxx COMMAND fastfetch-test-list-cxx)
+    add_test(NAME test-endian-cxx COMMAND fastfetch-test-endian-cxx)
+    add_test(NAME test-endian-cxx-bigendian COMMAND fastfetch-test-endian-cxx-bigendian)
+    add_test(NAME test-list-cxx-nontrivial
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
+    add_test(NAME test-list-cxx-overaligned
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-overaligned -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
+    set_tests_properties(test-list-cxx-nontrivial test-list-cxx-overaligned PROPERTIES RUN_SERIAL TRUE)
     if(APPLE)
         add_test(NAME test-objcxx COMMAND fastfetch-test-objcxx)
     endif()
