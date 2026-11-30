@@ -2575,6 +2575,9 @@ if (BUILD_TESTS)
         add_executable(fastfetch-test-codec-cxx tests/codec-cxx.cpp)
         target_link_libraries(fastfetch-test-codec-cxx PRIVATE libfastfetch)
         target_link_options(fastfetch-test-codec-cxx PRIVATE -Wl,--wrap=ffDetectCodec -Wl,--wrap=malloc)
+        add_executable(fastfetch-test-camera-cxx tests/camera-cxx.cpp)
+        target_link_libraries(fastfetch-test-camera-cxx PRIVATE libfastfetch)
+        target_link_options(fastfetch-test-camera-cxx PRIVATE -Wl,--wrap=ffDetectCamera)
     endif()
 
     add_library(list-cxx-invalid-nontrivial OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
@@ -2639,6 +2642,10 @@ if (BUILD_TESTS)
             COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
         add_test(NAME test-codec-cxx-allocation-failure
             COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -DFAIL_ALLOC=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
+        foreach(MODE IN ITEMS devices empty error)
+            add_test(NAME test-camera-cxx-${MODE}
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-camera-cxx> -DMODE=${MODE} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/camera-cxx.cmake)
+        endforeach()
     endif()
     add_test(NAME test-list-cxx-nontrivial
         COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cxx-invalid.cmake)

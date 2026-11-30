@@ -43,5 +43,15 @@ int main() {
     CHECK(TestOptions::constructed == 2 && TestOptions::destroyed == 1);
     ffDestroyOptions<TestOptions>(base);
     CHECK(TestOptions::destroyed == 2);
+
+    using Callbacks = FFModuleOptionCallbacks<TestOptions>;
+    Callbacks::init(storage);
+    Callbacks::parseJsonObject(storage, nullptr);
+    CHECK(Callbacks::printModule(storage));
+    CHECK(Callbacks::generateJsonResult(storage, nullptr, nullptr));
+    Callbacks::generateJsonConfig(storage, nullptr, nullptr);
+    CHECK(static_cast<TestOptions*>(ffOptionsFromStorage<TestOptions>(storage))->calls == 4);
+    Callbacks::destroy(storage);
+    CHECK(TestOptions::constructed == 3 && TestOptions::destroyed == 3);
     return 0;
 }

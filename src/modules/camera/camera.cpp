@@ -1,7 +1,11 @@
+extern "C" {
 #include "common/printing.h"
 #include "common/jsonconfig.h"
 #include "detection/camera/camera.h"
 #include "modules/camera/camera.h"
+}
+#include "common/format.hpp"
+#include "common/option.hpp"
 
 static void printDevice(FFCameraOptions* options, const FFCameraResult* device, uint8_t index) {
     if (options->moduleArgs.outputFormat.length == 0) {
@@ -19,14 +23,15 @@ static void printDevice(FFCameraOptions* options, const FFCameraResult* device, 
             putchar('\n');
         }
     } else {
-        FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(Camera), index, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, (((FFformatarg[]) {
-                                                                                                               FF_ARG(device->name, "name"),
-                                                                                                               FF_ARG(device->vendor, "vendor"),
-                                                                                                               FF_ARG(device->colorspace, "colorspace"),
-                                                                                                               FF_ARG(device->id, "id"),
-                                                                                                               FF_ARG(device->width, "width"),
-                                                                                                               FF_ARG(device->height, "height"),
-                                                                                                           })));
+        const FFformatarg args[] = {
+            ffFormatArg(device->name, "name"),
+            ffFormatArg(device->vendor, "vendor"),
+            ffFormatArg(device->colorspace, "colorspace"),
+            ffFormatArg(device->id, "id"),
+            ffFormatArg(device->width, "width"),
+            ffFormatArg(device->height, "height"),
+        };
+        FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(Camera), index, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, args);
     }
 }
 
@@ -115,45 +120,67 @@ void ffDestroyCameraOptions(FFCameraOptions* options) {
     ffOptionDestroyModuleArg(&options->moduleArgs);
 }
 
+class CameraModuleOptions final : public FFModuleOptions {
+public:
+    CameraModuleOptions() { ffInitCameraOptions(&options); }
+    ~CameraModuleOptions() { ffDestroyCameraOptions(&options); }
+
+    void parseJsonObject(yyjson_val* module) override { ffParseCameraJsonObject(&options, module); }
+    bool printModule() override { return ffPrintCamera(&options); }
+    bool generateJsonResult(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        return ffGenerateCameraJsonResult(&options, doc, module);
+    }
+    void generateJsonConfig(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        ffGenerateCameraJsonConfig(&options, doc, module);
+    }
+
+private:
+    FFCameraOptions options;
+};
+
+using CameraCallbacks = FFModuleOptionCallbacks<CameraModuleOptions>;
+
+static FFModuleFormatArg cameraFormatArgs[] = {
+    { "Device name", "name" },
+    { "Vendor", "vendor" },
+    { "Color space", "colorspace" },
+    { "Identifier", "id" },
+    { "Width (in px)", "width" },
+    { "Height (in px)", "height" },
+};
+
 FFModuleBaseInfo ffCameraModuleInfo = {
-    .name = "Camera",
-    .description = "Print available cameras",
-    .displayName = {
-        .en = "Camera",
-        .ar = "الكاميرا",
-        .cs = "Kamera",
-        .de = "Kamera",
-        .es = "Cámara",
-        .fi = "Kamera",
-        .fr = "Caméra",
-        .gl = "Cámara",
-        .he = "מצלמה",
-        .id = "Kamera",
-        .it = "Fotocamera",
-        .ja = "カメラ",
-        .ko = "카메라",
-        .pl = "Kamera",
-        .pt = "Câmera",
-        .ru = "Камера",
-        .tr = "Kamera",
-        .uk = "Камера",
-        .vi = "Máy ảnh",
-        .zh_CN = "摄像头",
-        .zh_TW = "攝像頭",
+    "Camera",
+    "Print available cameras",
+    {
+        "Camera",
+        "الكاميرا",
+        "Kamera",
+        "Kamera",
+        "Cámara",
+        "Kamera",
+        "Caméra",
+        "Cámara",
+        "מצלמה",
+        "Kamera",
+        "Fotocamera",
+        "カメラ",
+        "카메라",
+        "Kamera",
+        "Câmera",
+        "Камера",
+        "Kamera",
+        "Камера",
+        "Máy ảnh",
+        "摄像头",
+        "攝像頭",
     },
-    .initOptions = (void*) ffInitCameraOptions,
-    .destroyOptions = (void*) ffDestroyCameraOptions,
-    .parseJsonObject = (void*) ffParseCameraJsonObject,
-    .printModule = (void*) ffPrintCamera,
-    .generateJsonResult = (void*) ffGenerateCameraJsonResult,
-    .generateJsonConfig = (void*) ffGenerateCameraJsonConfig,
-    .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
-        { "Device name", "name" },
-        { "Vendor", "vendor" },
-        { "Color space", "colorspace" },
-        { "Identifier", "id" },
-        { "Width (in px)", "width" },
-        { "Height (in px)", "height" },
-    })),
-    .defaultOrder = 62,
+    CameraCallbacks::init,
+    CameraCallbacks::destroy,
+    CameraCallbacks::parseJsonObject,
+    CameraCallbacks::printModule,
+    CameraCallbacks::generateJsonResult,
+    CameraCallbacks::generateJsonConfig,
+    {cameraFormatArgs, ARRAY_SIZE(cameraFormatArgs)},
+    62,
 };

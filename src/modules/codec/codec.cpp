@@ -283,24 +283,7 @@ private:
     FFCodecOptions options;
 };
 
-static void initCodecOptions(void* storage) {
-    (void) ffConstructOptions<CodecModuleOptions>(storage);
-}
-static void destroyCodecOptions(void* storage) {
-    ffDestroyOptions<CodecModuleOptions>(ffOptionsFromStorage<CodecModuleOptions>(storage));
-}
-static void parseCodecJsonObject(void* storage, yyjson_val* module) {
-    ffOptionsFromStorage<CodecModuleOptions>(storage)->parseJsonObject(module);
-}
-static bool printCodec(void* storage) {
-    return ffOptionsFromStorage<CodecModuleOptions>(storage)->printModule();
-}
-static bool generateCodecJsonResult(void* storage, yyjson_mut_doc* doc, yyjson_mut_val* module) {
-    return ffOptionsFromStorage<CodecModuleOptions>(storage)->generateJsonResult(doc, module);
-}
-static void generateCodecJsonConfig(void* storage, yyjson_mut_doc* doc, yyjson_mut_val* module) {
-    ffOptionsFromStorage<CodecModuleOptions>(storage)->generateJsonConfig(doc, module);
-}
+using CodecCallbacks = FFModuleOptionCallbacks<CodecModuleOptions>;
 
 static FFModuleFormatArg codecFormatArgs[] = {
     { "GPU name *", "gpu" },
@@ -335,12 +318,12 @@ FFModuleBaseInfo ffCodecModuleInfo = {
         "编解码器",
         "編解碼器",
     },
-    initCodecOptions,
-    destroyCodecOptions,
-    parseCodecJsonObject,
-    printCodec,
-    generateCodecJsonResult,
-    generateCodecJsonConfig,
+    CodecCallbacks::init,
+    CodecCallbacks::destroy,
+    CodecCallbacks::parseJsonObject,
+    CodecCallbacks::printModule,
+    CodecCallbacks::generateJsonResult,
+    CodecCallbacks::generateJsonConfig,
     {codecFormatArgs, ARRAY_SIZE(codecFormatArgs)},
     38,
 };
