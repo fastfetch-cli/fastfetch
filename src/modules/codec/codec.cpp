@@ -5,6 +5,7 @@ extern "C" {
 #include "modules/codec/codec.h"
 }
 #include "common/format.hpp"
+#include "common/option.hpp"
 
 static const char* ffCodecTypeToString(FFCodecType type) {
     switch (type) {
@@ -264,23 +265,41 @@ void ffDestroyCodecOptions(FFCodecOptions* options) {
     ffOptionDestroyModuleArg(&options->moduleArgs);
 }
 
-static void initCodecOptions(void* options) {
-    ffInitCodecOptions(static_cast<FFCodecOptions*>(options));
+class CodecModuleOptions final : public FFModuleOptions {
+public:
+    CodecModuleOptions() { ffInitCodecOptions(&options); }
+    ~CodecModuleOptions() { ffDestroyCodecOptions(&options); }
+
+    void parseJsonObject(yyjson_val* module) override { ffParseCodecJsonObject(&options, module); }
+    bool printModule() override { return ffPrintCodec(&options); }
+    bool generateJsonResult(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        return ffGenerateCodecJsonResult(&options, doc, module);
+    }
+    void generateJsonConfig(yyjson_mut_doc* doc, yyjson_mut_val* module) override {
+        ffGenerateCodecJsonConfig(&options, doc, module);
+    }
+
+private:
+    FFCodecOptions options;
+};
+
+static void initCodecOptions(void* storage) {
+    (void) ffConstructOptions<CodecModuleOptions>(storage);
 }
-static void destroyCodecOptions(void* options) {
-    ffDestroyCodecOptions(static_cast<FFCodecOptions*>(options));
+static void destroyCodecOptions(void* storage) {
+    ffDestroyOptions<CodecModuleOptions>(ffOptionsFromStorage<CodecModuleOptions>(storage));
 }
-static void parseCodecJsonObject(void* options, yyjson_val* module) {
-    ffParseCodecJsonObject(static_cast<FFCodecOptions*>(options), module);
+static void parseCodecJsonObject(void* storage, yyjson_val* module) {
+    ffOptionsFromStorage<CodecModuleOptions>(storage)->parseJsonObject(module);
 }
-static bool printCodec(void* options) {
-    return ffPrintCodec(static_cast<FFCodecOptions*>(options));
+static bool printCodec(void* storage) {
+    return ffOptionsFromStorage<CodecModuleOptions>(storage)->printModule();
 }
-static bool generateCodecJsonResult(void* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
-    return ffGenerateCodecJsonResult(static_cast<FFCodecOptions*>(options), doc, module);
+static bool generateCodecJsonResult(void* storage, yyjson_mut_doc* doc, yyjson_mut_val* module) {
+    return ffOptionsFromStorage<CodecModuleOptions>(storage)->generateJsonResult(doc, module);
 }
-static void generateCodecJsonConfig(void* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
-    ffGenerateCodecJsonConfig(static_cast<FFCodecOptions*>(options), doc, module);
+static void generateCodecJsonConfig(void* storage, yyjson_mut_doc* doc, yyjson_mut_val* module) {
+    ffOptionsFromStorage<CodecModuleOptions>(storage)->generateJsonConfig(doc, module);
 }
 
 static FFModuleFormatArg codecFormatArgs[] = {

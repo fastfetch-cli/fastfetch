@@ -541,6 +541,7 @@ set(LIBFASTFETCH_SRC
     src/common/impl/netif.c
     src/common/impl/networking_common.c
     src/common/impl/option.c
+    src/common/impl/option-cxx.cpp
     src/common/impl/parsing.c
     src/common/impl/percent.c
     src/common/impl/printing.c
@@ -2565,6 +2566,8 @@ if (BUILD_TESTS)
     target_link_libraries(fastfetch-test-endian-cxx-bigendian PRIVATE libfastfetch)
     add_executable(fastfetch-test-format-cxx tests/format-cxx.cpp)
     target_link_libraries(fastfetch-test-format-cxx PRIVATE libfastfetch)
+    add_executable(fastfetch-test-option-cxx tests/option-cxx.cpp)
+    target_link_libraries(fastfetch-test-option-cxx PRIVATE libfastfetch)
     if(WIN32)
         add_executable(fastfetch-test-registry-cxx tests/registry-cxx.cpp)
         target_link_libraries(fastfetch-test-registry-cxx PRIVATE libfastfetch)
@@ -2579,6 +2582,11 @@ if (BUILD_TESTS)
     add_library(list-cxx-invalid-overaligned OBJECT EXCLUDE_FROM_ALL tests/list-cxx-invalid.cpp)
     target_include_directories(list-cxx-invalid-overaligned PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(list-cxx-invalid-overaligned PRIVATE TEST_OVERALIGNED)
+    add_library(option-cxx-invalid-size OBJECT EXCLUDE_FROM_ALL tests/option-cxx-invalid.cpp)
+    target_include_directories(option-cxx-invalid-size PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_library(option-cxx-invalid-alignment OBJECT EXCLUDE_FROM_ALL tests/option-cxx-invalid.cpp)
+    target_include_directories(option-cxx-invalid-alignment PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(option-cxx-invalid-alignment PRIVATE TEST_OVERALIGNED)
 
     if(APPLE)
         add_executable(fastfetch-test-objcxx tests/language-objcxx.mm)
@@ -2622,6 +2630,7 @@ if (BUILD_TESTS)
     add_test(NAME test-endian-cxx COMMAND fastfetch-test-endian-cxx)
     add_test(NAME test-endian-cxx-bigendian COMMAND fastfetch-test-endian-cxx-bigendian)
     add_test(NAME test-format-cxx COMMAND fastfetch-test-format-cxx)
+    add_test(NAME test-option-cxx COMMAND fastfetch-test-option-cxx)
     add_test(NAME test-format-cxx-lua COMMAND fastfetch-test-format-cxx --lua)
     set_tests_properties(test-format-cxx-lua PROPERTIES SKIP_RETURN_CODE 77)
     if(WIN32)
@@ -2632,10 +2641,14 @@ if (BUILD_TESTS)
             COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:fastfetch-test-codec-cxx> -DFAIL_ALLOC=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/codec-cxx.cmake)
     endif()
     add_test(NAME test-list-cxx-nontrivial
-        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-nontrivial -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cxx-invalid.cmake)
     add_test(NAME test-list-cxx-overaligned
-        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-overaligned -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/list-cxx-invalid.cmake)
-    set_tests_properties(test-list-cxx-nontrivial test-list-cxx-overaligned PROPERTIES RUN_SERIAL TRUE)
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=list-cxx-invalid-overaligned -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cxx-invalid.cmake)
+    add_test(NAME test-option-cxx-invalid-size
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=option-cxx-invalid-size -DCONFIG=$<CONFIG> "-DEXPECTED=option type exceeds storage size" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cxx-invalid.cmake)
+    add_test(NAME test-option-cxx-invalid-alignment
+        COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DTARGET=option-cxx-invalid-alignment -DCONFIG=$<CONFIG> "-DEXPECTED=option type exceeds storage alignment" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cxx-invalid.cmake)
+    set_tests_properties(test-list-cxx-nontrivial test-list-cxx-overaligned test-option-cxx-invalid-size test-option-cxx-invalid-alignment PROPERTIES RUN_SERIAL TRUE)
     if(APPLE)
         add_test(NAME test-objcxx COMMAND fastfetch-test-objcxx)
     endif()

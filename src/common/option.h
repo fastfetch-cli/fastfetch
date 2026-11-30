@@ -43,15 +43,13 @@ typedef struct FFModuleDisplayName {
     const char* zh_TW; // Traditional Chinese
 } FFModuleDisplayName;
 
-// Must be the first field of FFModuleOptions
+// Legacy registration metadata and C dispatch callbacks.
 typedef struct FFModuleBaseInfo {
     const char* name;
     const char* description;
     FFModuleDisplayName displayName;
-    // A dirty polymorphic implementation in C.
-    // This is UB, because `void*` is not compatible with `FF*Options*`.
-    // However we can't do it better unless we move to C++, so that `option` becomes a `this` pointer
-    // https://stackoverflow.com/questions/559581/casting-a-function-pointer-to-another-type
+    // Unmigrated C modules use incompatible function-pointer casts here.
+    // Migrated C++ modules provide callbacks with these exact signatures.
 
     void (*initOptions)(void* options);
     void (*destroyOptions)(void* options);

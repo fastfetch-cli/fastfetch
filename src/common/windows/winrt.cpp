@@ -4,12 +4,6 @@
 
     #include <wchar.h>
 
-#if defined(__GNUC__) || defined(__clang__)
-extern "C" [[noreturn]] void __cxa_pure_virtual(void) {
-    __builtin_trap();
-}
-#endif
-
 // C++/WinRT supplies the ABI vtable shape, including IUnknown and IInspectable. These concrete
 // classes only provide the implementation-specific state and methods; placement new keeps their
 // storage under the C allocator used by the rest of fastfetch.
