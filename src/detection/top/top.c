@@ -69,13 +69,6 @@ const char* ffDetectTopProcesses(FFTopOptions* options, FFlist* result) {
         return nullptr;
     }
 
-    // A baseline collected for a different set of counters is answered here rather than in
-    // ffPrepareTopProcesses, which has no way to report an error to the caller. The module that
-    // triggered the mismatch is the one that sees it; see ffPrepareTopProcesses.
-    if (options->showTypes != preparedTypes && (options->showTypes & (FF_TOP_TYPE_CPU | FF_TOP_TYPE_DISK)) != 0) {
-        return "`top` modules with different `showTypes` cannot share a run";
-    }
-
     // Memory usage and thread count are instantaneous; when neither CPU time nor disk IO
     // counters are requested, a single snapshot suffices and no sampling wait is needed.
     const bool sampleOnce = (options->showTypes & (FF_TOP_TYPE_CPU | FF_TOP_TYPE_DISK)) == 0;
@@ -107,6 +100,11 @@ const char* ffDetectTopProcesses(FFTopOptions* options, FFlist* result) {
     } else {
         if (startTick == 0) {
             ffPrepareTopProcesses(options->showTypes);
+        } else if (options->showTypes != preparedTypes) {
+            // A baseline collected for a different set of counters is answered here rather than in
+            // ffPrepareTopProcesses, which has no way to report an error to the caller. The module that
+            // triggered the mismatch is the one that sees it; see ffPrepareTopProcesses.
+            return "`top` modules with different `showTypes` cannot share a run";
         }
 
         double elapsedTime = ffTimeGetTick() - startTick;
