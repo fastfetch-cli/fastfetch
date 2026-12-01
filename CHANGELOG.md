@@ -4,6 +4,7 @@ Bugfixes:
 * Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
 * Fixed division by zero when calculating disk I/O rates over a sub-millisecond sampling interval. (Top)
 * Fixed missing range validation on `--temp-ndigits`, `--percent-ndigits`, `--fraction-ndigits`, and `--freq-ndigits`. (General)
+* Fixed Linux CPU temperature detection for `x86_pkg_temp` thermal zones and `cputemp.*` `tempSensor` values. (CPU, Linux)
 
 # 2.72.0
 

@@ -34,6 +34,8 @@ static double parseTZDir(int dfd, FFstrbuf* buffer) {
         return FF_CPU_TEMP_UNSET;
     }
 
+    ffStrbufTrimRightSpace(buffer);
+
     if (!ffStrbufStartsWithS(buffer, "cpu") &&
         !ffStrbufStartsWithS(buffer, "soc") &&
 #if __x86_64__ || __i386__
@@ -89,7 +91,7 @@ static double detectCPUTemp(const FFCPUOptions* options) {
                 subfd = openat(dfd, options->tempSensor.chars, O_RDONLY | O_CLOEXEC);
             }
         } else if (ffStrbufStartsWithS(&options->tempSensor, "cputemp.") && ffCharIsDigit(options->tempSensor.chars[strlen("cputemp.")])) {
-            FF_AUTO_CLOSE_FD int dfd = open("/sys/class/platform/", O_PATH | O_CLOEXEC);
+            FF_AUTO_CLOSE_FD int dfd = open("/sys/devices/platform/", O_PATH | O_CLOEXEC);
             subfd = openat(dfd, options->tempSensor.chars, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             if (subfd >= 0) {
                 fileName = "temp1_input";
