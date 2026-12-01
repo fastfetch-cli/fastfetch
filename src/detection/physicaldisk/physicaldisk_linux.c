@@ -214,13 +214,27 @@ static void detectHealth(FFlist* result) {
 #endif
 
 static double detectNvmeTemp(int devfd) {
-    char pathHwmon[] = "hwmon$/temp1_input";
+    int dirFd = openat(devfd, ".", O_RDONLY | O_CLOEXEC | O_DIRECTORY);
+    if (dirFd < 0) {
+        return FF_PHYSICALDISK_TEMP_UNSET;
+    }
 
-    for (char c = '0'; c <= '9'; c++) // hopefully there's only one digit
-    {
-        pathHwmon[strlen("hwmon")] = c;
+    FF_AUTO_CLOSE_DIR DIR* dirp = fdopendir(dirFd);
+    if (dirp == nullptr) {
+        close(dirFd);
+        return FF_PHYSICALDISK_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (!ffStrStartsWith(entry->d_name, "hwmon") || !ffCharIsDigit(entry->d_name[strlen("hwmon")])) {
+            continue;
+        }
+
+        char pathHwmon[sizeof(entry->d_name) + sizeof("/temp1_input")];
+        snprintf(pathHwmon, ARRAY_SIZE(pathHwmon), "%s/temp1_input", entry->d_name);
         char buffer[64];
-        ssize_t size = ffReadFileDataRelative(devfd, pathHwmon, ARRAY_SIZE(buffer), buffer);
+        ssize_t size = ffReadFileDataRelative(devfd, pathHwmon, ARRAY_SIZE(buffer) - 1, buffer);
         if (size > 0) {
             buffer[size] = '\0';
             double temp = strtod(buffer, nullptr);
