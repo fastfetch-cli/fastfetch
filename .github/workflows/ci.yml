@@ -87,6 +87,20 @@ jobs:
       contents: read
     uses: ./.github/workflows/build-macos-hosts.yml
 
+  ios:
+    needs: no-features-test
+    name: ${{ matrix.system-name }}-aarch64
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        system-name:
+          - iOS
+          - tvOS
+    uses: ./.github/workflows/build-ios.yml
+    with:
+      system-name: ${{ matrix.system-name }}
+
   omnios-amd64:
     needs: no-features-test
     name: OmniOS-amd64
