@@ -53,6 +53,7 @@ Features:
 * Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
     * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
 * Improved the French and Japanese names of several modules. (L10n)
+* Added the names of Apple A-series SoCs, from the A7 to the A19. (CPU / GPU)
 
 # 2.72.0
 

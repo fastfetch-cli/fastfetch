@@ -33,6 +33,31 @@ const char* ffDetectCPU(const FFCPUOptions* options, FFCPUResult* cpu) {
 const char* ffCPUAppleCodeToName(uint32_t code) {
     // https://github.com/AsahiLinux/docs/blob/main/docs/hw/soc/soc-codenames.md
     switch (code) {
+        case 8960:
+            return "Apple A7";
+        case 7000:
+            return "Apple A8";
+        case 7001:
+            return "Apple A8X";
+        case 8000:
+        case 8003:
+            return "Apple A9";
+        case 8001:
+            return "Apple A9X";
+        case 8010:
+            return "Apple A10 Fusion";
+        case 8011:
+            return "Apple A10X Fusion";
+        case 8015:
+            return "Apple A11 Bionic";
+        case 8020:
+            return "Apple A12 Bionic";
+        case 8027:
+            return "Apple A12X / A12Z Bionic";
+        case 8030:
+            return "Apple A13 Bionic";
+        case 8101:
+            return "Apple A14 Bionic";
         case 8103:
             return "Apple M1";
         case 6000:
@@ -41,6 +66,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M1 Max";
         case 6002:
             return "Apple M1 Ultra";
+        case 8110:
+            return "Apple A15 Bionic";
         case 8112:
             return "Apple M2";
         case 6020:
@@ -49,6 +76,10 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M2 Max";
         case 6022:
             return "Apple M2 Ultra";
+        case 8120:
+            return "Apple A16 Bionic";
+        case 8130:
+            return "Apple A17 Pro";
         case 8122:
             return "Apple M3";
         case 6030:
@@ -64,6 +95,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M4 Max";
         case 8140:
             return "Apple A18 Pro";
+        case 8150:
+            return "Apple A19 / A19 Pro";
         case 8142:
             return "Apple M5";
         case 6050:
