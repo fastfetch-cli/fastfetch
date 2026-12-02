@@ -17,13 +17,38 @@
     #include <spawn.h>
 #endif
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+    #if TARGET_OS_TV
+// tvOS keeps apps from spawning processes by marking the posix_spawn file actions unavailable in
+// its SDK, while posix_spawnp() itself is not and libSystem exports all of them exactly as on iOS.
+// A jailbroken Apple TV runs them just fine, so bind the same symbols under unmarked names.
+int ffPosixSpawnFileActionsInit(posix_spawn_file_actions_t* fileActions) __asm__("_posix_spawn_file_actions_init");
+int ffPosixSpawnFileActionsAdddup2(posix_spawn_file_actions_t* fileActions, int fd, int newFd) __asm__("_posix_spawn_file_actions_adddup2");
+int ffPosixSpawnFileActionsDestroy(posix_spawn_file_actions_t* fileActions) __asm__("_posix_spawn_file_actions_destroy");
+        #define posix_spawn_file_actions_init ffPosixSpawnFileActionsInit
+        #define posix_spawn_file_actions_adddup2 ffPosixSpawnFileActionsAdddup2
+        #define posix_spawn_file_actions_destroy ffPosixSpawnFileActionsDestroy
+    #endif
+#endif
+
 #if defined(__FreeBSD__) || defined(__APPLE__)
     #include <sys/types.h>
-    #include <sys/user.h>
+    #if __has_include(<sys/user.h>) // Not shipped in the iOS / tvOS SDKs; Darwin declares kinfo_proc in <sys/sysctl.h>
+        #include <sys/user.h>
+    #endif
     #include <sys/sysctl.h>
 #endif
 #if defined(__APPLE__)
-    #include <libproc.h>
+    #if __has_include(<libproc.h>)
+        #include <libproc.h>
+    #else
+        // The iOS and tvOS SDKs ship no <libproc.h>, although libsystem_kernel exports it on every
+        // Darwin platform and the macOS header marks proc_pidpath() as available since iPhoneOS 2.0
+        #include <sys/param.h>
+        #define PROC_PIDPATHINFO_MAXSIZE (4 * MAXPATHLEN)
+int proc_pidpath(int pid, void* buffer, uint32_t buffersize);
+    #endif
 #elif defined(__sun)
     #include <procfs.h>
 #elif defined(__OpenBSD__)

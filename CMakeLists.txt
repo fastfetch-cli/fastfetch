@@ -2239,7 +2239,9 @@ if(NOT WIN32)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_UTMPX=1)
     endif()
     if(ENABLE_WORDEXP)
-        CHECK_INCLUDE_FILE("wordexp.h" HAVE_WORDEXP)
+        # The symbol rather than the header, for the same reason as glob() below: the iOS and tvOS
+        # SDKs ship <wordexp.h> but mark wordexp() unavailable on both platforms.
+        check_symbol_exists("wordexp" "wordexp.h" HAVE_WORDEXP)
         if(HAVE_WORDEXP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_WORDEXP=1)
             message(STATUS "wordexp.h found, wordexp support enabled")

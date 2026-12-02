@@ -4,6 +4,10 @@
 #include "common/mallocHelper.h"
 #include "common/debug.h"
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+#endif
+
 bool ffIsSmbiosValueSet(FFstrbuf* value) {
     ffStrbufTrimRightSpace(value);
     return value->length > 0 &&
@@ -47,7 +51,8 @@ bool ffIsSmbiosValueSet(FFstrbuf* value) {
         });
 }
 
-static bool smbiosTableInitialized = false;
+// Unused where no SMBIOS is read at all (iOS, tvOS)
+[[maybe_unused]] static bool smbiosTableInitialized = false;
 static FFSmbiosHeaderTable smbiosTable;
 
 const FFSmbiosHeader* ffSmbiosNextEntry(const FFSmbiosHeader* header) {
@@ -63,7 +68,7 @@ const FFSmbiosHeader* ffSmbiosNextEntry(const FFSmbiosHeader* header) {
     return (const FFSmbiosHeader*) (p + 1);
 }
 
-static bool parseSmbiosTable(const uint8_t* data, uint32_t length) {
+[[maybe_unused]] static bool parseSmbiosTable(const uint8_t* data, uint32_t length) {
     const FFSmbiosHeader* endOfTable = nullptr;
 
     FF_DEBUG("Parsing SMBIOS table structures with length %u bytes", length);
@@ -758,7 +763,7 @@ const FFSmbiosHeaderTable* ffGetSmbiosHeaderTable() {
     }
     return &smbiosTable;
 }
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) && TARGET_OS_OSX // iOS and tvOS devices have no SMBIOS
     #include "common/apple/cf_helpers.h"
 
 const FFSmbiosHeaderTable* ffGetSmbiosHeaderTable() {
