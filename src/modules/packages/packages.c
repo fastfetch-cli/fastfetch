@@ -75,6 +75,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
         } else {
             FF_PRINT_PACKAGE_NAME(flatpakSystem, "flatpak")
         }
+        FF_PRINT_PACKAGE(flatpkg)
         if (options->combined) {
             FF_PRINT_PACKAGE_ALL(guix);
         } else {
@@ -162,6 +163,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
                 FF_ARG(counts.eopkg, "eopkg"),
                 FF_ARG(counts.flatpakSystem, "flatpak-system"),
                 FF_ARG(counts.flatpakUser, "flatpak-user"),
+                FF_ARG(counts.flatpkg, "flatpkg"),
                 FF_ARG(counts.guixHome, "guix-home"),
                 FF_ARG(counts.guixSystem, "guix-system"),
                 FF_ARG(counts.guixUser, "guix-user"),
@@ -278,6 +280,7 @@ void ffParsePackagesJsonObject(FFPackagesOptions* options, yyjson_val* module) {
                             if (false)
                                 ;
                             FF_TEST_PACKAGE_NAME(FLATPAK)
+                            FF_TEST_PACKAGE_NAME(FLATPKG)
                             break;
                         case 'G':
                             if (false)
@@ -402,6 +405,7 @@ void ffGeneratePackagesJsonConfig(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_TEST_PACKAGE_NAME(EMERGE)
     FF_TEST_PACKAGE_NAME(EOPKG)
     FF_TEST_PACKAGE_NAME(FLATPAK)
+    FF_TEST_PACKAGE_NAME(FLATPKG)
     FF_TEST_PACKAGE_NAME(GUIX)
     FF_TEST_PACKAGE_NAME(HPKG)
     FF_TEST_PACKAGE_NAME(KISS)
@@ -466,6 +470,7 @@ bool ffGeneratePackagesJsonResult(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_APPEND_PACKAGE_COUNT(eopkg)
     FF_APPEND_PACKAGE_COUNT(flatpakSystem)
     FF_APPEND_PACKAGE_COUNT(flatpakUser)
+    FF_APPEND_PACKAGE_COUNT(flatpkg)
     FF_APPEND_PACKAGE_COUNT(guixHome)
     FF_APPEND_PACKAGE_COUNT(guixSystem)
     FF_APPEND_PACKAGE_COUNT(guixUser)
@@ -567,6 +572,7 @@ FFModuleBaseInfo ffPackagesModuleInfo = {
         { "Number of eopkg packages", "eopkg" },
         { "Number of flatpak-system app packages", "flatpak-system" },
         { "Number of flatpak-user app packages", "flatpak-user" },
+        { "Number of flatpkg packages", "flatpkg" },
         { "Number of guix-home packages", "guix-home" },
         { "Number of guix-system packages", "guix-system" },
         { "Number of guix-user packages", "guix-user" },
