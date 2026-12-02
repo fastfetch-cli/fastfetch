@@ -54,7 +54,7 @@ Features:
     * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
 * Improved the French and Japanese names of several modules. (L10n)
 * Added iOS, iPadOS and tvOS support, for jailbroken devices. (iOS / tvOS)
-    * Detects OS, Host, Kernel, Uptime, Packages (dpkg, rootful and rootless), Shell, Terminal, CPU, GPU, Display, Memory, Swap, Disk, Local IP and Users. Modules built on macOS-only frameworks report that they are not supported.
+    * Detects OS, Host, Kernel, Uptime, Packages (dpkg, rootful and rootless), Shell, Terminal, CPU, GPU, Display, Memory, Swap, Disk, Local IP, Users and, on iPhone and iPad, Battery. Modules built on macOS-only frameworks report that they are not supported.
     * Build with `-DCMAKE_SYSTEM_NAME=iOS` or `-DCMAKE_SYSTEM_NAME=tvOS`, or with a toolchain that selects the platform through compiler flags alone (Theos, Procursus, clang on the device). Where `codesign` is not available, the executables are signed with `ldid`.
 * Added the names of Apple A-series SoCs, from the A7 to the A19. (CPU / GPU)
 

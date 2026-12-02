@@ -1107,7 +1107,6 @@ elseif(iOS)
         src/common/impl/kmod_nosupport.c
         src/common/apple/cf_helpers.c
         src/common/apple/version.m
-        src/detection/battery/battery_nosupport.c
         src/detection/bios/bios_nosupport.c
         src/detection/bluetooth/bluetooth_nosupport.c
         src/detection/bluetoothradio/bluetoothradio_nosupport.c
@@ -1165,6 +1164,16 @@ elseif(iOS)
         src/detection/de/de_nosupport.c
         src/detection/wmtheme/wmtheme_nosupport.c
     )
+    if(tvOS)
+        # The tvOS SDK ships no IOKit at all, and an Apple TV has no battery to report anyway
+        list(APPEND LIBFASTFETCH_SRC
+            src/detection/battery/battery_nosupport.c
+        )
+    else()
+        list(APPEND LIBFASTFETCH_SRC
+            src/detection/battery/battery_ios.c
+        )
+    endif()
     if(ENABLE_IMAGE_LOGO)
         list(APPEND LIBFASTFETCH_SRC
             src/logo/image/imageio.c
@@ -2152,6 +2161,11 @@ elseif(iOS)
         PRIVATE "-framework ImageIO"
         PRIVATE "MobileGestalt"
     )
+    if(NOT tvOS)
+        target_link_libraries(libfastfetch
+            PRIVATE "-framework IOKit"
+        )
+    endif()
 elseif(APPLE)
     target_link_libraries(libfastfetch
         PRIVATE "-framework AVFoundation"
