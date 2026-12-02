@@ -106,6 +106,24 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
     }
 }
 
+const char* ffCPUAppleChipIdToName(uint32_t chipId) {
+    // The chip id iBoot and MobileGestalt report is the SoC number in hexadecimal digits,
+    // e.g. 0x8011 for the T8011
+    if (chipId > 0xFFFF) {
+        return nullptr;
+    }
+
+    uint32_t code = 0;
+    for (int shift = 12; shift >= 0; shift -= 4) {
+        uint32_t digit = (chipId >> shift) & 0xF;
+        if (digit > 9) {
+            return nullptr;
+        }
+        code = code * 10 + digit;
+    }
+    return ffCPUAppleCodeToName(code);
+}
+
 const char* ffCPUQualcommCodeToName(uint32_t code) {
     // https://github.com/AsahiLinux/docs/wiki/Codenames
     switch (code) {

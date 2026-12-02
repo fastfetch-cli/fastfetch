@@ -15,6 +15,7 @@
 #ifdef __APPLE__
     #include <mach-o/dyld.h>
     #include <sys/sysctl.h>
+    #include <TargetConditionals.h>
 #elif defined(__FreeBSD__) || defined(__NetBSD__)
     #include <sys/sysctl.h>
 #elif defined(__OpenBSD__)
@@ -320,6 +321,12 @@ static void getSysinfo(FFPlatformSysinfo* info, const struct utsname* uts) {
     } else
 #endif
         ffStrbufAppendS(&info->architecture, uts->machine);
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // The machine uname() reports on iOS and tvOS is the product identifier (iPad7,3), which the
+    // Host module reports already. Every device these builds can run on is arm64.
+    ffStrbufSetStatic(&info->architecture, "arm64");
+#endif
 
     // _SC_PAGESIZE is one of the sysconf names <unistd.h> requires every implementation to define,
     // and the only failure POSIX defines for sysconf is an invalid name, so this does not fail.
