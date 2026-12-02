@@ -213,14 +213,45 @@ static void detectHealth(FFlist* result) {
 }
 #endif
 
-static double detectNvmeTemp(int devfd) {
-    char pathHwmon[] = "hwmon$/temp1_input";
+// Scans `<dfd>/hwmon<digits>/temp1_input`. The directory fd may be O_PATH;
+// `openat(dfd, ".", ...)` gives us an fd that fdopendir() can consume.
+static double detectTempFromHwmonDir(int dfd) {
+    int dirFd = openat(dfd, ".", O_RDONLY | O_CLOEXEC | O_DIRECTORY);
+    if (dirFd < 0) {
+        return FF_PHYSICALDISK_TEMP_UNSET;
+    }
 
-    for (char c = '0'; c <= '9'; c++) // hopefully there's only one digit
-    {
-        pathHwmon[strlen("hwmon")] = c;
+    FF_AUTO_CLOSE_DIR DIR* dirp = fdopendir(dirFd);
+    if (dirp == nullptr) {
+        close(dirFd);
+        return FF_PHYSICALDISK_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (entry->d_type != DT_DIR && entry->d_type != DT_UNKNOWN) {
+            continue;
+        }
+
+        const char* name = entry->d_name;
+        if (!ffStrStartsWith(name, "hwmon")) {
+            continue;
+        }
+        const char* digits = name + strlen("hwmon");
+        if (!ffCharIsDigit(*digits)) {
+            continue;
+        }
+        while (ffCharIsDigit(*digits)) {
+            digits++;
+        }
+        if (*digits != '\0') { // Reject names like `hwmon12foo`
+            continue;
+        }
+
+        char pathHwmon[sizeof(entry->d_name) + sizeof("/temp1_input")];
+        snprintf(pathHwmon, ARRAY_SIZE(pathHwmon), "%s/temp1_input", name);
         char buffer[64];
-        ssize_t size = ffReadFileDataRelative(devfd, pathHwmon, ARRAY_SIZE(buffer), buffer);
+        ssize_t size = ffReadFileDataRelative(dfd, pathHwmon, ARRAY_SIZE(buffer) - 1, buffer);
         if (size > 0) {
             buffer[size] = '\0';
             double temp = strtod(buffer, nullptr);
@@ -229,6 +260,21 @@ static double detectNvmeTemp(int devfd) {
     }
 
     return FF_PHYSICALDISK_TEMP_UNSET;
+}
+
+static double detectDiskTemp(int devfd) {
+    // NVMe controllers expose hwmonN directly under /sys/block/<dev>/device
+    double temp = detectTempFromHwmonDir(devfd);
+    if (temp != FF_PHYSICALDISK_TEMP_UNSET) {
+        return temp;
+    }
+
+    // drivetemp (SATA/SAS) registers hwmonN under /sys/block/<dev>/device/hwmon
+    FF_AUTO_CLOSE_FD int hwmonFd = openat(devfd, "hwmon", O_RDONLY | O_CLOEXEC | O_PATH | O_DIRECTORY);
+    if (hwmonFd < 0) {
+        return FF_PHYSICALDISK_TEMP_UNSET;
+    }
+    return detectTempFromHwmonDir(hwmonFd);
 }
 
 static void parsePhysicalDisk(int dfd, const char* devName, FFPhysicalDiskOptions* options, FFlist* result) {
@@ -364,7 +410,7 @@ static void parsePhysicalDisk(int dfd, const char* devName, FFPhysicalDiskOption
         }
 
         if (options->temp) {
-            device->temperature = detectNvmeTemp(devfd);
+            device->temperature = detectDiskTemp(devfd);
         }
     }
 

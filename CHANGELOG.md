@@ -6,6 +6,10 @@ Bugfixes:
 * Fixed missing range validation on `--temp-ndigits`, `--percent-ndigits`, `--fraction-ndigits`, and `--freq-ndigits`. (General)
 * Fixed Linux CPU temperature detection for `x86_pkg_temp` thermal zones and `cputemp.*` `tempSensor` values. (CPU, Linux)
 * Fixed `top` module falsely reporting a `showTypes` mismatch when preparation was skipped (e.g., with `condition.succeeded`). (Top)
+* Fixed NVMe temperature detection failing when the drive's hwmon index is 10 or higher. (PhysicalDisk, Linux)
+
+Features:
+* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 
 # 2.72.0
 
