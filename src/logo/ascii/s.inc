@@ -497,7 +497,9 @@ static const FFlogo S[] = {
         .names = { "sunshineos" },
         .lines = FASTFETCH_DATATEXT_LOGO_SUNSHINEOS,
         .colors = {
-            FF_COLOR_FG_YELLOW,
+            FF_COLOR_FG_RGB "255;194;67",
+            FF_COLOR_FG_RGB "255;135;50",
+            FF_COLOR_FG_RGB "255;235;166",
         },
     },
     #endif
