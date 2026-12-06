@@ -400,9 +400,24 @@ static bool getShellVersionWinPowerShell(FFstrbuf* exe, FFstrbuf* version) {
 }
 #endif
 
+[[maybe_unused]] static bool getShellVersionNetBSDSh(FFstrbuf* exe, FFstrbuf* version) {
+    // NETBSD_SHELL is read-only and cannot be exported, so read it through the shell itself.
+    if (ffProcessAppendStdOut(version, (char* const[]) { exe->chars, "-c", "printf %s \"$NETBSD_SHELL\"", nullptr }) != nullptr) {
+        return false;
+    }
+
+    // 20220122 BUILD:20260827171453Z REJECT_NULS
+    ffStrbufSubstrBeforeFirstC(version, ' ');
+    return version->length > 0;
+}
+
 bool fftsGetShellVersion(FFstrbuf* exe, const char* exeName, FFstrbuf* version) {
     if (ffStrEqualsIgnCase(exeName, "sh")) { // #849
+#ifdef __NetBSD__
+        return getShellVersionNetBSDSh(exe, version);
+#else
         return false;
+#endif
     }
 
     if (ffStrEqualsIgnCase(exeName, "bash")) {
