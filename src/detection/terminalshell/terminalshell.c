@@ -402,12 +402,7 @@ static bool getShellVersionWinPowerShell(FFstrbuf* exe, FFstrbuf* version) {
 
 [[maybe_unused]] static bool getShellVersionNetBSDSh(FFstrbuf* exe, FFstrbuf* version) {
     // NETBSD_SHELL is read-only and cannot be exported, so read it through the shell itself.
-    if (ffProcessAppendStdOut(version, (char* const[]) {
-        exe->chars,
-        "-c",
-        "printf %s \"$NETBSD_SHELL\"",
-        nullptr
-    }) != nullptr) {
+    if (ffProcessAppendStdOut(version, (char* const[]) { exe->chars, "-c", "printf %s \"$NETBSD_SHELL\"", nullptr }) != nullptr) {
         return false;
     }
 
