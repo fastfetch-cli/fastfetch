@@ -29,6 +29,7 @@ static inline int pciReadConf(int fd, uint32_t bus, uint32_t device, uint32_t fu
 
 const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus) {
     char pciDevPath[] = "/dev/pciXXX";
+    bool found = false;
 
     for (uint32_t idev = 0; idev <= 255; idev++) {
         snprintf(pciDevPath + strlen("/dev/pci"), 4, "%u", idev);
@@ -39,8 +40,10 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
                 break; // No more /dev/pciN devices
             }
             FF_DEBUG("open(\"%s\", O_RDONLY | O_CLOEXEC) failed: %s", pciDevPath, strerror(errno));
-            return "open(\"/dev/pciN\", O_RDONLY | O_CLOEXEC) failed";
+            continue;
         }
+
+        found = true;
 
         struct pciio_businfo businfo;
         if (ioctl(pcifd, PCI_IOC_BUSINFO, &businfo) != 0) {
@@ -119,5 +122,5 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
         }
     }
 
-    return nullptr;
+    return found ? nullptr : "No PCI devices found";
 }
