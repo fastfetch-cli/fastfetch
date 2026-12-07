@@ -2519,7 +2519,15 @@ if (BUILD_TESTS)
         PRIVATE libfastfetch
     )
 
+    add_executable(fastfetch-test-shell-version
+        tests/shell_version.c
+    )
+    target_link_libraries(fastfetch-test-shell-version
+        PRIVATE libfastfetch
+    )
+
     enable_testing()
+    add_test(NAME test-shell-version COMMAND fastfetch-test-shell-version)
     add_test(NAME test-cache COMMAND fastfetch-test-cache)
     add_test(NAME test-logo COMMAND fastfetch-test-logo)
     if (WIN32)

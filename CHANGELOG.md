@@ -12,6 +12,7 @@ Bugfixes:
 * Fixed undefined behavior from loading a `uint32_t` at a misaligned address in base64 encoding. (Base64)
 
 Features:
+* Added version detection for the NetBSD base-system shell on NetBSD 11 and later. (#2785, Shell, NetBSD)
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 
 # 2.72.0
