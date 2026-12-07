@@ -12,6 +12,7 @@ Bugfixes:
 
 Features:
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
+* Added flatpkg package detection on FreeBSD. (#2720, Packages, FreeBSD)
 
 # 2.72.0
 
