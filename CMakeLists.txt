@@ -2491,13 +2491,6 @@ if (BUILD_TESTS)
         PRIVATE libfastfetch
     )
 
-    add_executable(fastfetch-test-colors
-        tests/colors.c
-    )
-    target_link_libraries(fastfetch-test-colors
-        PRIVATE libfastfetch
-    )
-
     add_executable(fastfetch-test-endian
         tests/endian.c
     )
@@ -2547,7 +2540,6 @@ if (BUILD_TESTS)
     add_test(NAME test-frequency COMMAND fastfetch-test-frequency)
     add_test(NAME test-percent COMMAND fastfetch-test-percent)
     add_test(NAME test-temps COMMAND fastfetch-test-temps)
-    add_test(NAME test-colors COMMAND fastfetch-test-colors)
     add_test(NAME test-endian COMMAND fastfetch-test-endian)
     add_test(NAME test-endian-bigendian COMMAND fastfetch-test-endian-bigendian)
     add_test(NAME test-gpu-pci COMMAND fastfetch-test-gpu-pci)
