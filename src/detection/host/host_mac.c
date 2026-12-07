@@ -230,10 +230,10 @@ const char* ffHostGetMacProductNameWithHwModel(const FFstrbuf* hwModel) {
     } else if (ffStrbufStartsWithS(hwModel, "Mac")) {
         const char* version = hwModel->chars + strlen("Mac");
         if (ffStrEquals(version, "18,5")) {
-            return "Mac Mini (M6, 2026)";
+            return "Mac mini (M6, 2026)";
         }
         if (ffStrEquals(version, "17,16")) {
-            return "Mac Mini (M5 Pro, 2026)";
+            return "Mac mini (M5 Pro, 2026)";
         }
         if (ffStrEquals(version, "17,15")) {
             return "Mac Studio (M5 Ultra, 2026)";
@@ -273,7 +273,7 @@ const char* ffHostGetMacProductNameWithHwModel(const FFstrbuf* hwModel) {
         }
         if (ffStrEquals(version, "16,11") ||
             ffStrEquals(version, "16,10")) {
-            return "Mac Mini (2024)";
+            return "Mac mini (2024)";
         }
         if (ffStrEquals(version, "16,9")) {
             return "Mac Studio (M4 Max, 2025)";
