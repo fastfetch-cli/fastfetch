@@ -7,7 +7,8 @@ void ffBase64EncodeRaw(uint32_t size, const char* str, uint32_t* out_size, char*
     char* out = output;
     const char* ends = str + (size - size % 3);
     while (str != ends) {
-        uint32_t n = *(uint32_t*) str;
+        uint32_t n;
+        memcpy(&n, str, sizeof(n));
         // The 3 input bytes must be laid out big-endian (str[0] in the most significant position).
         n = FF_READ_BE(n);
         *out++ = chars[(n >> 26) & 63];
