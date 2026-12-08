@@ -243,6 +243,9 @@ void ffGenerateColorsJsonConfig(FFColorsOptions* options, yyjson_mut_doc* doc, y
     yyjson_mut_obj_remove_key(module, "format"); // Not supported
 
     switch (options->symbol) {
+        case FF_COLORS_SYMBOL_BACKGROUND:
+            yyjson_mut_obj_add_str(doc, module, "symbol", "background");
+            break;
         case FF_COLORS_SYMBOL_CIRCLE:
             yyjson_mut_obj_add_str(doc, module, "symbol", "circle");
             break;
