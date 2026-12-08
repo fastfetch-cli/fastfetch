@@ -29,6 +29,9 @@ static double detectCpuTemp(const FFCPUOptions* options, const FFstrbuf* cpuName
                 case 5:
                     error = ffDetectSmcTemps(FF_TEMP_CPU_M5X, &result);
                     break;
+                case 6:
+                    error = ffDetectSmcTemps(FF_TEMP_CPU_M6X, &result);
+                    break;
                 default:
                     error = "Unsupported Apple Silicon CPU";
             }

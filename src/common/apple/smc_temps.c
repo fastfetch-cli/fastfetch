@@ -438,6 +438,26 @@ const char* ffDetectSmcTemps(enum FFTempType type, double* result) {
             count += detectTemp(conn, "Tp0y", result); // CPU performance core 12
             break;
 
+        case FF_TEMP_CPU_M6X:
+            count += detectTemp(conn, "Tp07", result); // CPU super core 1, probe 1
+            count += detectTemp(conn, "Tp09", result); // CPU super core 1, probe 2
+            count += detectTemp(conn, "Tp0j", result); // CPU super core 2, probe 1
+            count += detectTemp(conn, "Tp0g", result); // CPU super core 2, probe 2
+
+            count += detectTemp(conn, "Tp0I", result); // CPU performance core 1, probe 1
+            count += detectTemp(conn, "Tp0E", result); // CPU performance core 1, probe 2
+            count += detectTemp(conn, "Tp0L", result); // CPU performance core 2, probe 1
+            count += detectTemp(conn, "Tp0G", result); // CPU performance core 2, probe 2
+            count += detectTemp(conn, "Tp0d", result); // CPU performance core 3, probe 1
+            count += detectTemp(conn, "Tp05", result); // CPU performance core 3, probe 2
+            count += detectTemp(conn, "Tp0m", result); // CPU performance core 4, probe 1
+            count += detectTemp(conn, "Tp0b", result); // CPU performance core 4, probe 2
+
+            count += detectTemp(conn, "Te07", result); // CPU efficiency cluster 1
+            count += detectTemp(conn, "Te08", result); // CPU efficiency cluster 2
+            count += detectTemp(conn, "Te09", result); // CPU efficiency cluster 3
+            break;
+
         case FF_TEMP_GPU_INTEL:
             count += detectTemp(conn, "TCGC", result); // GPU Intel Graphics
             goto gpu_unknown;
@@ -497,6 +517,27 @@ const char* ffDetectSmcTemps(enum FFTempType type, double* result) {
             count += detectTemp(conn, "Tg1Y", result); // GPU 6
             count += detectTemp(conn, "Tg1c", result); // GPU 7
             count += detectTemp(conn, "Tg1g", result); // GPU 8
+            break;
+
+        case FF_TEMP_GPU_M6X:
+            count += detectTemp(conn, "Tg01", result); // GPU 1
+            count += detectTemp(conn, "Tg07", result); // GPU 2
+            count += detectTemp(conn, "Tg08", result); // GPU 3
+            count += detectTemp(conn, "Tg09", result); // GPU 4
+            count += detectTemp(conn, "Tg0a", result); // GPU 5
+            count += detectTemp(conn, "Tg0b", result); // GPU 6
+            count += detectTemp(conn, "Tg0c", result); // GPU 7
+            count += detectTemp(conn, "Tg0d", result); // GPU 8
+            count += detectTemp(conn, "Tg10", result); // GPU 9
+            count += detectTemp(conn, "Tg17", result); // GPU 10
+            count += detectTemp(conn, "Tg1a", result); // GPU 11
+            count += detectTemp(conn, "Tg1b", result); // GPU 12
+            count += detectTemp(conn, "Tg1c", result); // GPU 13
+            count += detectTemp(conn, "Tg1d", result); // GPU 14
+            count += detectTemp(conn, "Tg1e", result); // GPU 15
+            count += detectTemp(conn, "Tg1f", result); // GPU 16
+            count += detectTemp(conn, "Tg1g", result); // GPU 17
+            count += detectTemp(conn, "Tg1h", result); // GPU 18
             break;
 
         case FF_TEMP_BATTERY:

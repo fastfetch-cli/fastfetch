@@ -32,6 +32,9 @@ static double detectGpuTemp(const FFstrbuf* gpuName) {
             case 5:
                 error = ffDetectSmcTemps(FF_TEMP_GPU_M5X, &result);
                 break;
+            case 6:
+                error = ffDetectSmcTemps(FF_TEMP_GPU_M6X, &result);
+                break;
             default:
                 error = "Unsupported Apple Silicon GPU";
                 break;
