@@ -43,32 +43,38 @@ extern char** environ;
 
 enum { FF_PIPE_BUFSIZ = 8192 };
 
-static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
-    int fds[2];
-#ifndef FF_HAVE_PIPE2
+static inline int ffOpenCloexecPipe(int fds[2]) {
+#if defined(FF_HAVE_PIPE2) && !defined(__APPLE__)
+    return pipe2(fds, O_CLOEXEC);
+#else
+    #ifdef FF_HAVE_PIPE2
+    if (__builtin_available(macOS 27.0, *)) {
+        return pipe2(fds, O_CLOEXEC);
+    }
+    #endif
     if (pipe(fds) == -1) {
         return -1;
     }
-    fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | flags);
-    fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | flags);
-#else
-    if (pipe2(fds, flags) == -1) {
+    if (fcntl(fds[0], F_SETFD, FD_CLOEXEC) == -1 || fcntl(fds[1], F_SETFD, FD_CLOEXEC) == -1) {
+        int savedErrno = errno;
+        close(fds[0]);
+        close(fds[1]);
+        errno = savedErrno;
         return -1;
     }
-#endif
-    *readEnd = fds[0];
-    *writeEnd = fds[1];
     return 0;
+#endif
 }
 
 // Not thread-safe
 const char* ffProcessSpawn(char* const argv[], FFProcessOutputType useOutput, FFNativeFD stdinFd, FFProcessHandle* outHandle) {
-    FF_AUTO_CLOSE_FD int pipeRead = -1;
-    FF_AUTO_CLOSE_FD int pipeWrite = -1;
-    if (ffPipe2(&pipeRead, &pipeWrite, O_CLOEXEC) == -1) {
+    int fds[2];
+    if (ffOpenCloexecPipe(fds) == -1) {
         FF_DEBUG("pipe() failed: %s", strerror(errno));
         return "pipe() failed";
     }
+    FF_AUTO_CLOSE_FD int pipeRead = fds[0];
+    FF_AUTO_CLOSE_FD int pipeWrite = fds[1];
 
     pid_t childPid = -1;
     int nullFile = ffGetNullFD();

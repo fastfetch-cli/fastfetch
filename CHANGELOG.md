@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed a crash when spawning processes on macOS 26 with a binary built using the macOS 27 SDK. (#2750, General, macOS)
 * Fixed building on Linux when neither libdrm nor the kernel DRM headers are installed. (#2766, GPU, Linux)
 * Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
 * Fixed division by zero when calculating disk I/O rates over a sub-millisecond sampling interval. (Top)
