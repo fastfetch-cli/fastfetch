@@ -26,6 +26,8 @@ static bool getFileVersion(const FFstrbuf* exePath, const wchar_t* stringName, F
     #include "common/haiku/version.h"
 #elif __APPLE__
     #include "common/apple/version.h"
+#elif defined(__NetBSD__)
+    #include <sys/param.h>
 #endif
 
 static bool getExeVersionRaw(FFstrbuf* exe, FFstrbuf* version) {
@@ -402,6 +404,18 @@ static bool getShellVersionWinPowerShell(FFstrbuf* exe, FFstrbuf* version) {
 
 bool fftsGetShellVersion(FFstrbuf* exe, const char* exeName, FFstrbuf* version) {
     if (ffStrEqualsIgnCase(exeName, "sh")) { // #849
+#if defined(__NetBSD__) && __NetBSD_Version__ >= 1100000000
+        // NetBSD 11 added -r to the base-system sh. Do not probe other implementations.
+        if (ffStrbufEqualS(exe, "/bin/sh") &&
+            ffProcessAppendStdOut(version, (char* const[]){ exe->chars, "-r", nullptr }) == nullptr &&
+            ffStrbufStartsWithS(version, "NetBSD shell: ")) {
+            // NetBSD shell: 20220122 BUILD:20260827171453Z REJECT_NULS
+            ffStrbufSubstrAfterFirstS(version, "NetBSD shell: ");
+            ffStrbufSubstrBeforeFirstC(version, ' ');
+            return version->length > 0;
+        }
+        ffStrbufClear(version);
+#endif
         return false;
     }
 

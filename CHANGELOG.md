@@ -15,6 +15,7 @@ Bugfixes:
 * Fixed linking with LLD in the `dynamic` and `static` `BINARY_LINK_TYPE` modes, by linking libxcb and libX11 explicitly instead of relying on `--copy-dt-needed-entries`. (CMake)
 
 Features:
+* Added version detection for the NetBSD base-system shell on NetBSD 11 and later. (#2785, Shell, NetBSD)
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 * Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
 
