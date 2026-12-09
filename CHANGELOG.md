@@ -18,6 +18,9 @@ Features:
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 * Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
 
+Logos:
+* Added B1ackOS (#2773)
+
 # 2.72.0
 
 Changes:
