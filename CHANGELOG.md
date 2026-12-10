@@ -1,7 +1,7 @@
 # Unreleased
 
 Features:
-* Added a colored SunshineOS built-in logo and an image-logo example.
+* Added a colored SunshineOS built-in logo, its PNG artwork and an image-logo example.
 * Added glob and environment variable expansion to logo sources on Windows. `%VAR%`, `$VAR` and `${VAR}` are supported, and a glob matching several files picks one randomly. (#2718, Logo, Windows)
 * Added opt-in drive health detection for NVMe disks, via udisks2 on Linux (no root required), NVMe SMART on macOS and the NVMe health log on Windows. (#2726, PhysicalDisk, Linux / macOS / Windows)
     * Enable it with `"health": true`. The default output appends `Health <100 - percentage used>%` and any critical warnings.
