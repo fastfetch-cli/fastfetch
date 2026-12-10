@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed format string truncation, padding and substrings counting bytes instead of characters, which cut multi-byte UTF-8 characters in half. (#2795, General)
 * Fixed building on Linux when neither libdrm nor the kernel DRM headers are installed. (#2766, GPU, Linux)
 * Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
 * Fixed division by zero when calculating disk I/O rates over a sub-millisecond sampling interval. (Top)
