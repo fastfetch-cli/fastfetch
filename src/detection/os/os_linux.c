@@ -105,7 +105,9 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "kde") || ffStrContains(xdgConfigDirs, "plasma") || ffStrContains(xdgConfigDirs, "kubuntu")) {
+    // Plasma adds kdedefaults to XDG_CONFIG_DIRS on non-Kubuntu systems as well.
+    if ((ffStrContains(xdgConfigDirs, "kde") || ffStrContains(xdgConfigDirs, "plasma") || ffStrContains(xdgConfigDirs, "kubuntu")) &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/kubuntu-default-settings/settings.ini", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Kubuntu");
         ffStrbufSetStatic(&result->id, "kubuntu");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
