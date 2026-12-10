@@ -350,6 +350,28 @@ static bool skipAnsiEscape(FFstrbuf* in, FFstrbuf* out, FFstrbuf* trailingEscape
     return true;
 }
 
+// Truncation, padding and substrings count UTF-8 characters, not bytes, so that a multi-byte
+// character is never cut in half. Invalid bytes count as one character each.
+static uint32_t utf8CharCount(const FFstrbuf* str) {
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < str->length; ++count) {
+        uint8_t bytes = ffUtf8CharLenWidth(str->chars + i, str->length - i, nullptr);
+        i += bytes ? bytes : 1;
+    }
+    return count;
+}
+
+// Returns the byte offset of the character at index `charIndex`, or the length of the string if
+// it has fewer characters.
+static uint32_t utf8ByteOffset(const FFstrbuf* str, uint32_t charIndex) {
+    uint32_t i = 0;
+    for (; i < str->length && charIndex > 0; --charIndex) {
+        uint8_t bytes = ffUtf8CharLenWidth(str->chars + i, str->length - i, nullptr);
+        i += bytes ? bytes : 1;
+    }
+    return i;
+}
+
 // Returns the index of the `}` of the `{<marker>}` that closes the conditional we are in, or the
 // length of the format string if there is none. `i` is the index of the `}` that ends the opening
 // placeholder. The part to skip may hold conditionals of its own, which have to be passed over.
@@ -601,21 +623,24 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             // Check the whole range before using it, so that a valid range that lies
             // outside of the string gives an empty result instead of an invalid placeholder
             if (!*pEnd) {
+                int32_t charLength = (int32_t) utf8CharCount(&tempString);
                 if (start < 0) {
-                    start = (int32_t) tempString.length + start;
+                    start = charLength + start;
                 }
-                if (start >= 0 && (uint32_t) start < tempString.length) {
+                if (start >= 0 && start < charLength) {
+                    uint32_t startOffset = utf8ByteOffset(&tempString, (uint32_t) start);
                     if (!hasEnd) {
-                        ffStrbufAppendNS(buffer, tempString.length - (uint32_t) start, &tempString.chars[start]);
+                        ffStrbufAppendNS(buffer, tempString.length - startOffset, &tempString.chars[startOffset]);
                     } else {
                         if (end < 0) {
-                            end = (int32_t) tempString.length + end;
+                            end = charLength + end;
                         }
-                        if (end >= 0 && (uint32_t) end > tempString.length) {
-                            end = (int32_t) tempString.length;
+                        if (end > charLength) {
+                            end = charLength;
                         }
                         if (end > start) {
-                            ffStrbufAppendNS(buffer, (uint32_t) (end - start), &tempString.chars[start]);
+                            uint32_t endOffset = utf8ByteOffset(&tempString, (uint32_t) end);
+                            ffStrbufAppendNS(buffer, endOffset - startOffset, &tempString.chars[startOffset]);
                         }
                     }
                 }
@@ -650,14 +675,16 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             FF_STRBUF_AUTO_DESTROY trailingEscape = ffStrbufCreate();
             skipAnsiEscape(&tempString, buffer, &trailingEscape);
 
-            if (tempString.length == (uint32_t) truncLength) {
+            uint32_t charLength = utf8CharCount(&tempString);
+
+            if (charLength == (uint32_t) truncLength) {
                 ffStrbufAppend(buffer, &tempString);
-            } else if (tempString.length > (uint32_t) truncLength) {
+            } else if (charLength > (uint32_t) truncLength) {
                 if (cSep == ':') {
-                    ffStrbufSubstrBefore(&tempString, (uint32_t) truncLength);
+                    ffStrbufSubstrBefore(&tempString, utf8ByteOffset(&tempString, (uint32_t) truncLength));
                     ffStrbufTrimRightSpace(&tempString);
                 } else {
-                    ffStrbufSubstrBefore(&tempString, (uint32_t) (!ellipsis ? truncLength : truncLength - 1));
+                    ffStrbufSubstrBefore(&tempString, utf8ByteOffset(&tempString, (uint32_t) (!ellipsis ? truncLength : truncLength - 1)));
                 }
                 ffStrbufAppend(buffer, &tempString);
 
@@ -669,15 +696,15 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             } else {
                 if (cSep == '<') { // left align
                     ffStrbufAppend(buffer, &tempString);
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - tempString.length, ' ');
+                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength, ' ');
                 } else if (cSep == '>') { // right align
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - tempString.length, ' ');
+                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength, ' ');
                     ffStrbufAppend(buffer, &tempString);
                 } else if (cSep == '|') { // center align
-                    uint32_t padding = ((uint32_t) truncLength - tempString.length) / 2;
+                    uint32_t padding = ((uint32_t) truncLength - charLength) / 2;
                     ffStrbufAppendNC(buffer, padding, ' ');
                     ffStrbufAppend(buffer, &tempString);
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - tempString.length - padding, ' ');
+                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength - padding, ' ');
                 }
             }
 
