@@ -1,5 +1,6 @@
 #include "de.h"
 
+#include "common/arrutil.h"
 #include "common/dbus.h"
 #include "common/debug.h"
 #include "common/io.h"
@@ -13,31 +14,66 @@
 
 #include <ctype.h>
 
+static bool kdeVersionMatchesSession(const FFstrbuf* version, const char* sessionMajor) {
+    if (sessionMajor == nullptr || *sessionMajor == '\0') {
+        return true;
+    }
+
+    size_t majorLength = strspn(sessionMajor, "0123456789");
+    return sessionMajor[majorLength] != '\0' ||
+        (ffStrbufFirstIndexC(version, '.') == majorLength && memcmp(version->chars, sessionMajor, majorLength) == 0);
+}
+
+static bool readKDEVersion(const char* path, const char* sessionMajor, FFstrbuf* result) {
+    ffParsePropFile(path, "X-KDE-PluginInfo-Version =", result);
+    if (result->length > 0 && kdeVersionMatchesSession(result, sessionMajor)) {
+        return true;
+    }
+    ffStrbufClear(result);
+    return false;
+}
+
 static void getKDE(FFstrbuf* result, [[maybe_unused]] FFDEOptions* options) {
-    ffParsePropFile(FF_PATH_PKG_BASE "/share/wayland-sessions/plasma.desktop", "X-KDE-PluginInfo-Version =", result);
-    if (result->length == 0) {
-        ffParsePropFile(FF_PATH_PKG_BASE "/share/xsessions/plasmax11.desktop", "X-KDE-PluginInfo-Version =", result);
-    }
+    static const struct {
+        const char* path;
+        bool searchDataDirs;
+    } sessionFiles[] = {
+        { FF_PATH_PKG_BASE "/share/wayland-sessions/plasma.desktop", false },
+        { FF_PATH_PKG_BASE "/share/xsessions/plasmax11.desktop", false },
+        { "xsessions/plasma.desktop", true },
+        { "xsessions/plasma5.desktop", true },
+        { "wayland-sessions/plasmawayland.desktop", true },
+        { "wayland-sessions/plasmawayland5.desktop", true },
+    };
 
-    if (result->length == 0) {
-        ffParsePropFileData("xsessions/plasma.desktop", "X-KDE-PluginInfo-Version =", result);
-    }
-    if (result->length == 0) {
-        ffParsePropFileData("xsessions/plasma5.desktop", "X-KDE-PluginInfo-Version =", result);
-    }
+    // Plasma exports the running session's major version. Installed session files can be stale.
+    const char* sessionMajor = getenv("KDE_SESSION_VERSION");
+    FF_STRBUF_AUTO_DESTROY sessionPath = ffStrbufCreate();
+    for (uint32_t i = 0; i < ARRAY_SIZE(sessionFiles); ++i) {
+        if (!sessionFiles[i].searchDataDirs) {
+            if (readKDEVersion(sessionFiles[i].path, sessionMajor, result)) {
+                return;
+            }
+            continue;
+        }
 
-    if (result->length == 0) {
-        ffParsePropFileData("wayland-sessions/plasmawayland.desktop", "X-KDE-PluginInfo-Version =", result);
-    }
-    if (result->length == 0) {
-        ffParsePropFileData("wayland-sessions/plasmawayland5.desktop", "X-KDE-PluginInfo-Version =", result);
-    }
-
-    if (result->length == 0) {
-        if (ffProcessAppendStdOut(result, (char* const[]) { "plasmashell", "--version", nullptr }) == nullptr) { // plasmashell 5.27.5
-            ffStrbufSubstrAfterLastC(result, ' ');
+        FF_LIST_FOR_EACH (const FFstrbuf, dataDir, instance.state.platform.dataDirs) {
+            ffStrbufSet(&sessionPath, dataDir);
+            ffStrbufAppendS(&sessionPath, sessionFiles[i].path);
+            if (readKDEVersion(sessionPath.chars, sessionMajor, result)) {
+                return;
+            }
         }
     }
+
+    if (ffProcessAppendStdOut(result, (char* const[]){ "plasmashell", "--version", nullptr }) == nullptr) { // plasmashell 5.27.5
+        ffStrbufSubstrAfterLastC(result, ' ');
+        if (kdeVersionMatchesSession(result, sessionMajor)) {
+            return;
+        }
+    }
+
+    ffStrbufClear(result);
 }
 
 static const char* getGnomeByDbus([[maybe_unused]] FFstrbuf* result) {
