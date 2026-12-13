@@ -661,6 +661,7 @@ if(LINUX)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_linux.c
+        src/detection/powerprofile/powerprofile_linux.c
         src/detection/processes/processes_linux.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_linux.c
@@ -751,6 +752,7 @@ elseif(ANDROID)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_linux.c
         src/detection/sound/sound_android.c
         src/detection/sound/sound_linux.c
@@ -839,6 +841,7 @@ elseif(FreeBSD)
         src/detection/os/os_bsd.c
         src/detection/packages/packages_bsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_bsd.c
         src/detection/swap/swap_bsd.c
@@ -936,6 +939,7 @@ elseif(NetBSD)
         src/detection/os/os_nbsd.c
         src/detection/packages/packages_nbsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_nbsd.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_nbsd.c
@@ -1024,6 +1028,7 @@ elseif(OpenBSD)
         src/detection/os/os_obsd.c
         src/detection/packages/packages_obsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_obsd.c
         src/detection/processes/processes_obsd.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_obsd.c
@@ -1095,6 +1100,7 @@ elseif(APPLE)
         src/detection/packages/packages_apple.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_apple.c
+        src/detection/powerprofile/powerprofile_apple.m
         src/detection/processes/processes_apple.c
         src/detection/sound/sound_apple.c
         src/detection/swap/swap_apple.c
@@ -1196,6 +1202,7 @@ elseif(WIN32)
         src/detection/os/os_windows.c
         src/detection/packages/packages_windows.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_windows.c
         src/detection/processes/processes_windows.c
         src/detection/sound/sound_windows.cpp
         src/detection/swap/swap_windows.c
@@ -1284,6 +1291,7 @@ elseif(SunOS)
         src/detection/os/os_sunos.c
         src/detection/packages/packages_sunos.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_sunos.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_sunos.c
@@ -1355,6 +1363,7 @@ elseif(Haiku)
         src/detection/os/os_haiku.c
         src/detection/packages/packages_haiku.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_haiku.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_haiku.cpp
@@ -1441,6 +1450,7 @@ elseif(GNU)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_gnu.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_linux.c

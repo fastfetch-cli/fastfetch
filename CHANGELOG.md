@@ -20,6 +20,8 @@ Bugfixes:
 * Fixed foot terminal font detection when `font` is written with whitespace around `=` in `foot.ini`, which made the module report the built-in `monospace (8pt)` fallback. (#2801, TerminalFont, Linux)
 
 Features:
+* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
+    * It retrieves the profile from the ACPI `platform_profile` class (falling back to the cpufreq energy performance preference) on Linux, Low Power Mode on macOS, the active power scheme plus the Windows 11 power overlay on Windows, and `hw.perfpolicy` on OpenBSD.
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 * Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
 * Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)

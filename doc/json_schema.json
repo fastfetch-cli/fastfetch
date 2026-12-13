@@ -468,6 +468,10 @@
             "description": "Output format for the `PowerAdapter` module. See Wiki for formatting syntax\n    1. {watts}: Power adapter watts\n    2. {name}: Power adapter name\n    3. {manufacturer}: Power adapter manufacturer\n    4. {model-name}: Power adapter model name\n    5. {description}: Power adapter description\n    6. {serial}: Power adapter serial number",
             "type": "string"
         },
+        "powerprofileFormat": {
+            "description": "Output format for the `PowerProfile` module. See Wiki for formatting syntax\n    1. {profile}: Power profile name\n    2. {source}: Detection source\n    3. {scheme}: Windows power scheme name, or Custom\n    4. {overlay}: Windows power overlay name",
+            "type": "string"
+        },
         "processesFormat": {
             "description": "Output format for the `Processes` module. See Wiki for formatting syntax\n    1. {result}: Process count\n    2. {threads}: Thread count",
             "type": "string"
@@ -1676,6 +1680,7 @@
                             "physicalmemory",
                             "player",
                             "poweradapter",
+                            "powerprofile",
                             "processes",
                             "publicip",
                             "top",
@@ -4093,6 +4098,38 @@
                                     },
                                     "format": {
                                         "$ref": "#/$defs/poweradapterFormat"
+                                    },
+                                    "condition": {
+                                        "$ref": "#/$defs/conditions"
+                                    }
+                                }
+                            },
+                            {
+                                "title": "Power Profile",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "type": {
+                                        "const": "powerprofile",
+                                        "description": "Print the active OS power profile"
+                                    },
+                                    "key": {
+                                        "$ref": "#/$defs/key"
+                                    },
+                                    "keyColor": {
+                                        "$ref": "#/$defs/keyColor"
+                                    },
+                                    "keyIcon": {
+                                        "$ref": "#/$defs/keyIcon"
+                                    },
+                                    "keyWidth": {
+                                        "$ref": "#/$defs/keyWidth"
+                                    },
+                                    "outputColor": {
+                                        "$ref": "#/$defs/outputColor"
+                                    },
+                                    "format": {
+                                        "$ref": "#/$defs/powerprofileFormat"
                                     },
                                     "condition": {
                                         "$ref": "#/$defs/conditions"

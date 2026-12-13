@@ -222,6 +222,9 @@ static FFModuleBaseInfo* P[] = {
 #if !FF_MODULE_DISABLE_POWERADAPTER
     &ffPowerAdapterModuleInfo,
 #endif
+#if !FF_MODULE_DISABLE_POWERPROFILE
+    &ffPowerProfileModuleInfo,
+#endif
 #if !FF_MODULE_DISABLE_PROCESSES
     &ffProcessesModuleInfo,
 #endif

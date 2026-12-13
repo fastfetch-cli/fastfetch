@@ -52,6 +52,7 @@
 #include "modules/physicalmemory/physicalmemory.h"
 #include "modules/player/player.h"
 #include "modules/poweradapter/poweradapter.h"
+#include "modules/powerprofile/powerprofile.h"
 #include "modules/processes/processes.h"
 #include "modules/publicip/publicip.h"
 #include "modules/separator/separator.h"
