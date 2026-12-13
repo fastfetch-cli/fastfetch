@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/sysmacros.h>
 
 #ifdef FF_HAVE_DBUS
     #include "common/dbus.h"
@@ -277,6 +278,158 @@ static double detectDiskTemp(int devfd) {
     return detectTempFromHwmonDir(hwmonFd);
 }
 
+// `/sys/block/dm-N/dm/name` holds the name given to the device mapper, e.g. `pve-data`
+// for an LVM logical volume or `cryptroot` for a LUKS container. It tells far more than
+// `dm-0`, which is all the block device name itself carries.
+static void detectDeviceMapperName(int dfd, const char* devName, FFstrbuf* name) {
+    ffStrbufSetS(name, devName);
+
+    if (!ffStrStartsWith(devName, "dm-") || !ffCharIsDigit(devName[3])) {
+        return;
+    }
+
+    if (!ffReadFileBufferRelative(dfd, "dm/name", name)) {
+        ffStrbufSetS(name, devName);
+        return;
+    }
+
+    ffStrbufTrimRightSpace(name);
+
+    if (name->length == 0) {
+        ffStrbufSetS(name, devName);
+        return;
+    }
+
+    // LVM escapes a literal `-` of a volume group or logical volume name as `--`,
+    // so `pve--vg-ubuntu--lv` is the logical volume `ubuntu-lv` in the volume group `pve-vg`.
+    uint32_t writeIndex = 0;
+    for (uint32_t readIndex = 0; readIndex < name->length; ++readIndex) {
+        char c = name->chars[readIndex];
+        name->chars[writeIndex++] = c;
+        if (c == '-' && readIndex + 1 < name->length && name->chars[readIndex + 1] == '-') {
+            ++readIndex;
+        }
+    }
+    name->chars[writeIndex] = '\0';
+    name->length = writeIndex;
+}
+
+// Device nodes in these directories are symlinks named by whoever created the device —
+// udev, mdadm, ZFS — so they carry a name the kernel name does not. `/dev/zvol` nests.
+static const char* const FF_PHYSICALDISK_NAME_ROOTS[] = {
+    "/dev/mapper",
+    "/dev/md",
+    "/dev/zvol",
+};
+
+#define FF_PHYSICALDISK_MAX_NAME_DEPTH 8
+
+static bool isVirtualDiskUnnamed(const FFPhysicalDiskResult* device) {
+    return (device->type & FF_PHYSICALDISK_TYPE_VIRTUAL) != 0 &&
+        ffStrbufEqualS(&device->name, device->devPath.chars + strlen("/dev/"));
+}
+
+// `/sys/block/<dev>/dev` holds `major:minor`.
+static bool detectDeviceRdev(const char* devName, dev_t* rdev) {
+    char path[64];
+    snprintf(path, ARRAY_SIZE(path), "/sys/block/%s/dev", devName);
+
+    char buffer[32];
+    ssize_t size = ffReadFileData(path, ARRAY_SIZE(buffer) - 1, buffer);
+    if (size <= 0) {
+        return false;
+    }
+    buffer[size] = '\0';
+
+    unsigned majorNumber = 0;
+    unsigned minorNumber = 0;
+    if (sscanf(buffer, "%u:%u", &majorNumber, &minorNumber) != 2) {
+        return false;
+    }
+
+    *rdev = makedev(majorNumber, minorNumber);
+    return true;
+}
+
+// Names the still unnamed virtual disks after the symlink that points at them. The path
+// relative to the root is the name, so `/dev/zvol/rpool/vm-100-disk-0` becomes
+// `rpool/vm-100-disk-0` while the flat roots keep their plain file name.
+static void matchVirtualDiskNames(FFstrbuf* path, uint32_t rootLength, dev_t* rdevs, FFlist* result, int depth) {
+    if (depth > FF_PHYSICALDISK_MAX_NAME_DEPTH) {
+        return;
+    }
+
+    FF_AUTO_CLOSE_DIR DIR* dir = opendir(path->chars);
+    if (dir == nullptr) {
+        return;
+    }
+
+    uint32_t pathLength = path->length;
+
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (entry->d_name[0] == '.') {
+            continue;
+        }
+
+        ffStrbufAppendC(path, '/');
+        ffStrbufAppendS(path, entry->d_name);
+
+        struct stat entryStat;
+        if (entry->d_type == DT_DIR) {
+            matchVirtualDiskNames(path, rootLength, rdevs, result, depth + 1);
+        } else if (stat(path->chars, &entryStat) == 0) {
+            if (S_ISDIR(entryStat.st_mode)) { // DT_UNKNOWN on filesystems without d_type
+                matchVirtualDiskNames(path, rootLength, rdevs, result, depth + 1);
+            } else if (S_ISBLK(entryStat.st_mode)) {
+                for (uint32_t i = 0; i < result->length; ++i) {
+                    if (rdevs[i] == 0 || rdevs[i] != entryStat.st_rdev) {
+                        continue;
+                    }
+
+                    FFPhysicalDiskResult* device = FF_LIST_GET(FFPhysicalDiskResult, *result, i);
+                    if (isVirtualDiskUnnamed(device)) {
+                        ffStrbufSetS(&device->name, path->chars + rootLength + 1);
+                    }
+                    rdevs[i] = 0; // A device is named at most once
+                    break;
+                }
+            }
+        }
+
+        ffStrbufSubstrBefore(path, pathLength);
+    }
+}
+
+static void detectVirtualDiskNames(FFlist* result) {
+    if (result->length == 0) {
+        return;
+    }
+
+    dev_t* rdevs = calloc(result->length, sizeof(dev_t));
+    if (rdevs == nullptr) {
+        return;
+    }
+
+    bool anyUnnamed = false;
+    for (uint32_t i = 0; i < result->length; ++i) {
+        const FFPhysicalDiskResult* device = FF_LIST_GET(FFPhysicalDiskResult, *result, i);
+        if (isVirtualDiskUnnamed(device)) {
+            anyUnnamed |= detectDeviceRdev(device->devPath.chars + strlen("/dev/"), &rdevs[i]);
+        }
+    }
+
+    if (anyUnnamed) {
+        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+        for (uint32_t i = 0; i < ARRAY_SIZE(FF_PHYSICALDISK_NAME_ROOTS); ++i) {
+            ffStrbufSetS(&path, FF_PHYSICALDISK_NAME_ROOTS[i]);
+            matchVirtualDiskNames(&path, path.length, rdevs, result, 0);
+        }
+    }
+
+    free(rdevs);
+}
+
 static void parsePhysicalDisk(int dfd, const char* devName, FFPhysicalDiskOptions* options, FFlist* result) {
     uint64_t size = 0;
 
@@ -322,7 +475,7 @@ static void parsePhysicalDisk(int dfd, const char* devName, FFPhysicalDiskOption
         ffStrbufTrimRightSpace(&name);
 
         if (name.length == 0) {
-            ffStrbufSetS(&name, devName);
+            detectDeviceMapperName(dfd, devName, &name);
         }
 
         if (ffStrStartsWith(devName, "nvme")) {
@@ -345,7 +498,7 @@ static void parsePhysicalDisk(int dfd, const char* devName, FFPhysicalDiskOption
             return;
         }
     } else {
-        ffStrbufSetS(&name, devName);
+        detectDeviceMapperName(dfd, devName, &name);
     }
 
     FFPhysicalDiskResult* device = FF_LIST_ADD(FFPhysicalDiskResult, *result);
@@ -452,6 +605,8 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
             parsePhysicalDisk(dfd, devName, options, result);
         }
     }
+
+    detectVirtualDiskNames(result);
 
 #ifdef FF_HAVE_DBUS
     if (options->health) {
