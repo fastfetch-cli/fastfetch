@@ -352,24 +352,39 @@ static bool skipAnsiEscape(FFstrbuf* in, FFstrbuf* out, FFstrbuf* trailingEscape
 
 // Truncation, padding and substrings count UTF-8 characters, not bytes, so that a multi-byte
 // character is never cut in half. Invalid bytes count as one character each.
-static uint32_t utf8CharCount(const FFstrbuf* str) {
-    uint32_t count = 0;
-    for (uint32_t i = 0; i < str->length; ++count) {
-        uint8_t bytes = ffUtf8CharLenWidth(str->chars + i, str->length - i, nullptr);
-        i += bytes ? bytes : 1;
+//
+// Walks at most `charCount` characters and returns the byte offset of the first byte of the
+// character with that index, or the length of the string if it has fewer characters. Because the
+// walk stops early, callers that only need to know whether a string is longer than `charCount`
+// do not pay for the whole string. `walkedChars` receives the number of characters walked, which
+// is less than `charCount` only when the end of the string was reached, in which case it is the
+// total character count.
+static uint32_t utf8CharOffset(const FFstrbuf* str, uint32_t charCount, uint32_t* walkedChars) {
+    const char* const start = str->chars;
+    const char* const end = start + str->length;
+    // A byte that is not part of a multi-byte sequence is one character, so an ASCII run can be
+    // skipped without looking at each byte. Scanning for the first non-ASCII byte is vectorized,
+    // and it stops at once for text that has none at the start, which is what the loop below
+    // handles anyway
+    const char* const asciiEnd = str->length > charCount ? start + charCount : end;
+    const char* p = start;
+    while (p < asciiEnd && (uint8_t) *p < 0x80) {
+        ++p;
     }
-    return count;
-}
 
-// Returns the byte offset of the character at index `charIndex`, or the length of the string if
-// it has fewer characters.
-static uint32_t utf8ByteOffset(const FFstrbuf* str, uint32_t charIndex) {
-    uint32_t i = 0;
-    for (; i < str->length && charIndex > 0; --charIndex) {
-        uint8_t bytes = ffUtf8CharLenWidth(str->chars + i, str->length - i, nullptr);
-        i += bytes ? bytes : 1;
+    uint32_t walked = (uint32_t) (p - start);
+    if (p < asciiEnd) { // stopped at a non-ASCII byte instead of at `asciiEnd`
+        while (walked < charCount && p < end) {
+            uint8_t bytes = ffUtf8CharLenWidth(p, (uint32_t) (end - p), nullptr);
+            p += bytes ? bytes : 1;
+            ++walked;
+        }
     }
-    return i;
+
+    if (walkedChars) {
+        *walkedChars = walked;
+    }
+    return (uint32_t) (p - start);
 }
 
 // Returns the index of the `}` of the `{<marker>}` that closes the conditional we are in, or the
@@ -623,23 +638,29 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             // Check the whole range before using it, so that a valid range that lies
             // outside of the string gives an empty result instead of an invalid placeholder
             if (!*pEnd) {
-                int32_t charLength = (int32_t) utf8CharCount(&tempString);
-                if (start < 0) {
-                    start = charLength + start;
+                // Negative indices are relative to the end, which is the only case that needs the
+                // total character count; positive ones are resolved by the bounded walk below
+                if (start < 0 || (hasEnd && end < 0)) {
+                    uint32_t charLength = 0;
+                    utf8CharOffset(&tempString, UINT32_MAX, &charLength);
+                    if (start < 0) {
+                        start = (int32_t) charLength + start;
+                    }
+                    if (hasEnd && end < 0) {
+                        end = (int32_t) charLength + end;
+                    }
                 }
-                if (start >= 0 && start < charLength) {
-                    uint32_t startOffset = utf8ByteOffset(&tempString, (uint32_t) start);
-                    if (!hasEnd) {
-                        ffStrbufAppendNS(buffer, tempString.length - startOffset, &tempString.chars[startOffset]);
-                    } else {
-                        if (end < 0) {
-                            end = charLength + end;
-                        }
-                        if (end > charLength) {
-                            end = charLength;
-                        }
-                        if (end > start) {
-                            uint32_t endOffset = utf8ByteOffset(&tempString, (uint32_t) end);
+
+                if (start >= 0) {
+                    // An out of range start gives the string length, which is not less than it
+                    uint32_t startOffset = utf8CharOffset(&tempString, (uint32_t) start, nullptr);
+                    if (startOffset < tempString.length) {
+                        if (!hasEnd) {
+                            ffStrbufAppendNS(buffer, tempString.length - startOffset, &tempString.chars[startOffset]);
+                        } else if (end > start) {
+                            // An out of range end gives the string length as well, which is the
+                            // same as clamping it
+                            uint32_t endOffset = utf8CharOffset(&tempString, (uint32_t) end, nullptr);
                             ffStrbufAppendNS(buffer, endOffset - startOffset, &tempString.chars[startOffset]);
                         }
                     }
@@ -675,16 +696,21 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             FF_STRBUF_AUTO_DESTROY trailingEscape = ffStrbufCreate();
             skipAnsiEscape(&tempString, buffer, &trailingEscape);
 
-            uint32_t charLength = utf8CharCount(&tempString);
+            uint32_t charLength = 0;
+            uint32_t cutOffset = utf8CharOffset(&tempString, (uint32_t) truncLength, &charLength);
+            // The walk stopped before the end of the string, so the string is longer than the
+            // requested length and `charLength` is the requested length, not the real one
+            bool truncated = cutOffset < tempString.length;
 
-            if (charLength == (uint32_t) truncLength) {
-                ffStrbufAppend(buffer, &tempString);
-            } else if (charLength > (uint32_t) truncLength) {
+            if (truncated) {
                 if (cSep == ':') {
-                    ffStrbufSubstrBefore(&tempString, utf8ByteOffset(&tempString, (uint32_t) truncLength));
+                    ffStrbufSubstrBefore(&tempString, cutOffset);
                     ffStrbufTrimRightSpace(&tempString);
                 } else {
-                    ffStrbufSubstrBefore(&tempString, utf8ByteOffset(&tempString, (uint32_t) (!ellipsis ? truncLength : truncLength - 1)));
+                    if (ellipsis) {
+                        cutOffset = utf8CharOffset(&tempString, (uint32_t) truncLength - 1, nullptr);
+                    }
+                    ffStrbufSubstrBefore(&tempString, cutOffset);
                 }
                 ffStrbufAppend(buffer, &tempString);
 
@@ -694,17 +720,19 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             } else if (cSep == ':') {
                 ffStrbufAppend(buffer, &tempString);
             } else {
+                // Not truncated, so the walk reached the end of the string and `charLength` is
+                // the real character count
+                uint32_t padding = (uint32_t) truncLength - charLength;
                 if (cSep == '<') { // left align
                     ffStrbufAppend(buffer, &tempString);
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength, ' ');
+                    ffStrbufAppendNC(buffer, padding, ' ');
                 } else if (cSep == '>') { // right align
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength, ' ');
-                    ffStrbufAppend(buffer, &tempString);
-                } else if (cSep == '|') { // center align
-                    uint32_t padding = ((uint32_t) truncLength - charLength) / 2;
                     ffStrbufAppendNC(buffer, padding, ' ');
                     ffStrbufAppend(buffer, &tempString);
-                    ffStrbufAppendNC(buffer, (uint32_t) truncLength - charLength - padding, ' ');
+                } else if (cSep == '|') { // center align
+                    ffStrbufAppendNC(buffer, padding / 2, ' ');
+                    ffStrbufAppend(buffer, &tempString);
+                    ffStrbufAppendNC(buffer, padding - padding / 2, ' ');
                 }
             }
 
