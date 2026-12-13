@@ -101,14 +101,16 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
     }
 
     const char* xdgConfigDirs = getenv("XDG_CONFIG_DIRS");
-    if (!ffStrSet(xdgConfigDirs)) {
-        return false;
-    }
-
-    if (ffStrContains(xdgConfigDirs, "kde") || ffStrContains(xdgConfigDirs, "plasma") || ffStrContains(xdgConfigDirs, "kubuntu")) {
+    // Installing Plasma alone must not change the detected Ubuntu flavour.
+    if (ffPathExists(FASTFETCH_TARGET_DIR_ROOT "/var/lib/dpkg/info/kubuntu-settings-desktop.list", FF_PATHTYPE_FILE) ||
+        (ffStrSet(xdgConfigDirs) && ffStrContains(xdgConfigDirs, "kubuntu"))) {
         ffStrbufSetStatic(&result->name, "Kubuntu");
         ffStrbufSetStatic(&result->id, "kubuntu");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
+        return false;
+    }
+
+    if (!ffStrSet(xdgConfigDirs)) {
         return false;
     }
 
