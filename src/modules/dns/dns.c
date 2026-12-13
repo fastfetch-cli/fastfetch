@@ -169,5 +169,5 @@ FFModuleBaseInfo ffDNSModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "DNS result", "result" },
     })),
-    .defaultOrder = 51,
+    .defaultOrder = 510,
 };

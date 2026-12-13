@@ -144,5 +144,5 @@ FFModuleBaseInfo ffPublicIPModuleInfo = {
         { "Public IP address", "ip" },
         { "Location", "location" },
     })),
-    .defaultOrder = 49,
+    .defaultOrder = 490,
 };

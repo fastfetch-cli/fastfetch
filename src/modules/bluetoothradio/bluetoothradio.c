@@ -243,5 +243,5 @@ FFModuleBaseInfo ffBluetoothRadioModuleInfo = {
         { "Discoverable", "discoverable" },
         { "Connectable / Pairable", "connectable" },
     })),
-    .defaultOrder = 60,
+    .defaultOrder = 600,
 };

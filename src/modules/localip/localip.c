@@ -478,5 +478,5 @@ FFModuleBaseInfo ffLocalIPModuleInfo = {
         { "Link speed (formatted)", "speed" },
         { "Interface flags", "flags" },
     })),
-    .defaultOrder = 50,
+    .defaultOrder = 500,
 };

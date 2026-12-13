@@ -127,5 +127,5 @@ FFModuleBaseInfo ffUptimeModuleInfo = {
         { "Years fraction after boot", "years-fraction" },
         { "Formatted uptime", "formatted" },
     })),
-    .defaultOrder = 11,
+    .defaultOrder = 110,
 };

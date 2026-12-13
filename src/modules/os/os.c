@@ -220,5 +220,5 @@ FFModuleBaseInfo ffOSModuleInfo = {
         { "Architecture of the OS", "arch" },
         { "Release of the kernel", "kernel-release" },
     })),
-    .defaultOrder = 3,
+    .defaultOrder = 30,
 };

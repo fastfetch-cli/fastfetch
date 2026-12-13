@@ -68,6 +68,7 @@
             "temp": true
         },
         "poweradapter",
+        "powerprofile",
         "player",
         "media",
         {

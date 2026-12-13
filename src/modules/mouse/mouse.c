@@ -188,5 +188,5 @@ FFModuleBaseInfo ffMouseModuleInfo = {
         { "Mouse name", "name" },
         { "Mouse serial number", "serial" },
     })),
-    .defaultOrder = 64,
+    .defaultOrder = 640,
 };

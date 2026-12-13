@@ -138,5 +138,5 @@ FFModuleBaseInfo ffVersionModuleInfo = {
         { "Compiler used when compiling", "compiler" },
         { "Libc used when compiling", "libc" },
     })),
-    .defaultOrder = 71,
+    .defaultOrder = 710,
 };

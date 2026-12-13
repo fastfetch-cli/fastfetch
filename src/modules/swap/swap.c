@@ -222,5 +222,5 @@ FFModuleBaseInfo ffSwapModuleInfo = {
         { "Percentage used (bar)", "percentage-bar" },
         { "Name *", "name" },
     })),
-    .defaultOrder = 41,
+    .defaultOrder = 410,
 };

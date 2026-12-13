@@ -140,5 +140,5 @@ FFModuleBaseInfo ffLMModuleInfo = {
         { "LM pretty name", "pretty-name" },
         { "LM version", "version" },
     })),
-    .defaultOrder = 20,
+    .defaultOrder = 200,
 };

@@ -127,5 +127,5 @@ FFModuleBaseInfo ffPowerProfileModuleInfo = {
         { "Windows power scheme name, or Custom", "scheme" },
         { "Windows power overlay name", "overlay" },
     })),
-    .defaultOrder = 74,
+    .defaultOrder = 465,
 };

@@ -419,5 +419,5 @@ FFModuleBaseInfo ffPhysicalDiskModuleInfo = {
         { "Remaining spare capacity", "available-spare" },
         { "Critical warnings (NVMe warnings or ATA SMART failing status)", "critical-warning" },
     })),
-    .defaultOrder = 69,
+    .defaultOrder = 690,
 };

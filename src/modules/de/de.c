@@ -119,5 +119,5 @@ FFModuleBaseInfo ffDEModuleInfo = {
         { "DE pretty name", "pretty-name" },
         { "DE version", "version" },
     })),
-    .defaultOrder = 21,
+    .defaultOrder = 210,
 };

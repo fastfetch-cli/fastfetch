@@ -101,5 +101,5 @@ FFModuleBaseInfo ffKernelModuleInfo = {
         { "Architecture", "arch" },
         { "Page size", "page-size" },
     })),
-    .defaultOrder = 9,
+    .defaultOrder = 90,
 };

@@ -219,5 +219,5 @@ FFModuleBaseInfo ffDiskIOModuleInfo = {
         { "Number of reads", "read-count" },
         { "Number of writes", "write-count" },
     })),
-    .defaultOrder = 68,
+    .defaultOrder = 680,
 };

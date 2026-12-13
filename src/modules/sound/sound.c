@@ -239,5 +239,5 @@ FFModuleBaseInfo ffSoundModuleInfo = {
         { "Volume (in percentage bar)", "volume-percentage-bar" },
         { "Platform API used", "platform-api" },
     })),
-    .defaultOrder = 61,
+    .defaultOrder = 610,
 };
