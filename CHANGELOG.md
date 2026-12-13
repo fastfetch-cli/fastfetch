@@ -22,6 +22,7 @@ Features:
 * Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
 * Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
     * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
+* Added a built-in logo for NicoOS. (#2794, Logo)
 
 # 2.72.0
 
