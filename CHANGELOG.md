@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed KDE Plasma version detection picking up a stale session file that belongs to a different major version than the running session. (#2698, DE, Linux)
 * Fixed false Ubuntu flavor detection when a desktop session runs without the corresponding flavor settings. (#2798, OS, Linux)
 * Fixed format string truncation, padding and substrings counting bytes instead of characters, which cut multi-byte UTF-8 characters in half. (#2795, General)
 * Fixed building with kernel headers older than Linux 6.6, where the nouveau GPU detection used UAPI types that did not exist yet. (GPU, Linux)
