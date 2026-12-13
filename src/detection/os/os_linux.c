@@ -54,6 +54,22 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
     return true;
 }
 
+[[maybe_unused]] static bool isKubuntuDesktop(const char* desktop) {
+    if (ffStrContainsIgnCase(desktop, "kde") || ffStrContainsIgnCase(desktop, "plasma")) {
+        return true;
+    }
+
+    // Kubuntu's Xsession hook adds its settings directory to every X11 session.
+    const char* match = desktop;
+    while ((match = strcasestr(match, "kubuntu")) != nullptr) {
+        if (!ffStrStartsWithIgnCase(match, "kubuntu-default-settings/")) {
+            return true;
+        }
+        match += sizeof("kubuntu") - 1;
+    }
+    return false;
+}
+
 // Returns false if PrettyName should be updated by caller
 [[maybe_unused]] static bool getUbuntuFlavour(FFOSResult* result) {
     if (detectArmbianVersion(result)) {
@@ -101,12 +117,22 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
     }
 
     const char* xdgConfigDirs = getenv("XDG_CONFIG_DIRS");
-    if (!ffStrSet(xdgConfigDirs)) {
+    const char* desktop = getenv("XDG_CURRENT_DESKTOP");
+    if (!ffStrSet(desktop)) {
+        desktop = getenv("XDG_SESSION_DESKTOP");
+    }
+    if (!ffStrSet(desktop)) {
+        desktop = getenv("DESKTOP_SESSION");
+    }
+    if (!ffStrSet(desktop)) {
+        desktop = xdgConfigDirs;
+    }
+    if (!ffStrSet(desktop)) {
         return false;
     }
 
-    // Plasma adds kdedefaults to XDG_CONFIG_DIRS on non-Kubuntu systems as well.
-    if ((ffStrContains(xdgConfigDirs, "kde") || ffStrContains(xdgConfigDirs, "plasma") || ffStrContains(xdgConfigDirs, "kubuntu")) &&
+    // Session names also occur on plain Ubuntu, so require a flavor-specific file.
+    if (isKubuntuDesktop(desktop) &&
         ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/kubuntu-default-settings/settings.ini", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Kubuntu");
         ffStrbufSetStatic(&result->id, "kubuntu");
@@ -114,63 +140,71 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "xfce") || ffStrContains(xdgConfigDirs, "xubuntu")) {
+    if ((ffStrContainsIgnCase(desktop, "xfce") || ffStrContainsIgnCase(desktop, "xubuntu")) &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/xsessions/xubuntu.desktop", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Xubuntu");
         ffStrbufSetStatic(&result->id, "xubuntu");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "lxqt") || ffStrContains(xdgConfigDirs, "lubuntu")) {
+    if ((ffStrContainsIgnCase(desktop, "lxqt") || ffStrContainsIgnCase(desktop, "lubuntu")) &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/xsessions/Lubuntu.desktop", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Lubuntu");
         ffStrbufSetStatic(&result->id, "lubuntu");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "budgie")) {
+    if (ffStrContainsIgnCase(desktop, "budgie") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/budgie-desktop/panel.ini", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Budgie");
         ffStrbufSetStatic(&result->id, "ubuntu-budgie");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "cinnamon")) {
+    if (ffStrContainsIgnCase(desktop, "cinnamon") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/10_ubuntucinnamon-environment.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Cinnamon");
         ffStrbufSetStatic(&result->id, "ubuntu-cinnamon");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "mate")) {
+    if (ffStrContainsIgnCase(desktop, "mate") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/30_ubuntu-mate.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu MATE");
         ffStrbufSetStatic(&result->id, "ubuntu-mate");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "ukui")) {
+    if (ffStrContainsIgnCase(desktop, "ukui") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/20_ubuntukylin-default-settings.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Kylin");
         ffStrbufSetStatic(&result->id, "ubuntu-kylin");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "sway")) {
+    if (ffStrContainsIgnCase(desktop, "sway") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/sway/scripts/first-empty-workspace.py", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Sway");
         ffStrbufSetStatic(&result->id, "ubuntu-sway");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "touch")) {
+    if (ffStrSet(xdgConfigDirs) && ffStrContains(xdgConfigDirs, "touch")) {
         ffStrbufSetStatic(&result->name, "Ubuntu Touch");
         ffStrbufSetStatic(&result->id, "ubuntu-touch");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
-    if (ffStrContains(xdgConfigDirs, "unity")) {
+    if (ffStrContainsIgnCase(desktop, "unity") &&
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/20_ubuntu-unity.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Unity");
         ffStrbufSetStatic(&result->id, "ubuntu-unity");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
