@@ -244,6 +244,26 @@ int main(void) {
     }
 #endif
 
+    {
+        // lengths and indices count UTF-8 characters, not bytes
+        VERIFY("output({1:2})", "héllo", "output(hé)");
+        VERIFY("output({1:-4})", "日本語テキスト", "output(日本語テ…)");
+        VERIFY("output({1<-4})", "日本語テキスト", "output(日本語…)");
+        VERIFY("output({1:7})", "日本語テキスト", "output(日本語テキスト)");
+        VERIFY("output({1:-7})", "日本語テキスト", "output(日本語テキスト)");
+        VERIFY("output({1<8})", "héllo", "output(héllo   )");
+        VERIFY("output({1>8})", "héllo", "output(   héllo)");
+        VERIFY("output({1|8})", "héllo", "output( héllo  )");
+        VERIFY("output({1<2})", "héllo", "output(hé)");
+        VERIFY("output({1~1})", "héllo", "output(éllo)");
+        VERIFY("output({1~0,2})", "héllo", "output(hé)");
+        VERIFY("output({1~-2})", "日本語テキスト", "output(スト)");
+        VERIFY("output({1~1,-1})", "日本語テキスト", "output(本語テキス)");
+        VERIFY("output({1~7})", "日本語テキスト", "output()");
+        VERIFY("output({1:3})", "\e[1m日本語テキスト\e[m", "output(\e[1m日本語\e[m)");
+        VERIFY("output({1:2})", "a\xffz", "output(a\xff)"); // an invalid byte counts as one character
+    }
+
     // Success
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
 }
