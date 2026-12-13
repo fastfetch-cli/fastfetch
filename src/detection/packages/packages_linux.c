@@ -126,10 +126,10 @@ static bool hasAppImageHeader(int directoryFd, const char* filename) {
 
     // In an ELF header, AppImage stores "AI" and the format version at offset 8.
     unsigned char header[11];
-    return ffReadFDData(fd, sizeof(header), header) == (ssize_t) sizeof(header)
-        && memcmp(header, "\x7f" "ELF", 4) == 0
-        && header[8] == 'A' && header[9] == 'I'
-        && (header[10] == 1 || header[10] == 2);
+    return ffReadFDData(fd, sizeof(header), header) == (ssize_t) sizeof(header) && memcmp(header, "\x7f"
+                                                                                                  "ELF",
+                                                                                       4) == 0 &&
+        header[8] == 'A' && header[9] == 'I' && (header[10] == 1 || header[10] == 2);
 }
 
 static uint32_t countAppImages(FFstrbuf* baseDir, const char* dirname) {
@@ -148,8 +148,7 @@ static uint32_t countAppImages(FFstrbuf* baseDir, const char* dirname) {
         if (entry->d_name[0] == '.') {
             continue;
         }
-        if (ffStrEndsWithIgnCase(entry->d_name, ".appimage")
-            || ((entry->d_type == DT_REG || entry->d_type == DT_UNKNOWN) && hasAppImageHeader(directoryFd, entry->d_name))) {
+        if (ffStrEndsWithIgnCase(entry->d_name, ".appimage") || ((entry->d_type == DT_REG || entry->d_type == DT_UNKNOWN) && hasAppImageHeader(directoryFd, entry->d_name))) {
             ++count;
         }
     }
