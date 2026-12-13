@@ -117,7 +117,22 @@ static uint32_t countFilesRecursive(FFstrbuf* baseDir, const char* dirname, cons
     return sum;
 }
 
-static uint32_t getNumElementsBySuffix(FFstrbuf* baseDir, const char* dirname, const char* suffix) {
+static bool hasAppImageHeader(int directoryFd, const char* filename) {
+    FF_AUTO_CLOSE_FD int fd = openat(directoryFd, filename, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return false;
+    }
+
+    // In an ELF header, AppImage stores "AI" and the format version at offset 8.
+    unsigned char header[11];
+    return ffReadFDData(fd, sizeof(header), header) == (ssize_t) sizeof(header)
+        && memcmp(header, "\x7f" "ELF", 4) == 0
+        && header[8] == 'A' && header[9] == 'I'
+        && (header[10] == 1 || header[10] == 2);
+}
+
+static uint32_t countAppImages(FFstrbuf* baseDir, const char* dirname) {
     uint32_t baseDirLength = baseDir->length;
     ffStrbufAppendS(baseDir, dirname);
     FF_AUTO_CLOSE_DIR DIR* dirp = opendir(baseDir->chars);
@@ -127,9 +142,14 @@ static uint32_t getNumElementsBySuffix(FFstrbuf* baseDir, const char* dirname, c
     }
 
     uint32_t count = 0;
+    int directoryFd = dirfd(dirp);
     struct dirent* entry;
     while ((entry = readdir(dirp)) != nullptr) {
-        if (entry->d_name[0] != '.' && ffStrEndsWithIgnCase(entry->d_name, suffix)) {
+        if (entry->d_name[0] == '.') {
+            continue;
+        }
+        if (ffStrEndsWithIgnCase(entry->d_name, ".appimage")
+            || ((entry->d_type == DT_REG || entry->d_type == DT_UNKNOWN) && hasAppImageHeader(directoryFd, entry->d_name))) {
             ++count;
         }
     }
@@ -698,8 +718,8 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, APPIMAGE)) {
-        result->appimage += getNumElementsBySuffix(&baseDir, "/AppImages", ".appimage");
-        result->appimage += getNumElementsBySuffix(&baseDir, "/Applications", ".appimage");
+        result->appimage += countAppImages(&baseDir, "/AppImages");
+        result->appimage += countAppImages(&baseDir, "/Applications");
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, INSTALLRELEASE)) {
