@@ -28,6 +28,6 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
     }
     // An unknown policy keeps the value that was read instead of getting an invented label.
 
-    result->source = "hw.perfpolicy";
+    result->platformApi = "hw.perfpolicy";
     return nullptr;
 }

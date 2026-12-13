@@ -5,15 +5,11 @@
 
 static void initResult(FFPowerProfileResult* result) {
     ffStrbufInit(&result->profile);
-    ffStrbufInit(&result->scheme);
-    ffStrbufInit(&result->overlay);
-    result->source = nullptr;
+    result->platformApi = nullptr;
 }
 
 static void destroyResult(FFPowerProfileResult* result) {
     ffStrbufDestroy(&result->profile);
-    ffStrbufDestroy(&result->scheme);
-    ffStrbufDestroy(&result->overlay);
 }
 
 bool ffPrintPowerProfile(FFPowerProfileOptions* options) {
@@ -33,9 +29,7 @@ bool ffPrintPowerProfile(FFPowerProfileOptions* options) {
     } else {
         FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(PowerProfile), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, ((FFformatarg[]) {
                                                                                                                               FF_ARG(result.profile, "profile"),
-                                                                                                                              FF_ARG(result.source, "source"),
-                                                                                                                              FF_ARG(result.scheme, "scheme"),
-                                                                                                                              FF_ARG(result.overlay, "overlay"),
+                                                                                                                              FF_ARG(result.platformApi, "platform-api"),
                                                                                                                           }));
     }
 
@@ -73,9 +67,7 @@ bool ffGeneratePowerProfileJsonResult([[maybe_unused]] FFPowerProfileOptions* op
 
     yyjson_mut_val* obj = yyjson_mut_obj_add_obj(doc, module, "result");
     yyjson_mut_obj_add_strbuf(doc, obj, "profile", &result.profile);
-    yyjson_mut_obj_add_str(doc, obj, "source", result.source ? result.source : "");
-    yyjson_mut_obj_add_strbuf(doc, obj, "scheme", &result.scheme);
-    yyjson_mut_obj_add_strbuf(doc, obj, "overlay", &result.overlay);
+    yyjson_mut_obj_add_str(doc, obj, "platformApi", result.platformApi ? result.platformApi : "");
 
     destroyResult(&result);
     return true;
@@ -123,9 +115,7 @@ FFModuleBaseInfo ffPowerProfileModuleInfo = {
     .generateJsonConfig = (void*) ffGeneratePowerProfileJsonConfig,
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "Power profile name", "profile" },
-        { "Detection source", "source" },
-        { "Windows power scheme name, or Custom", "scheme" },
-        { "Windows power overlay name", "overlay" },
+        { "Platform API used for detection", "platform-api" },
     })),
     .defaultOrder = 465,
 };

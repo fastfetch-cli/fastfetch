@@ -36,7 +36,7 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
             // already human readable, so print them verbatim instead of guessing a label.
             if (display) ffStrbufSetStatic(&result->profile, display);
             else ffStrbufSet(&result->profile, &buffer);
-            result->source = "ACPI platform_profile";
+            result->platformApi = "ACPI platform_profile";
             return nullptr;
         }
     }
@@ -51,7 +51,7 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
             const char* display = eppToDisplay(buffer.chars);
             if (display) ffStrbufSetStatic(&result->profile, display);
             else ffStrbufSet(&result->profile, &buffer);
-            result->source = "cpufreq energy_performance_preference";
+            result->platformApi = "cpufreq energy_performance_preference";
             return nullptr;
         }
     }

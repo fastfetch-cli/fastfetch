@@ -469,7 +469,7 @@
             "type": "string"
         },
         "powerprofileFormat": {
-            "description": "Output format for the `PowerProfile` module. See Wiki for formatting syntax\n    1. {profile}: Power profile name\n    2. {source}: Detection source\n    3. {scheme}: Windows power scheme name, or Custom\n    4. {overlay}: Windows power overlay name",
+            "description": "Output format for the `PowerProfile` module. See Wiki for formatting syntax\n    1. {profile}: Power profile name\n    2. {platform-api}: Platform API used for detection",
             "type": "string"
         },
         "processesFormat": {

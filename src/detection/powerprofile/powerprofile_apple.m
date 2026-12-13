@@ -10,7 +10,7 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
     if (@available(macOS 12.0, *)) {
         bool enabled = NSProcessInfo.processInfo.isLowPowerModeEnabled;
         ffStrbufSetStatic(&result->profile, enabled ? "Low Power" : "Automatic");
-        result->source = "Low Power Mode";
+        result->platformApi = "Low Power Mode";
         FF_DEBUG("PowerProfile: low power mode is %s", enabled ? "enabled" : "disabled");
         return nullptr;
     }
