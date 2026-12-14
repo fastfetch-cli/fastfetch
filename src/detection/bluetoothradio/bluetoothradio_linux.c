@@ -143,6 +143,8 @@ static const char* detectBluetooth(FFlist* devices) {
         device->lmpVersion = INT_MIN;
         device->lmpSubversion = INT_MIN;
         device->enabled = false;
+        device->discoverable = false;
+        device->connectable = false;
         detectBluetoothRoot(device, entry->d_name, &dbus);
     }
     return nullptr;

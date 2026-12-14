@@ -18,6 +18,7 @@ Bugfixes:
 * Fixed building when `utmpx.h` is unavailable. (Users, Linux)
 * Fixed linking with LLD in the `dynamic` and `static` `BINARY_LINK_TYPE` modes, by linking libxcb and libX11 explicitly instead of relying on `--copy-dt-needed-entries`. (CMake)
 * Fixed foot terminal font detection when `font` is written with whitespace around `=` in `foot.ini`, which made the module report the built-in `monospace (8pt)` fallback. (#2801, TerminalFont, Linux)
+* Fixed the `discoverable` and `connectable` fields of a Bluetooth radio being read uninitialized when BlueZ does not report them, e.g. when `bluetoothd` is not running. (BluetoothRadio, Linux)
 
 Features:
 * Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
