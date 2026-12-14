@@ -24,6 +24,22 @@ static const char* eppToDisplay(const char* value) {
     return nullptr;
 }
 
+// https://gitlab.freedesktop.org/upower/power-profiles-daemon
+static const char* ppdToDisplay(const char* value) {
+    if (ffStrEquals(value, "power-saver")) return "Power Saver";
+    if (ffStrEquals(value, "balanced")) return "Balanced";
+    if (ffStrEquals(value, "performance")) return "Performance";
+    return nullptr;
+}
+
+// https://tuned-project.org/ -- the profiles used by the power-profiles-daemon compatibility layer
+static const char* tunedToDisplay(const char* value) {
+    if (ffStrEquals(value, "powersave")) return "Power Saver";
+    if (ffStrEquals(value, "balanced") || ffStrEquals(value, "balanced-battery")) return "Balanced";
+    if (ffStrEquals(value, "throughput-performance")) return "Performance";
+    return nullptr;
+}
+
 const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
     FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
 
@@ -56,5 +72,35 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
         }
     }
 
-    return "No ACPI platform profile or cpufreq energy performance preference found";
+    // TuneD is the power manager on Fedora and is also what Fedora Asahi Remix uses for its
+    // power profiles. It does not necessarily expose platform_profile or an EPP interface.
+    if (ffReadFileBuffer(FASTFETCH_TARGET_DIR_ROOT "/etc/tuned/active_profile", &buffer)) {
+        ffStrbufTrimSpace(&buffer);
+        if (buffer.length > 0) {
+            FF_DEBUG("PowerProfile: tuned active_profile reports \"%s\"", buffer.chars);
+            const char* display = tunedToDisplay(buffer.chars);
+            if (display) ffStrbufSetStatic(&result->profile, display);
+            else ffStrbufSet(&result->profile, &buffer);
+            result->platformApi = "tuned active_profile";
+            return nullptr;
+        }
+    }
+
+    // power-profiles-daemon keeps the selected profile in a small INI file. Reading it covers
+    // systems whose driver does not back the profile with platform_profile or EPP.
+    if (ffReadFileBuffer(FASTFETCH_TARGET_DIR_ROOT "/var/lib/power-profiles-daemon/state.ini", &buffer) &&
+        (ffStrbufSubstrAfterFirstS(&buffer, "\nProfile=") || ffStrbufSubstrAfterFirstS(&buffer, "Profile="))) {
+        ffStrbufSubstrBeforeFirstC(&buffer, '\n');
+        ffStrbufTrimSpace(&buffer);
+        if (buffer.length > 0) {
+            FF_DEBUG("PowerProfile: power-profiles-daemon reports \"%s\"", buffer.chars);
+            const char* display = ppdToDisplay(buffer.chars);
+            if (display) ffStrbufSetStatic(&result->profile, display);
+            else ffStrbufSet(&result->profile, &buffer);
+            result->platformApi = "power-profiles-daemon state";
+            return nullptr;
+        }
+    }
+
+    return "No ACPI platform profile, cpufreq energy performance preference, TuneD profile or power-profiles-daemon state found";
 }
