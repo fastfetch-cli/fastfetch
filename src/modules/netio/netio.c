@@ -250,5 +250,5 @@ FFModuleBaseInfo ffNetIOModuleInfo = {
         { "Number of packets dropped when receiving [per second]", "rx-drops" },
         { "Number of packets dropped when sending [per second]", "tx-drops" },
     })),
-    .defaultOrder = 67,
+    .defaultOrder = 670,
 };

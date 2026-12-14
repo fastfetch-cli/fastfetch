@@ -145,5 +145,5 @@ FFModuleBaseInfo ffPlayerModuleInfo = {
         { "Player Identifier", "id" },
         { "URL name", "url" },
     })),
-    .defaultOrder = 47,
+    .defaultOrder = 470,
 };

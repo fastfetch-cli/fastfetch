@@ -94,5 +94,5 @@ FFModuleBaseInfo ffWMThemeModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "WM theme", "result" },
     })),
-    .defaultOrder = 23,
+    .defaultOrder = 230,
 };

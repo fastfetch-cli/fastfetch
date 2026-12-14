@@ -260,5 +260,5 @@ FFModuleBaseInfo ffCPUCacheModuleInfo = {
         { "Sum result", "sum" },
         { "Cache level *", "level" },
     })),
-    .defaultOrder = 34,
+    .defaultOrder = 340,
 };

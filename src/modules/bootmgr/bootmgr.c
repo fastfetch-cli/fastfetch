@@ -142,5 +142,5 @@ FFModuleBaseInfo ffBootmgrModuleInfo = {
         { "Is secure boot enabled", "secure-boot" },
         { "Boot order", "order" },
     })),
-    .defaultOrder = 6,
+    .defaultOrder = 60,
 };

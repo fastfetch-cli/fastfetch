@@ -117,7 +117,7 @@ static uint32_t countFilesRecursive(FFstrbuf* baseDir, const char* dirname, cons
     return sum;
 }
 
-static uint32_t getNumElementsBySuffix(FFstrbuf* baseDir, const char* dirname, const char* suffix) {
+static uint32_t getNumAppImages(FFstrbuf* baseDir, const char* dirname) {
     uint32_t baseDirLength = baseDir->length;
     ffStrbufAppendS(baseDir, dirname);
     FF_AUTO_CLOSE_DIR DIR* dirp = opendir(baseDir->chars);
@@ -126,10 +126,28 @@ static uint32_t getNumElementsBySuffix(FFstrbuf* baseDir, const char* dirname, c
         return 0;
     }
 
+    FFNativeFD dirFd = dirfd(dirp);
+
     uint32_t count = 0;
     struct dirent* entry;
     while ((entry = readdir(dirp)) != nullptr) {
-        if (entry->d_name[0] != '.' && ffStrEndsWithIgnCase(entry->d_name, suffix)) {
+        // Only regular files and symlinks are candidates: reading a FIFO or a socket in these
+        // directories would block the module forever.
+        if (entry->d_name[0] == '.' ||
+            (entry->d_type != DT_UNKNOWN && entry->d_type != DT_REG && entry->d_type != DT_LNK)) {
+            continue;
+        }
+        uint8_t header[11];
+        if (ffReadFileDataRelative(dirFd, entry->d_name, sizeof(header), header) != (ssize_t) sizeof(header)) {
+            continue;
+        }
+
+        // Type 1 AppImages SHOULD carry the magic 0x414901 and type 2 AppImages MUST carry 0x414902 at
+        // offset 8, which lands on the EI_ABIVERSION and EI_PAD bytes of the ELF identification. The
+        // AppImage spec forbids relying on the file name extension, so the magic is the only reliable
+        // signal an AppImage is one -- many tools install them without any extension.
+        if (header[0] == 0x7F && header[1] == 'E' && header[2] == 'L' && header[3] == 'F' &&
+            header[8] == 'A' && header[9] == 'I' && (header[10] == 1 || header[10] == 2)) {
             ++count;
         }
     }
@@ -698,8 +716,8 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, APPIMAGE)) {
-        result->appimage += getNumElementsBySuffix(&baseDir, "/AppImages", ".appimage");
-        result->appimage += getNumElementsBySuffix(&baseDir, "/Applications", ".appimage");
+        result->appimage += getNumAppImages(&baseDir, "/AppImages");
+        result->appimage += getNumAppImages(&baseDir, "/Applications");
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, INSTALLRELEASE)) {

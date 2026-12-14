@@ -141,5 +141,5 @@ FFModuleBaseInfo ffTerminalFontModuleInfo = {
         { "Terminal font size", "size" },
         { "Terminal font styles", "styles" },
     })),
-    .defaultOrder = 30,
+    .defaultOrder = 300,
 };

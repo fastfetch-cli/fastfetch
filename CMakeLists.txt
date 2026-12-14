@@ -661,6 +661,7 @@ if(LINUX)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_linux.c
+        src/detection/powerprofile/powerprofile_linux.c
         src/detection/processes/processes_linux.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_linux.c
@@ -671,6 +672,7 @@ if(LINUX)
         src/detection/theme/theme_linux.c
         src/detection/top/top_linux.c
         src/detection/tpm/tpm_linux.c
+        src/detection/npu/npu_linux.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -751,6 +753,7 @@ elseif(ANDROID)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_linux.c
         src/detection/sound/sound_android.c
         src/detection/sound/sound_linux.c
@@ -762,6 +765,7 @@ elseif(ANDROID)
         src/detection/theme/theme_linux.c
         src/detection/top/top_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_android.c
@@ -839,6 +843,7 @@ elseif(FreeBSD)
         src/detection/os/os_bsd.c
         src/detection/packages/packages_bsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_bsd.c
         src/detection/swap/swap_bsd.c
@@ -847,6 +852,7 @@ elseif(FreeBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_bsd.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -936,6 +942,7 @@ elseif(NetBSD)
         src/detection/os/os_nbsd.c
         src/detection/packages/packages_nbsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_nbsd.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_nbsd.c
@@ -945,6 +952,7 @@ elseif(NetBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/top/top_nbsd.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
@@ -1024,6 +1032,7 @@ elseif(OpenBSD)
         src/detection/os/os_obsd.c
         src/detection/packages/packages_obsd.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_obsd.c
         src/detection/processes/processes_obsd.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_obsd.c
@@ -1033,6 +1042,7 @@ elseif(OpenBSD)
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_linux.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/top/top_obsd.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_obsd.c
@@ -1095,6 +1105,7 @@ elseif(APPLE)
         src/detection/packages/packages_apple.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_apple.c
+        src/detection/powerprofile/powerprofile_apple.m
         src/detection/processes/processes_apple.c
         src/detection/sound/sound_apple.c
         src/detection/swap/swap_apple.c
@@ -1104,6 +1115,7 @@ elseif(APPLE)
         src/detection/theme/theme_apple.c
         src/detection/top/top_apple.c
         src/detection/tpm/tpm_apple.c
+        src/detection/npu/npu_apple.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_apple.m
@@ -1196,6 +1208,7 @@ elseif(WIN32)
         src/detection/os/os_windows.c
         src/detection/packages/packages_windows.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_windows.c
         src/detection/processes/processes_windows.c
         src/detection/sound/sound_windows.cpp
         src/detection/swap/swap_windows.c
@@ -1205,6 +1218,7 @@ elseif(WIN32)
         src/detection/theme/theme_windows.c
         src/detection/top/top_windows.c
         src/detection/tpm/tpm_windows.c
+        src/detection/npu/npu_windows.c
         src/detection/uptime/uptime_windows.c
         src/detection/users/users_windows.c
         src/detection/wallpaper/wallpaper_windows.c
@@ -1284,6 +1298,7 @@ elseif(SunOS)
         src/detection/os/os_sunos.c
         src/detection/packages/packages_sunos.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_sunos.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_sunos.c
@@ -1294,6 +1309,7 @@ elseif(SunOS)
         src/detection/theme/theme_linux.c
         src/detection/top/top_sunos.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_sunos.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
@@ -1355,6 +1371,7 @@ elseif(Haiku)
         src/detection/os/os_haiku.c
         src/detection/packages/packages_haiku.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_haiku.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_haiku.cpp
@@ -1365,6 +1382,7 @@ elseif(Haiku)
         src/detection/theme/theme_nosupport.c
         src/detection/top/top_haiku.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_haiku.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_haiku.cpp
@@ -1441,6 +1459,7 @@ elseif(GNU)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_gnu.c
         src/detection/gtk_qt/qt.c
         src/detection/sound/sound_linux.c
@@ -1451,6 +1470,7 @@ elseif(GNU)
         src/detection/theme/theme_linux.c
         src/detection/top/top_gnu.c
         src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c

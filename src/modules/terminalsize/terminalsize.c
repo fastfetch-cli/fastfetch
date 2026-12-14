@@ -112,5 +112,5 @@ FFModuleBaseInfo ffTerminalSizeModuleInfo = {
         { "Terminal width (in pixels)", "width" },
         { "Terminal height (in pixels)", "height" },
     })),
-    .defaultOrder = 31,
+    .defaultOrder = 310,
 };

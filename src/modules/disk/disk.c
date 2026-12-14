@@ -513,5 +513,5 @@ FFModuleBaseInfo ffDiskModuleInfo = {
         { "Size used (in bytes)", "bytes-used" },
         { "Size total (in bytes)", "bytes-total" },
     })),
-    .defaultOrder = 42,
+    .defaultOrder = 420,
 };

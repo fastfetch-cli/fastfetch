@@ -170,5 +170,5 @@ FFModuleBaseInfo ffBiosModuleInfo = {
         { "BIOS version", "version" },
         { "Firmware type *", "type" },
     })),
-    .defaultOrder = 5,
+    .defaultOrder = 50,
 };

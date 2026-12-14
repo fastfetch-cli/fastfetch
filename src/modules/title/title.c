@@ -222,5 +222,5 @@ FFModuleBaseInfo ffTitleModuleInfo = {
         { "PID of current process", "pid" },
         { "CWD with home dir replaced by `~`", "cwd" },
     })),
-    .defaultOrder = 1,
+    .defaultOrder = 10,
 };

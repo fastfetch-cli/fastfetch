@@ -264,5 +264,5 @@ FFModuleBaseInfo ffBluetoothModuleInfo = {
         { "Signal quality bar", "signal-quality-bar" },
         { "Is connected", "connected" },
     })),
-    .defaultOrder = 59,
+    .defaultOrder = 590,
 };

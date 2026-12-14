@@ -131,5 +131,5 @@ FFModuleBaseInfo ffShellModuleInfo = {
         { "Shell full exe path", "exe-path" },
         { "Shell tty used", "tty" },
     })),
-    .defaultOrder = 15,
+    .defaultOrder = 150,
 };
