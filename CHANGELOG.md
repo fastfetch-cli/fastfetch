@@ -25,6 +25,7 @@ Bugfixes:
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
 
 Features:
+* Added case-insensitive logo aliases from `FASTFETCH_LOGO_ALIAS_DIR` in auto mode, resolving PNG before text files. (Logo)
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
     * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI, which only provides a name.
 * Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
