@@ -19,6 +19,7 @@ Bugfixes:
 * Fixed linking with LLD in the `dynamic` and `static` `BINARY_LINK_TYPE` modes, by linking libxcb and libX11 explicitly instead of relying on `--copy-dt-needed-entries`. (CMake)
 * Fixed foot terminal font detection when `font` is written with whitespace around `=` in `foot.ini`, which made the module report the built-in `monospace (8pt)` fallback. (#2801, TerminalFont, Linux)
 * Fixed the `discoverable` and `connectable` fields of a Bluetooth radio being read uninitialized when BlueZ does not report them, e.g. when `bluetoothd` is not running. (BluetoothRadio, Linux)
+* Fixed the preferred resolution and refresh rate read from EDID skipping the preferred timing when its pixel clock is a multiple of 2.56 MHz, e.g. 3840x2160 @ 60 Hz (537.6 MHz) on several LG monitors or 2560x1440 @ 165 Hz (640 MHz) on several MSI monitors. The display name lookup could also mistake such a timing for a name descriptor. (Display)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
