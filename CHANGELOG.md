@@ -20,16 +20,20 @@ Bugfixes:
 * Fixed foot terminal font detection when `font` is written with whitespace around `=` in `foot.ini`, which made the module report the built-in `monospace (8pt)` fallback. (#2801, TerminalFont, Linux)
 * Fixed the `discoverable` and `connectable` fields of a Bluetooth radio being read uninitialized when BlueZ does not report them, e.g. when `bluetoothd` is not running. (BluetoothRadio, Linux)
 * Fixed the preferred resolution and refresh rate read from EDID skipping the preferred timing when its pixel clock is a multiple of 2.56 MHz, e.g. 3840x2160 @ 60 Hz (537.6 MHz) on several LG monitors or 2560x1440 @ 165 Hz (640 MHz) on several MSI monitors. The display name lookup could also mistake such a timing for a name descriptor. (Display)
+* Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
+* Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
+* Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
-    * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI.
+    * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI, which only provides a name.
 * Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
-    * It retrieves the profile from the ACPI `platform_profile` class (falling back to the cpufreq energy performance preference) on Linux, Low Power Mode on macOS, the active power scheme plus the Windows 11 power overlay on Windows, and `hw.perfpolicy` on OpenBSD.
+    * On Linux the profile comes from the ACPI `platform_profile` class, falling back to the cpufreq energy performance preference, the TuneD active profile and the power-profiles-daemon state. macOS reports the Low Power / High Power mode of the power source in use, falling back to `NSProcessInfo.isLowPowerModeEnabled`. Windows reports the power overlay that Settings shows (Windows 10 1709+), falling back to the active power scheme, and OpenBSD `hw.perfpolicy`.
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
 * Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
 * Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
     * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
+* Improved the French and Japanese names of several modules. (L10n)
 
 # 2.72.0
 
@@ -56,7 +60,6 @@ Changes:
 * Redhat Virtio GPUs are now reported as integrated instead of discrete. (GPU, Linux)
 
 Bugfixes:
-* Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed libc version detection on FreeBSD without binutils installed, and on DragonFly BSD. (Libc, FreeBSD / DragonFly)
 * Fixed CPU cache detection failing entirely when any CPU is offline. (#2736, CPUCache, Linux)
 * Fixed the scale factor of rotated monitors on Wayland, e.g. a 1920x1200 monitor rotated by 90 degrees at scale 1 being reported as `@ 1.59x`. (Display, Linux)
