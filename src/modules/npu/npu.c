@@ -150,5 +150,5 @@ FFModuleBaseInfo ffNpuModuleInfo = {
         { "Maximum frequency (e.g. 1200 MHz; empty when unavailable)", "frequency" },
         { "Core count (empty when unavailable)", "core-count" },
     })),
-    .defaultOrder = 660,
+    .defaultOrder = 655,
 };
