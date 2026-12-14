@@ -9,7 +9,9 @@
 
 // AMD XDNA exposes its AIE array geometry (cols x rows) through a DRM accel ioctl.
 // The UAPI header ships with modern kernel headers; fall back gracefully when absent.
-#if __has_include(<drm/amdxdna_accel.h>)
+// `amdxdna_accel.h` includes `drm.h` itself, and minimal toolchains ship the accel
+// header without it, so `drm.h` has to be probed separately.
+#if __has_include(<drm/amdxdna_accel.h>) && (FF_HAVE_DRM || __has_include(<drm/drm.h>))
     #include <fcntl.h>
     #include <sys/ioctl.h>
     #include <drm/amdxdna_accel.h>
@@ -149,6 +151,8 @@ static void detectCoreAndFrequency(const FFstrbuf* devDir, const FFstrbuf* drive
             if (*coreCount == 0) *coreCount = ioCores;
             if (*frequency == 0) *frequency = ioFreq;
         }
+    #else
+        FF_UNUSED(driver, accelName);
     #endif
 }
 
