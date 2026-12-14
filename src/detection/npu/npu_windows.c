@@ -3,6 +3,7 @@
 #include "npu.h"
 #include "common/debug.h"
 #include "common/windows/unicode.h"
+#include "common/mallocHelper.h"
 
 #include <windows.h>
 #include <cfgmgr32.h>
@@ -12,12 +13,13 @@
 
 const char* ffDetectNpu(FFlist* devices) {
     ULONG idListLength = 0;
-    CONFIGRET status = CM_Get_Device_ID_List_SizeW(&idListLength, GUID_DEVCLASS_COMPUTEACCELERATOR_STRING, CM_GETIDLIST_FILTER_PRESENT);
+    CONFIGRET status = CM_Get_Device_ID_List_SizeW(&idListLength, GUID_DEVCLASS_COMPUTEACCELERATOR_STRING, CM_GETIDLIST_FILTER_PRESENT | CM_GETIDLIST_FILTER_CLASS);
     if (status != CR_SUCCESS) {
         FF_DEBUG("CM_Get_Device_ID_List_SizeW failed: %s", ffDebugConfigRet(status));
         return "CM_Get_Device_ID_List_SizeW failed";
     }
-    if (idListLength == 0) {
+    if (idListLength <= 1) {
+        // A multi-sz list with no entry is a single terminating null character
         FF_DEBUG("No ComputeAccelerator devices are present");
         return nullptr;
     }
@@ -29,7 +31,7 @@ const char* ffDetectNpu(FFlist* devices) {
         return "malloc() failed";
     }
 
-    status = CM_Get_Device_ID_ListW(GUID_DEVCLASS_COMPUTEACCELERATOR_STRING, idList, idListLength, CM_GETIDLIST_FILTER_PRESENT);
+    status = CM_Get_Device_ID_ListW(GUID_DEVCLASS_COMPUTEACCELERATOR_STRING, idList, idListLength, CM_GETIDLIST_FILTER_PRESENT | CM_GETIDLIST_FILTER_CLASS);
     if (status != CR_SUCCESS) {
         FF_DEBUG("CM_Get_Device_ID_ListW failed: %s", ffDebugConfigRet(status));
         return "CM_Get_Device_ID_ListW failed";
