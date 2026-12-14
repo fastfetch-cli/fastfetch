@@ -263,5 +263,5 @@ FFModuleBaseInfo ffWifiModuleInfo = {
         { "Connection channel width in MHz", "channel-width" },
         { "Connection channel band in GHz", "band" },
     })),
-    .defaultOrder = 52,
+    .defaultOrder = 520,
 };

@@ -111,5 +111,5 @@ FFModuleBaseInfo ffWallpaperModuleInfo = {
         { "File name", "file-name" },
         { "Full path", "full-path" },
     })),
-    .defaultOrder = 28,
+    .defaultOrder = 280,
 };

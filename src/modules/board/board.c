@@ -146,5 +146,5 @@ FFModuleBaseInfo ffBoardModuleInfo = {
         { "Board version", "version" },
         { "Board serial number", "serial" },
     })),
-    .defaultOrder = 7,
+    .defaultOrder = 70,
 };

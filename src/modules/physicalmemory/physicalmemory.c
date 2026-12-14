@@ -203,5 +203,5 @@ FFModuleBaseInfo ffPhysicalMemoryModuleInfo = {
         { "True if ECC enabled", "is-ecc-enabled" },
         { "True if a memory module is installed in the slot", "is-installed" },
     })),
-    .defaultOrder = 40,
+    .defaultOrder = 400,
 };

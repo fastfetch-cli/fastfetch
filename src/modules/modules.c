@@ -190,6 +190,9 @@ static FFModuleBaseInfo* N[] = {
 #if !FF_MODULE_DISABLE_NETIO
     &ffNetIOModuleInfo,
 #endif
+#if !FF_MODULE_DISABLE_NPU
+    &ffNpuModuleInfo,
+#endif
     nullptr,
 };
 
@@ -221,6 +224,9 @@ static FFModuleBaseInfo* P[] = {
 #endif
 #if !FF_MODULE_DISABLE_POWERADAPTER
     &ffPowerAdapterModuleInfo,
+#endif
+#if !FF_MODULE_DISABLE_POWERPROFILE
+    &ffPowerProfileModuleInfo,
 #endif
 #if !FF_MODULE_DISABLE_PROCESSES
     &ffProcessesModuleInfo,

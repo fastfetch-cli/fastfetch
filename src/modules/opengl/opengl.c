@@ -166,5 +166,5 @@ FFModuleBaseInfo ffOpenGLModuleInfo = {
         { "OpenGL shading language version", "slv" },
         { "OpenGL library used", "library" },
     })),
-    .defaultOrder = 56,
+    .defaultOrder = 560,
 };

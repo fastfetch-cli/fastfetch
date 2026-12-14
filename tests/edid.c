@@ -43,6 +43,27 @@ static uint8_t* addCta(uint8_t* edid, uint32_t base, uint8_t revision, uint8_t d
     return cta;
 }
 
+static void setDetailedTiming(uint8_t* desc, uint16_t pixelClock, uint16_t hActive, uint16_t hBlank, uint16_t vActive, uint16_t vBlank) {
+    desc[0] = (uint8_t) (pixelClock & 0xFF);
+    desc[1] = (uint8_t) (pixelClock >> 8);
+    desc[2] = (uint8_t) (hActive & 0xFF);
+    desc[3] = (uint8_t) (hBlank & 0xFF);
+    desc[4] = (uint8_t) (((hActive >> 8) << 4) | (hBlank >> 8));
+    desc[5] = (uint8_t) (vActive & 0xFF);
+    desc[6] = (uint8_t) (vBlank & 0xFF);
+    desc[7] = (uint8_t) (((vActive >> 8) << 4) | (vBlank >> 8));
+    desc[17] = 0x1A;
+}
+
+static void setMonitorName(uint8_t* desc, const char* name) {
+    memset(desc, 0, 18);
+    desc[3] = 0xFC;
+    memset(desc + 5, ' ', 13);
+    size_t length = strlen(name);
+    memcpy(desc + 5, name, length);
+    desc[5 + length] = 0x0A;
+}
+
 static void testNoExtension(void) {
     uint8_t* edid = newEdid(128);
     VERIFY(!ffEdidGetHdrCompatible(edid, 128));
@@ -158,6 +179,40 @@ static void testNoCounterWrap(void) {
     free(edid);
 }
 
+static void testPreferredTimingPixelClockLowByteZero(void) {
+    // 3840x2160 @ 60 Hz with a 537.60 MHz pixel clock (0xD200), the preferred timing of several LG 4K
+    // monitors. The low byte of the pixel clock is 0, but only display descriptors have a zero pixel clock.
+    uint8_t* edid = newEdid(128);
+    setDetailedTiming(edid + 54, 0xD200, 3840, 160, 2160, 80);
+    setMonitorName(edid + 72, "LG ULTRAFINE");
+
+    uint32_t width = 0, height = 0;
+    double refreshRate = 0;
+    ffEdidGetPreferredResolutionAndRefreshRate(edid, &width, &height, &refreshRate);
+    VERIFY(width == 3840);
+    VERIFY(height == 2160);
+    VERIFY(refreshRate > 59.99 && refreshRate < 60.01);
+
+    FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
+    VERIFY(ffEdidGetName(edid, &name));
+    VERIFY(ffStrbufEqualS(&name, "LG ULTRAFINE"));
+    free(edid);
+}
+
+static void testNameIgnoresDetailedTiming(void) {
+    // A detailed timing whose pixel clock low byte is 0 and whose horizontal blanking low byte is 0xFC
+    // looks like a monitor name descriptor if only the first byte of the pixel clock is checked
+    uint8_t* edid = newEdid(128);
+    setDetailedTiming(edid + 54, 0x0A00, 640, 0xFC, 480, 45);
+    edid[54 + 9] = 0x0A; // horizontal sync pulse width of 10, inside the 13 bytes a name would use
+    setMonitorName(edid + 72, "Monitor");
+
+    FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
+    VERIFY(ffEdidGetName(edid, &name));
+    VERIFY(ffStrbufEqualS(&name, "Monitor"));
+    free(edid);
+}
+
 int main(void) {
     testNoExtension();
     testPartialBlocks();
@@ -167,6 +222,8 @@ int main(void) {
     testOutOfRangeOffset();
     testExtendedTagReadBounded();
     testNoCounterWrap();
+    testPreferredTimingPixelClockLowByteZero();
+    testNameIgnoresDetailedTiming();
 
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
     return 0;

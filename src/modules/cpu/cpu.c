@@ -301,5 +301,5 @@ FFModuleBaseInfo ffCPUModuleInfo = {
         { "CPU technology", "technology" },
         #endif
     })),
-    .defaultOrder = 33,
+    .defaultOrder = 330,
 };

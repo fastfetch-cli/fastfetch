@@ -92,7 +92,7 @@ FFModuleBaseInfo ffDEModuleInfo = {
         .de = "Desktop-Umgebung",
         .es = "Entorno de escritorio",
         .fi = "Työpöytäympäristö",
-        .fr = "Environnement de Bureau",
+        .fr = "Environnement de bureau",
         .gl = "Contorno do Escritorio",
         .he = "סביבת שולחן עבודה",
         .id = "Lingkungan Desktop",
@@ -119,5 +119,5 @@ FFModuleBaseInfo ffDEModuleInfo = {
         { "DE pretty name", "pretty-name" },
         { "DE version", "version" },
     })),
-    .defaultOrder = 21,
+    .defaultOrder = 210,
 };

@@ -146,7 +146,7 @@ FFModuleBaseInfo ffHostModuleInfo = {
         .de = "Rechner",
         .es = "Host",
         .fi = "Isäntä",
-        .fr = "Hôte",
+        .fr = "Machine",
         .gl = "Host",
         .he = "מארח",
         .id = "Host",
@@ -177,5 +177,5 @@ FFModuleBaseInfo ffHostModuleInfo = {
         { "Product serial number", "serial" },
         { "Product uuid", "uuid" },
     })),
-    .defaultOrder = 4,
+    .defaultOrder = 40,
 };
