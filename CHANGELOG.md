@@ -21,6 +21,8 @@ Bugfixes:
 * Fixed the `discoverable` and `connectable` fields of a Bluetooth radio being read uninitialized when BlueZ does not report them, e.g. when `bluetoothd` is not running. (BluetoothRadio, Linux)
 
 Features:
+* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
+    * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI.
 * Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
     * It retrieves the profile from the ACPI `platform_profile` class (falling back to the cpufreq energy performance preference) on Linux, Low Power Mode on macOS, the active power scheme plus the Windows 11 power overlay on Windows, and `hw.perfpolicy` on OpenBSD.
 * Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)

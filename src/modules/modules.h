@@ -44,6 +44,7 @@
 #include "modules/monitor/monitor.h"
 #include "modules/mouse/mouse.h"
 #include "modules/netio/netio.h"
+#include "modules/npu/npu.h"
 #include "modules/opengl/opengl.h"
 #include "modules/opencl/opencl.h"
 #include "modules/os/os.h"

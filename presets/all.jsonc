@@ -101,6 +101,7 @@
         "mouse",
         "keyboard",
         "tpm",
+        "npu",
         "netio",
         "diskio",
         {
