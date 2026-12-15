@@ -23,6 +23,8 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed fastfetch being killed by SIGPIPE when a server closes the connection, and `Content-Length` values above 4 GiB wrapping round; `Content-Length` is ignored for chunked responses. (Networking)
+* Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
