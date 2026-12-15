@@ -23,6 +23,11 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed a crash on a module gated on `condition.succeeded` without a `type`. (Config)
+* Fixed `ffThreadJoin` passing an out-of-range `tv_nsec` to `pthread_timedjoin_np`. (General, Unix)
+* Fixed `ffStrbufRemoveS` looping forever on an empty string. (General)
+* Fixed base64 encoding reading one byte past the input. (Base64)
+* Fixed reading past the end of a logo on an incomplete escape sequence or a full name list. (Logo)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
