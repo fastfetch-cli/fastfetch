@@ -336,8 +336,8 @@ static const char* drmConnectLibdrm(FFDisplayServerResult* result) {
             FF_STRBUF_AUTO_DESTROY serial = ffStrbufCreate();
             FFDisplayHdrStatus hdrStatus = FF_DISPLAY_HDR_STATUS_UNKNOWN;
 
-            uint32_t* props = malloc(conn.count_props * sizeof(uint32_t));
-            uint64_t* propValues = malloc(conn.count_props * sizeof(uint64_t));
+            FF_AUTO_FREE uint32_t* props = malloc(conn.count_props * sizeof(uint32_t));
+            FF_AUTO_FREE uint64_t* propValues = malloc(conn.count_props * sizeof(uint64_t));
             if (props && propValues && conn.count_props > 0) {
                 struct drm_mode_get_connector connProps = {
                     .connector_id = connectors[iConn],
