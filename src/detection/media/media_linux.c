@@ -116,7 +116,7 @@ static bool getBusProperties(FFDBusData* data, const char* busName, FFMediaResul
     }
 
     DBusMessageIter rootIterator;
-    if (!data->lib->ffdbus_message_iter_init(reply, &rootIterator) &&
+    if (!data->lib->ffdbus_message_iter_init(reply, &rootIterator) ||
         data->lib->ffdbus_message_iter_get_arg_type(&rootIterator) != DBUS_TYPE_ARRAY) {
         data->lib->ffdbus_message_unref(reply);
         return false;
