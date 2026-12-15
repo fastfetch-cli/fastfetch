@@ -141,12 +141,41 @@ static void verifyRoundTrip(void) {
     }
 }
 
+// Exact-sized heap buffers catch out-of-bounds reads past the end of the input under ASan
+// (e.g. a 4-byte load on the last 3-byte group when length is a multiple of 3).
+static void verifyExactBufferBounds(void) {
+    static char encoded[64];
+    static char decoded[32];
+
+    for (uint32_t length = 1; length <= 18; ++length) {
+        uint8_t* source = malloc(length);
+        VERIFY(source != nullptr);
+        for (uint32_t i = 0; i < length; ++i) {
+            source[i] = (uint8_t) (i * 37 + 0x80);
+        }
+
+        uint32_t encodedLength = 0;
+        memset(encoded, 0, sizeof(encoded));
+        ffBase64EncodeRaw(length, (const char*) source, &encodedLength, encoded);
+        VERIFY(encodedLength == (length + 2) / 3 * 4);
+
+        uint32_t decodedLength = 0;
+        memset(decoded, 0, sizeof(decoded));
+        ffBase64DecodeRaw(encodedLength, encoded, &decodedLength, decoded);
+        VERIFY(decodedLength == length);
+        VERIFY(memcmp(decoded, source, length) == 0);
+
+        free(source);
+    }
+}
+
 int main(void) {
     for (size_t i = 0; i < sizeof(ENCODING_CASES) / sizeof(ENCODING_CASES[0]); ++i) {
         verifyEncodingCase(&ENCODING_CASES[i], __LINE__);
     }
 
     verifyRoundTrip();
+    verifyExactBufferBounds();
 
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
     return 0;
