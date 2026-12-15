@@ -23,6 +23,7 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed the Debian package section never being set to `utils`. (CMake)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
