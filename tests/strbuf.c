@@ -152,6 +152,9 @@ int main(void) {
     VERIFY(strbuf.length == 7);
     VERIFY(strcmp(strbuf.chars, "1234569") == 0);
 
+    ffStrbufRemoveS(&strbuf, ""); // must not loop forever
+    VERIFY(strcmp(strbuf.chars, "1234569") == 0);
+
     // removeStrings
 
     ffStrbufRemoveStrings(&strbuf, 3, (const char*[]) { "23", "45", "9" });
