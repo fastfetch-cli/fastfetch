@@ -165,7 +165,11 @@ static const char* connectAndSend(FFNetworkingState* state) {
     FF_DEBUG("connect() succeeded");
 
     FF_DEBUG("Attempting to send %u bytes of data...", state->command.length);
-    if (send(state->sockfd, state->command.chars, state->command.length, 0) < 0) {
+    int sendFlags = 0;
+#ifdef MSG_NOSIGNAL
+    sendFlags |= MSG_NOSIGNAL; // Don't get killed by SIGPIPE when the server closes the connection
+#endif
+    if (send(state->sockfd, state->command.chars, state->command.length, sendFlags) < 0) {
         FF_DEBUG("send() failed: %s", strerror(errno));
         ret = "send() failed";
         goto error;
@@ -496,14 +500,16 @@ const char* ffNetworkingRecvHttpResponse(FFNetworkingState* state, FFstrbuf* buf
                 uint32_t valueLen = 0;
                 const char* clHeader = ffNetworkingFindHeader(buffer->chars, headerEnd, "Content-Length:", &valueLen);
                 if (clHeader) {
-                    contentLength = (uint32_t) strtoul(clHeader, nullptr, 10);
-                    if (contentLength > 0) {
-                        if (contentLength > FF_NETWORKING_MAX_RESPONSE_SIZE) { // 1MB limit to prevent excessive memory allocation and potential attacks
-                            FF_DEBUG("Content-Length is too large: %u bytes, aborting", contentLength);
+                    // Parsed wide, so that a value past UINT32_MAX can't wrap into a small one
+                    unsigned long long parsedLength = strtoull(clHeader, nullptr, 10);
+                    if (parsedLength > 0) {
+                        if (parsedLength > FF_NETWORKING_MAX_RESPONSE_SIZE) { // 1MB limit to prevent excessive memory allocation and potential attacks
+                            FF_DEBUG("Content-Length is too large: %llu bytes, aborting", parsedLength);
                             close(state->sockfd);
                             state->sockfd = -1;
                             return "Content-Length too large";
                         }
+                        contentLength = (uint32_t) parsedLength;
 
                         FF_DEBUG("Detected Content-Length: %u, pre-allocating buffer", contentLength);
                         // Ensure buffer is large enough, adding header size and some margin
@@ -519,6 +525,7 @@ const char* ffNetworkingRecvHttpResponse(FFNetworkingState* state, FFstrbuf* buf
                         case FF_NETWORKING_TE_CHUNKED:
                             FF_DEBUG("Detected chunked transfer encoding");
                             chunked = true;
+                            contentLength = 0; // Transfer-Encoding overrides Content-Length (RFC 9112 6.3)
                             break;
                         case FF_NETWORKING_TE_UNSUPPORTED:
                             // The framing of e.g. `gzip, chunked` is unreadable and the payload

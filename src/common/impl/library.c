@@ -45,7 +45,11 @@ void* ffLibraryLoadSingle(const char* path, int maxVersion) {
     }
 
     char absPath[MAX_PATH * 2];
-    strcpy(mempcpy(absPath, instance.state.platform.exePath.chars, pathLen + 1), path);
+    size_t nameLen = strlen(path);
+    if (pathLen + 1 + nameLen >= sizeof(absPath)) {
+        return result;
+    }
+    memcpy(mempcpy(absPath, instance.state.platform.exePath.chars, pathLen + 1), path, nameLen + 1);
     return dlopen(absPath, FF_DLOPEN_FLAGS);
 
     #else
@@ -193,7 +197,7 @@ static void ffLibraryIterateDynamicLibsCallback(PLDR_DATA_TABLE_ENTRY DataTableE
 
     char path[PATH_MAX * 3];
     ULONG outBytes;
-    if (NT_SUCCESS(RtlUnicodeToUTF8N(path, sizeof(path), &outBytes, DataTableEntry->FullDllName.Buffer, DataTableEntry->FullDllName.Length))) {
+    if (NT_SUCCESS(RtlUnicodeToUTF8N(path, sizeof(path) - 1, &outBytes, DataTableEntry->FullDllName.Buffer, DataTableEntry->FullDllName.Length))) {
         path[outBytes] = '\0';
         struct LibraryIterateDynamicLibsBundle* bundle = (struct LibraryIterateDynamicLibsBundle*) Context;
         *StopEnumeration = !bundle->callback(path, bundle->userData);

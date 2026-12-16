@@ -2655,7 +2655,7 @@ if(LINUX)
     if(HAVE_DPKG)
         set(CPACK_GENERATOR "${CPACK_GENERATOR};DEB")
 
-        set(CPACK_DEBIAN_PACKAGE_SECTION, "utils")
+        set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
         set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 
         if(NOT IS_MUSL)
