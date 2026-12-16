@@ -152,6 +152,9 @@ int main(void) {
     VERIFY(strbuf.length == 7);
     VERIFY(strcmp(strbuf.chars, "1234569") == 0);
 
+    ffStrbufRemoveS(&strbuf, ""); // must not loop forever
+    VERIFY(strcmp(strbuf.chars, "1234569") == 0);
+
     // removeStrings
 
     ffStrbufRemoveStrings(&strbuf, 3, (const char*[]) { "23", "45", "9" });
@@ -282,6 +285,7 @@ int main(void) {
     VERIFY(ffStrbufEqualS(&strbuf, "TEST"));
     VERIFY(strbuf.length == 4);
     VERIFY(strbuf.allocated > 0);
+    ffStrbufDestroy(&strbuf);
 
     // ffStrbufCreateStatic / Append
     ffStrbufInitStatic(&strbuf, "TEST");
@@ -1103,6 +1107,8 @@ int main(void) {
         ffStrbufSetS(&strbuf, "abc\\x2G");
         VERIFY(ffStrbufDecodeHexEscapeSequences(&strbuf) == false);
         VERIFY(ffStrbufEqualS(&strbuf, "abc\\x2G"));
+
+        ffStrbufDestroy(&strbuf);
     }
 
     // setS
