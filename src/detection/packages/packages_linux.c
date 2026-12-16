@@ -319,6 +319,9 @@ static uint32_t getGuixPackagesImpl(char* filename) {
 
     for (const char* pattern = content.chars; (pattern = strstr(pattern, "/gnu/store/")); pattern += 32) {
         pattern += strlen("/gnu/store/");
+        if (content.chars + content.length - pattern < 32) {
+            break;
+        }
         memmove(pend, pattern, 32);
         pend += 32;
     }

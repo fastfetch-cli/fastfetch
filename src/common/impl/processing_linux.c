@@ -114,7 +114,7 @@ const char* ffProcessSpawn(char* const argv[], FFProcessOutputType useOutput, FF
                 langIndex = i;
                 const char* langValue = environ[i] + 5; // Skip "LANG="
                 if (ffStrEqualsIgnCase(langValue, "C") ||
-                    ffStrStartsWithIgnCase(environ[i], "C.") ||
+                    ffStrStartsWithIgnCase(langValue, "C.") ||
                     ffStrEqualsIgnCase(langValue, "en_US") ||
                     ffStrStartsWithIgnCase(langValue, "en_US.")) {
                     break; // No need to change LANG
