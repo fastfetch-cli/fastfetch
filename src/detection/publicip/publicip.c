@@ -129,8 +129,15 @@ const char* ffDetectPublicIp(FFPublicIPOptions* options, FFPublicIpResult* resul
         if (doc) {
             yyjson_val* root = yyjson_doc_get_root(doc);
             ffStrbufAppendJsonVal(&result->ip, yyjson_obj_get(root, "ip"));
-            ffStrbufDestroy(&result->location);
-            ffStrbufInitF(&result->location, "%s, %s", yyjson_get_str(yyjson_obj_get(root, "city")), yyjson_get_str(yyjson_obj_get(root, "country")));
+            ffStrbufClear(&result->location);
+            ffStrbufAppendJsonVal(&result->location, yyjson_obj_get(root, "city"));
+            yyjson_val* country = yyjson_obj_get(root, "country");
+            if (yyjson_is_str(country)) {
+                if (result->location.length) {
+                    ffStrbufAppendS(&result->location, ", ");
+                }
+                ffStrbufAppendJsonVal(&result->location, country);
+            }
             return nullptr;
         }
     }

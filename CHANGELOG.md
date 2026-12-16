@@ -28,6 +28,9 @@ Bugfixes:
 * Fixed `ffStrbufRemoveS` looping forever on an empty string. (General)
 * Fixed base64 encoding reading one byte past the input. (Base64)
 * Fixed reading past the end of a logo on an incomplete escape sequence or a full name list. (Logo)
+* Fixed fastfetch being killed by SIGPIPE when a server closes the connection, and `Content-Length` values above 4 GiB wrapping round; `Content-Length` is ignored for chunked responses. (Networking)
+* Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
+* Fixed the Debian package section never being set to `utils`. (CMake)
 
 Features:
 * Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
