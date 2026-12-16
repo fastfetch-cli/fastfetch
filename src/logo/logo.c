@@ -126,7 +126,7 @@ static void logoLineCacheBuild(FFLogoLineCacheState* cache, const char* data, bo
                         ++data;
                     }
 
-                    if (isascii(*data)) {
+                    if (*data != '\0' && isascii(*data)) {
                         ++data;
 
                         uint32_t escLen = (uint32_t) (data - start);
@@ -349,7 +349,7 @@ void ffLogoApplyColors(const FFlogo* logo, bool replacement) {
 static bool logoHasName(const FFlogo* logo, const FFstrbuf* name, bool small) {
     for (
         const char* const* logoName = logo->names;
-        *logoName != nullptr && logoName <= &logo->names[FASTFETCH_LOGO_MAX_NAMES];
+        logoName < &logo->names[FASTFETCH_LOGO_MAX_NAMES] && *logoName != nullptr;
         ++logoName) {
         if (small) {
             uint32_t logoNameLength = (uint32_t) (strlen(*logoName) - strlen("_small"));
@@ -845,7 +845,7 @@ void ffLogoBuiltinList(void) {
 
             for (
                 const char* const* names = logo->names;
-                *names != nullptr && names <= &logo->names[FASTFETCH_LOGO_MAX_NAMES];
+                names < &logo->names[FASTFETCH_LOGO_MAX_NAMES] && *names != nullptr;
                 ++names) {
                 printf("\"%s\" ", *names);
             }
