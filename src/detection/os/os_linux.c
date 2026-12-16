@@ -61,13 +61,18 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return true;
     }
 
-    // Kubuntu's Xsession hook adds its settings directory to every X11 session.
+    // In the XDG_CONFIG_DIRS fallback, Kubuntu's Xsession hook can affect every X11 session.
+    static const char settings[] = "kubuntu-default-settings";
     const char* match = desktop;
     while ((match = strcasestr(match, "kubuntu")) != nullptr) {
-        if (!ffStrStartsWithIgnCase(match, "kubuntu-default-settings/")) {
+        if (!ffStrStartsWithIgnCase(match, settings)) {
             return true;
         }
-        match += sizeof("kubuntu") - 1;
+        const char next = match[sizeof(settings) - 1];
+        if (next != '/' && next != ':' && next != '\0') {
+            return true;
+        }
+        match += sizeof(settings) - 1;
     }
     return false;
 }
@@ -158,14 +163,16 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return false;
     }
 
+    // budgie-desktop-environment
     if (ffStrContainsIgnCase(desktop, "budgie") &&
-        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/budgie-desktop/panel.ini", FF_PATHTYPE_FILE)) {
+        ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/25_budgie-desktop-environment.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Budgie");
         ffStrbufSetStatic(&result->id, "ubuntu-budgie");
         ffStrbufSetStatic(&result->idLike, "ubuntu");
         return false;
     }
 
+    // ubuntucinnamon-environment
     if (ffStrContainsIgnCase(desktop, "cinnamon") &&
         ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/10_ubuntucinnamon-environment.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Cinnamon");
@@ -190,6 +197,7 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return false;
     }
 
+    // ubuntu-sway-default-settings
     if (ffStrContainsIgnCase(desktop, "sway") &&
         ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/sway/scripts/first-empty-workspace.py", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Sway");
@@ -205,6 +213,7 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
         return false;
     }
 
+    // ubuntu-unity-settings
     if (ffStrContainsIgnCase(desktop, "unity") &&
         ffPathExists(FASTFETCH_TARGET_DIR_USR "/share/glib-2.0/schemas/20_ubuntu-unity.gschema.override", FF_PATHTYPE_FILE)) {
         ffStrbufSetStatic(&result->name, "Ubuntu Unity");
