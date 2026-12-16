@@ -513,7 +513,7 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
             config->inOptions = ffStrEquals(key, "[options]");
             continue;
         }
-        if (!config->inOptions || *key == '#') {
+        if (*key == '#') {
             continue;
         }
 
@@ -529,6 +529,18 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
             continue;
         }
 
+        if (ffStrEquals(key, "Include")) {
+            if (depth == 10) { // pacman's maximum include depth
+                return false;
+            }
+            if (!readPacmanInclude(config, value, depth + 1)) {
+                return false;
+            }
+            continue;
+        }
+        if (!config->inOptions) {
+            continue;
+        }
         if (ffStrEquals(key, "DBPath")) {
             // pacman uses the first DBPath, regardless of RootDir.
             ffStrbufSetS(config->dbPath, value);
@@ -536,13 +548,6 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
         }
         if (ffStrEquals(key, "RootDir") && !config->rootDir->length) {
             ffStrbufSetS(config->rootDir, value);
-        } else if (ffStrEquals(key, "Include")) {
-            if (depth == 10) { // pacman's maximum include depth
-                return false;
-            }
-            if (!readPacmanInclude(config, value, depth + 1)) {
-                return false;
-            }
         }
     }
     return true;
