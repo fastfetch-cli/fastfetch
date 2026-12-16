@@ -105,10 +105,10 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
                 gpu->pcieSpeed = FF_GPU_PCIE_SPEED_UNSET;
 
                 if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_AMD) {
-                    ffGPUQueryAmdGpuName(PCI_PRODUCT(pciid), PCI_REVISION(pciid), gpu);
+                    ffGPUQueryAmdGpuName((uint16_t) PCI_PRODUCT(pciid), PCI_REVISION(pciid), gpu);
                 }
                 if (gpu->name.length == 0) {
-                    ffGPUFillVendorAndName(PCI_SUBCLASS(pciclass), PCI_VENDOR(pciid), PCI_PRODUCT(pciid), gpu);
+                    ffGPUFillVendorAndName(PCI_SUBCLASS(pciclass), PCI_VENDOR(pciid), (uint16_t) PCI_PRODUCT(pciid), gpu);
                 }
 
                 struct pciio_drvname drvname = {
