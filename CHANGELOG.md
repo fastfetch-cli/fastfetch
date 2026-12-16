@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed the pacman package count when `DBPath` or `RootDir` is set through `Include` in `pacman.conf`. (#2827, Packages, Linux)
 * Fixed KDE Plasma version detection picking up a stale session file that belongs to a different major version than the running session. (#2698, DE, Linux)
 * Fixed the `appimage` package count missing AppImages that are installed without a file name extension. They are recognized by the AppImage magic at offset 8 now, which is what the spec requires instead of the extension. (#2809, Packages, Linux)
 * Fixed format string truncation, padding and substrings counting bytes instead of characters, which cut multi-byte UTF-8 characters in half. (#2795, General)
