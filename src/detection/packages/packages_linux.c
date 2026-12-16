@@ -7,9 +7,7 @@
 #include "common/strutil.h"
 #include "detection/os/os.h"
 
-#if !defined(__ANDROID__) || __ANDROID_API__ >= 28
-    #include <glob.h>
-#endif
+#include <fnmatch.h>
 
 static uint32_t getNumElements(FFstrbuf* baseDir, const char* dirname, bool isdir) {
     uint32_t baseDirLength = baseDir->length;
@@ -454,6 +452,47 @@ typedef struct PacmanConfig {
     bool inOptions;
 } PacmanConfig;
 
+static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth);
+
+static int comparePacmanPaths(const void* left, const void* right) {
+    return ffStrbufComp(left, right);
+}
+
+static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned depth) {
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateF("%s%s", *value == '/' ? config->baseDir : "", value);
+    const char* slash = strrchr(value, '/');
+    const char* pattern = slash ? slash + 1 : value;
+    if (!strpbrk(pattern, "*?[\\")) {
+        return readPacmanConfig(config, path.chars, depth);
+    }
+
+    // glob64 requires glibc 2.27, newer than our Linux release targets.
+    ffStrbufSubstrBefore(&path, path.length - (uint32_t) strlen(pattern));
+    FF_AUTO_CLOSE_DIR DIR* dir = opendir(path.length ? path.chars : ".");
+    if (!dir) {
+        return true;
+    }
+
+    FF_LIST_AUTO_DESTROY matches = ffListCreate();
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (fnmatch(pattern, entry->d_name, FNM_PERIOD) == 0) {
+            ffStrbufInitF(FF_LIST_ADD(FFstrbuf, matches), "%s%s", path.chars, entry->d_name);
+        }
+    }
+    if (matches.length > 1) {
+        ffListSort(&matches, sizeof(FFstrbuf), comparePacmanPaths);
+    }
+    bool keepReading = true;
+    FF_LIST_FOR_EACH (FFstrbuf, match, matches) {
+        if (keepReading) {
+            keepReading = readPacmanConfig(config, match->chars, depth);
+        }
+        ffStrbufDestroy(match);
+    }
+    return keepReading;
+}
+
 // Includes inherit the current section and may change it for subsequent lines.
 // Return false to stop scanning all files once DBPath or the depth limit is reached.
 static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth) {
@@ -501,24 +540,9 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
             if (depth == 10) { // pacman's maximum include depth
                 return false;
             }
-            FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateF("%s%s", *value == '/' ? config->baseDir : "", value);
-#if defined(__ANDROID__) && __ANDROID_API__ < 28
-            if (!readPacmanConfig(config, path.chars, depth + 1)) {
+            if (!readPacmanInclude(config, value, depth + 1)) {
                 return false;
             }
-#else
-            glob_t matches = {};
-            bool keepReading = true;
-            if (glob(path.chars, 0, nullptr, &matches) == 0) {
-                for (size_t i = 0; i < matches.gl_pathc && keepReading; ++i) {
-                    keepReading = readPacmanConfig(config, matches.gl_pathv[i], depth + 1);
-                }
-            }
-            globfree(&matches);
-            if (!keepReading) {
-                return false;
-            }
-#endif
         }
     }
     return true;

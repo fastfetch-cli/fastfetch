@@ -31,8 +31,9 @@ int main(void) {
     writeFixture("pacman-test/db # note/local/a/desc", "a");
     writeFixture("pacman-test/db # note/local/b/desc", "b");
     writeFixture("pacman-test/etc/root.conf", "RootDir = /alt\n");
-    writeFixture("pacman-test/etc/01.conf", "DBPath = /db/\n");
     writeFixture("pacman-test/etc/02.conf", "DBPath = /var/lib/pacman\n");
+    writeFixture("pacman-test/etc/01.conf", "DBPath = /db/\n");
+    writeFixture("pacman-test/etc/.hidden.conf", "DBPath = /var/lib/pacman\n");
     writeFixture("pacman-test/etc/nested.conf", "Include = /etc/0*.conf\n");
     writeFixture("pacman-test/etc/repo.conf", "[core]\n");
     writeFixture("pacman-test/etc/loop.conf", "Include=/etc/loop.conf\n");
@@ -45,6 +46,9 @@ int main(void) {
     checkCount("[options]\nInclude = /etc/root.conf\n", 2);
     checkCount("[options]\nInclude = /etc/01.conf\n", 3);
     checkCount("[options]\nRootDir=/alt\nInclude=/etc/nested.conf\n", 3);
+    checkCount("[options]\nInclude=/etc/*.conf\n", 3);
+    checkCount("[options]\nInclude=/etc/0[12].conf\n", 3);
+    checkCount("[options]\nInclude=/etc/missing-?.conf\nRootDir=/alt\n", 2);
     checkCount("[options]\nInclude=/etc/root.conf\nDBPath=/db\n", 3);
     checkCount("[options]\n[core]\nInclude = /etc/01.conf\n", 1);
     checkCount("[options]\nInclude=/etc/repo.conf\nDBPath=/db\n", 1);
