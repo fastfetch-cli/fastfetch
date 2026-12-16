@@ -14,6 +14,48 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Resolve custom logo names from FASTFETCH_LOGO_ALIAS_DIR.
+ * Only simple identifiers are accepted so a logo name cannot escape the
+ * configured directory. PNG is preferred; text logos remain universally
+ * renderable and are the fallback.
+ */
+static bool logoResolveAlias(const FFstrbuf* name) {
+    if (instance.config.logo.type != FF_LOGO_TYPE_AUTO || name->length == 0)
+        return false;
+
+    const char* directory = getenv("FASTFETCH_LOGO_ALIAS_DIR");
+    if (directory == NULL || directory[0] == '\0')
+        return false;
+
+    for (uint32_t i = 0; i < name->length; ++i) {
+        unsigned char c = (unsigned char) name->chars[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) && c != '_' && c != '-')
+            return false;
+    }
+
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    ffStrbufSetS(&path, directory);
+    if (path.length > 0 && path.chars[path.length - 1] != '/' && path.chars[path.length - 1] != '\\')
+        ffStrbufAppendC(&path, '/');
+    for (uint32_t i = 0; i < name->length; ++i)
+        ffStrbufAppendC(&path, (char) tolower((unsigned char) name->chars[i]));
+
+    ffStrbufAppendS(&path, ".png");
+    if (!ffPathExists(path.chars, FF_PATHTYPE_FILE)) {
+        ffStrbufSetS(&path, directory);
+        if (path.length > 0 && path.chars[path.length - 1] != '/' && path.chars[path.length - 1] != '\\')
+            ffStrbufAppendC(&path, '/');
+        for (uint32_t i = 0; i < name->length; ++i)
+            ffStrbufAppendC(&path, (char) tolower((unsigned char) name->chars[i]));
+        ffStrbufAppendS(&path, ".txt");
+        if (!ffPathExists(path.chars, FF_PATHTYPE_FILE))
+            return false;
+    }
+
+    ffStrbufSet(&instance.config.logo.source, &path);
+    return true;
+}
+
 typedef struct FFLogoCachedLine {
     FFstrbuf chars;
     uint32_t width;
@@ -649,6 +691,9 @@ static bool logoTryKnownType(void) {
 
 void ffLogoPrint(void) {
     const FFOptionsLogo* options = &instance.config.logo;
+
+    // Resolve configured short names before built-in and file handling.
+    logoResolveAlias(&options->source);
 
     if (options->type == FF_LOGO_TYPE_NONE) {
         logoPrintNone();
