@@ -23,6 +23,8 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed an infinite loop when counting packages if the last directory entry is skipped. (Packages, Windows)
+* Fixed stack buffer overflows when loading libraries from, or listing, long paths. (Windows)
 * Fixed a crash on a module gated on `condition.succeeded` without a `type`. (Config)
 * Fixed `ffThreadJoin` passing an out-of-range `tv_nsec` to `pthread_timedjoin_np`. (General, Unix)
 * Fixed `ffStrbufRemoveS` looping forever on an empty string. (General)
