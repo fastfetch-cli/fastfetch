@@ -49,8 +49,10 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
     ffStrbufSetS(&result->id, "armbian");
     ffStrbufClear(&result->versionID);
     uint32_t versionStart = ffStrbufFirstIndexC(&result->prettyName, ' ') + 1;
-    uint32_t versionEnd = ffStrbufNextIndexC(&result->prettyName, versionStart, ' ');
-    ffStrbufSetNS(&result->versionID, versionEnd - versionStart, result->prettyName.chars + versionStart);
+    if (versionStart < result->prettyName.length) {
+        uint32_t versionEnd = ffStrbufNextIndexC(&result->prettyName, versionStart, ' ');
+        ffStrbufSetNS(&result->versionID, versionEnd - versionStart, result->prettyName.chars + versionStart);
+    }
     return true;
 }
 

@@ -101,7 +101,9 @@ static uint32_t getNixPackagesImpl(char* path) {
     FF_STRBUF_AUTO_DESTROY cacheHash = ffStrbufCreateA(64);
     uint32_t count = 0;
 
-    ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr });
+    if (ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr }) != nullptr || hash.length == 0) {
+        return 0;
+    }
 
     if (checkNixCache(&cacheDir, &cacheHash, &count) && ffStrbufEqual(&hash, &cacheHash)) {
         return count;
@@ -115,7 +117,10 @@ static uint32_t getNixPackagesImpl(char* path) {
 
     FF_STRBUF_AUTO_DESTROY output = ffStrbufCreateA(1024);
 
-    ffProcessAppendStdOut(&output, (char* const[]) { "nix-store", "--query", "--requisites", path, nullptr });
+    if (ffProcessAppendStdOut(&output, (char* const[]) { "nix-store", "--query", "--requisites", path, nullptr }) != nullptr) {
+        return 0; // Don't cache a failed query
+    }
+    ffStrbufAppendC(&output, '\n'); // The output is right-trimmed; restore the newline ending the last line
 
     uint32_t lineLength = 0;
     for (uint32_t i = 0; i < output.length; i++) {
