@@ -9,6 +9,9 @@
 #ifndef _WIN32
     #include <fnmatch.h>
 #endif
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+#endif
 
 #pragma GCC diagnostic ignored "-Wsign-conversion"
 
@@ -432,7 +435,12 @@ void ffInitDiskOptions(FFDiskOptions* options) {
     ffOptionInitModuleArg(&options->moduleArgs, "");
 
     ffStrbufInit(&options->folders);
-#if _WIN32 || __APPLE__ || __ANDROID__
+#if __APPLE__ && TARGET_OS_IPHONE
+    // The Data, User and Persona volumes and Preboot share their APFS container with `/` and repeat
+    // its numbers, like the Data volume of macOS, which is mounted nobrowse there and so is hidden
+    // anyway; /cores is the ramdisk palera1n boots from
+    ffStrbufInitS(&options->hideFolders, "/private/preboot:/private/var:/private/var/mobile:/private/var/PersonaVolumes/*:/cores:/cores/*");
+#elif _WIN32 || __APPLE__ || __ANDROID__
     ffStrbufInit(&options->hideFolders);
 #elif __HAIKU__
     ffStrbufInitS(&options->hideFolders, "/esp"); // /boot on haiku is the system volume

@@ -5,7 +5,7 @@
 
 #if __has_include(<GL/gl.h>)
     #include <GL/gl.h>
-#elif __APPLE__
+#elif __has_include(<OpenGL/gl.h>) // macOS; iOS and tvOS only have OpenGL ES
     #define GL_SILENCE_DEPRECATION 1
     #include <OpenGL/gl.h>
 #else

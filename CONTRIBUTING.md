@@ -10,7 +10,7 @@
 
 Thank you for your interest in fastfetch. This document covers building, architecture, how to add a module or a logo, code style, commit conventions, and the pull request workflow.
 
-fastfetch is a system information tool written in C23, supporting Linux, macOS, Windows, the BSDs, Solaris, Haiku and Android. The project places strong emphasis on **startup time** and on keeping **dependencies optional**; many design decisions only make sense under that constraint, and this document returns to it repeatedly.
+fastfetch is a system information tool written in C23, supporting Linux, macOS, Windows, the BSDs, Solaris, Haiku, Android, and iOS / iPadOS / tvOS. The project places strong emphasis on **startup time** and on keeping **dependencies optional**; many design decisions only make sense under that constraint, and this document returns to it repeatedly.
 
 ---
 
@@ -396,13 +396,14 @@ The module layer is discovered by glob (see [Build-time module discovery](#modul
 | `elseif(FreeBSD)` | `CMakeLists.txt:691` | FreeBSD, MidnightBSD, DragonFly |
 | `elseif(NetBSD)` | `CMakeLists.txt:788` | NetBSD |
 | `elseif(OpenBSD)` | `CMakeLists.txt:872` | OpenBSD |
-| `elseif(APPLE)` | `CMakeLists.txt:959` | macOS / iOS |
+| `elseif(iOS)` | `CMakeLists.txt:1088` | iOS, iPadOS, tvOS |
+| `elseif(APPLE)` | `CMakeLists.txt:1172` | macOS |
 | `elseif(WIN32)` | `CMakeLists.txt:1046` | Windows |
 | `elseif(SunOS)` | `CMakeLists.txt:1121` | Solaris / illumos |
 | `elseif(Haiku)` | `CMakeLists.txt:1204` | Haiku |
 | `elseif(GNU)` | `CMakeLists.txt:1282` | GNU/Hurd |
 
-Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all ten platforms still link:
+Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all eleven platforms still link:
 
 ```cmake
 elseif(FreeBSD)
@@ -417,6 +418,7 @@ Points to note:
 - Exactly one block is compiled per build, so a file omitted from a block does not exist for that platform, and the link fails with an undefined reference to `ffDetectFoo()` — **on that platform only**. A missing entry therefore builds fine locally and fails in CI; this is why every block must be covered.
 - A platform may reuse another platform's implementation instead of a stub. `src/common/impl/networking_linux.c`, for example, is listed in nine of the ten blocks (all but `WIN32`). Check where the closest sibling module points before adding a new file.
 - `DragonFly` is handled by the inner `if(DragonFly)` sub-block inside the FreeBSD block (`CMakeLists.txt:773`); add the variant there, as `processes`, `top` and `wifi` do.
+- `tvOS` is likewise handled by the inner `if(tvOS)` sub-block inside the iOS block. The iOS block is chosen by asking the SDK (`TARGET_OS_IPHONE`), not by `CMAKE_SYSTEM_NAME`, because jailbreak toolchains leave the latter at `Darwin`. The tvOS SDK ships no IOKit at all, and both SDKs leave out headers the macOS one has (`libproc.h`, `net/route.h`, `net/if_media.h`); a shared `_apple` file only works there if it does without them.
 - New helpers under `src/common/impl/` follow the same rule: they are not globbed, and each block that needs one must list it.
 - A few files are appended outside the platform chain because they depend on an option or on a specific feature — for example the proprietary GPU backends (`CMakeLists.txt:1379`) and `src/common/impl/wcwidth.c` (`CMakeLists.txt:1408`). Those are written by hand as well.
 
@@ -516,7 +518,8 @@ The `detection/` layer picks its implementation by **filename suffix**; the choi
 | Suffix | Platform |
 |---|---|
 | `_linux.c` | Linux |
-| `_apple.c` / `_apple.m` | macOS / iOS (`.m` for Objective-C) |
+| `_apple.c` / `_apple.m` | macOS (`.m` for Objective-C); also iOS / tvOS where the code applies unchanged |
+| `_ios.c` / `_ios.m` | iOS, iPadOS, tvOS |
 | `_windows.c` / `_windows.cpp` | Windows (`.cpp` for WinRT / WMI) |
 | `_bsd.c` | FreeBSD |
 | `_nbsd.c` | NetBSD |

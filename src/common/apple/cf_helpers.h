@@ -2,7 +2,9 @@
 
 #include "fastfetch.h"
 #include <CoreFoundation/CoreFoundation.h>
-#include <IOKit/IOKitLib.h>
+#if __has_include(<IOKit/IOKitLib.h>) // The tvOS SDK ships no IOKit at all
+    #include <IOKit/IOKitLib.h>
+#endif
 
 // Return error info if failed, nullptr otherwise
 const char* ffCfStrGetString(CFTypeRef cf, FFstrbuf* result);
@@ -34,10 +36,12 @@ static inline void cfReleaseWrapper(void* type) {
 
 #define FF_CFTYPE_AUTO_RELEASE [[gnu::cleanup(cfReleaseWrapper)]]
 
+#if __has_include(<IOKit/IOKitLib.h>)
 static inline void wrapIoObjectRelease(io_object_t* service) {
     assert(service);
     if (*service) {
         IOObjectRelease(*service);
     }
 }
-#define FF_IOOBJECT_AUTO_RELEASE [[gnu::cleanup(wrapIoObjectRelease)]]
+    #define FF_IOOBJECT_AUTO_RELEASE [[gnu::cleanup(wrapIoObjectRelease)]]
+#endif

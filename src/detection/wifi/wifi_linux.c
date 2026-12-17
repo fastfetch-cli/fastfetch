@@ -866,7 +866,7 @@ static const char* detectWithIoctl(FFWifiIcContext* ctx, FFWifiResult* item, cha
 
     FF_DEBUG("Starting ioctl wifi detection for interface %s", ifName);
     struct iwreq iwr = {};
-    strcpy(iwr.ifr_name, ifName);
+    ffStrCopy(iwr.ifr_name, ifName, sizeof(iwr.ifr_name));
 
     if (!item->conn.ssid.length) {
         FF_DEBUG("Getting SSID via ioctl");
@@ -876,6 +876,8 @@ static const char* detectWithIoctl(FFWifiIcContext* ctx, FFWifiResult* item, cha
         iwr.u.essid.flags = 0;
         if (ioctl(sock, SIOCGIWESSID, &iwr) >= 0) {
             ffStrbufSetStatic(&item->conn.status, "connected");
+            // The kernel does not NUL-terminate a full-length (32-byte) SSID
+            item->conn.ssid.chars[iwr.u.essid.length < IW_ESSID_MAX_SIZE ? iwr.u.essid.length : IW_ESSID_MAX_SIZE] = '\0';
             ffStrbufRecalculateLength(&item->conn.ssid);
             FF_DEBUG("SSID: %s", item->conn.ssid.chars);
         } else {

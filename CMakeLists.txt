@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21.0) # C_STANDARD C17 and C23
 
 project(fastfetch
-    VERSION 2.72.0
+    VERSION 2.73.0
     LANGUAGES C
     DESCRIPTION "Fast neofetch-like system information tool"
     HOMEPAGE_URL "https://github.com/fastfetch-cli/fastfetch"
@@ -42,7 +42,27 @@ elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "Haiku")
     set(Haiku TRUE CACHE BOOL "..." FORCE)
 elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "GNU")
     set(GNU TRUE CACHE BOOL "..." FORCE)
-elseif(NOT APPLE AND NOT WIN32)
+elseif(APPLE)
+    # iOS, iPadOS and tvOS share one SDK layout and are all built from the `iOS` block below. The SDK
+    # is asked rather than CMAKE_SYSTEM_NAME: that is only iOS / tvOS when CMake drives the cross build
+    # itself, while the toolchains jailbroken devices are actually built with (Procursus, Theos, clang
+    # on the device) select the platform by compiler flags alone and leave it at Darwin.
+    include(CheckCSourceCompiles)
+    check_c_source_compiles("#include <TargetConditionals.h>\n#if !TARGET_OS_IPHONE || TARGET_OS_MACCATALYST || TARGET_OS_WATCH || TARGET_OS_VISION\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_IPHONE)
+    if(FF_TARGET_OS_IPHONE)
+        set(iOS TRUE CACHE BOOL "..." FORCE)
+        set(CMAKE_MACOSX_BUNDLE OFF) # CMake makes every iOS / tvOS executable an .app by default
+        if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+            # Without an explicit target the SDK's own version is used, producing binaries that
+            # only run on the newest release instead of on the devices the platform supports.
+            set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS / tvOS deployment target" FORCE)
+        endif()
+        check_c_source_compiles("#include <TargetConditionals.h>\n#if !TARGET_OS_TV\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_TV)
+        if(FF_TARGET_OS_TV)
+            set(tvOS TRUE CACHE BOOL "..." FORCE)
+        endif()
+    endif()
+elseif(NOT WIN32)
     message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
 endif()
 
@@ -318,7 +338,9 @@ if(NOT TARGET_DIR_USR)
 endif()
 
 if(NOT TARGET_DIR_HOME)
-    if(APPLE)
+    if(iOS)
+        set(TARGET_DIR_HOME "/var") # /var/mobile and /var/root, never under the /var/jb prefix of a rootless jailbreak
+    elseif(APPLE)
         set(TARGET_DIR_HOME "${TARGET_DIR_ROOT}/Users")
     elseif(ANDROID)
         set(TARGET_DIR_HOME "/data/data/com.termux/files/home")
@@ -477,6 +499,32 @@ if(APPLE)
         configure_file(src/common/apple/Info.plist.in Info.plist.flashfetch @ONLY)
     endif()
     unset(BUNDLE_ID)
+    # ld derives the ad-hoc code-signing identifier from the output file name and
+    # ignores the embedded CFBundleIdentifier, so the executables are re-signed with it.
+    # A jailbroken iOS / tvOS device needs the re-signing anyway: it refuses to run the
+    # linker-signed binary ld leaves behind (the process is SIGKILLed on exec). There is
+    # no `codesign` outside macOS, so builds made on the device itself or cross-compiled
+    # from Linux sign with `ldid`, which takes the identifier through `-I`.
+    find_program(CODESIGN_EXECUTABLE codesign)
+    if(iOS AND NOT CODESIGN_EXECUTABLE)
+        find_program(LDID_EXECUTABLE ldid)
+        if(NOT LDID_EXECUTABLE)
+            message(FATAL_ERROR "Neither codesign nor ldid is found. One of them is required to ad-hoc sign iOS / tvOS executables.")
+        endif()
+    endif()
+    function(fastfetch_apple_sign TARGET IDENTIFIER)
+        if(LDID_EXECUTABLE)
+            add_custom_command(TARGET ${TARGET} POST_BUILD
+                COMMAND "${LDID_EXECUTABLE}" -S "-I${IDENTIFIER}" "$<TARGET_FILE:${TARGET}>"
+                VERBATIM
+            )
+        else()
+            add_custom_command(TARGET ${TARGET} POST_BUILD
+                COMMAND "${CODESIGN_EXECUTABLE}" --force --sign - --identifier "${IDENTIFIER}" "$<TARGET_FILE:${TARGET}>"
+                VERBATIM
+            )
+        endif()
+    endfunction()
 endif()
 
 ####################
@@ -1053,6 +1101,93 @@ elseif(OpenBSD)
         src/detection/wmtheme/wmtheme_linux.c
         src/detection/camera/camera_linux.c
     )
+elseif(iOS)
+    list(APPEND LIBFASTFETCH_SRC
+        src/common/impl/io_unix.c
+        src/common/impl/netif_apple.c
+        src/common/impl/networking_linux.c
+        src/common/impl/processing_linux.c
+        src/common/impl/sysctl.c
+        src/common/impl/FFPlatform_unix.c
+        src/common/impl/binary_apple.c
+        src/common/impl/kmod_nosupport.c
+        src/common/apple/cf_helpers.c
+        src/common/apple/version.m
+        src/detection/bios/bios_nosupport.c
+        src/detection/bluetooth/bluetooth_nosupport.c
+        src/detection/bluetoothradio/bluetoothradio_nosupport.c
+        src/detection/board/board_nosupport.c
+        src/detection/bootmgr/bootmgr_nosupport.c
+        src/detection/brightness/brightness_nosupport.c
+        src/detection/btrfs/btrfs_nosupport.c
+        src/detection/camera/camera_nosupport.c
+        src/detection/chassis/chassis_nosupport.c
+        src/detection/codec/codec_nosupport.c
+        src/detection/cpu/cpu_apple.c
+        src/detection/cpucache/cpucache_apple.c
+        src/detection/cpuusage/cpuusage_apple.c
+        src/detection/cursor/cursor_nosupport.c
+        src/detection/disk/disk_bsd.c
+        src/detection/dns/dns_nosupport.c
+        src/detection/physicaldisk/physicaldisk_nosupport.c
+        src/detection/diskio/diskio_nosupport.c
+        src/detection/displayserver/displayserver_ios.c
+        src/detection/font/font_nosupport.c
+        src/detection/gpu/gpu_ios.c
+        src/detection/host/host_ios.c
+        src/detection/icons/icons_nosupport.c
+        src/detection/initsystem/initsystem_linux.c
+        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/lm/lm_nosupport.c
+        src/detection/loadavg/loadavg_bsd.c
+        src/detection/libc/libc_apple.c
+        src/detection/locale/locale_linux.c
+        src/detection/localip/localip_linux.c
+        src/detection/gamepad/gamepad_nosupport.c
+        src/detection/media/media_nosupport.c
+        src/detection/memory/memory_apple.c
+        src/detection/mouse/mouse_nosupport.c
+        src/detection/netio/netio_nosupport.c
+        src/detection/opengl/opengl_nosupport.c
+        src/detection/os/os_ios.m
+        src/detection/packages/packages_ios.c
+        src/detection/physicalmemory/physicalmemory_nosupport.c
+        src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_ios.m
+        src/detection/processes/processes_nosupport.c
+        src/detection/sound/sound_nosupport.c
+        src/detection/swap/swap_apple.c
+        src/detection/terminalfont/terminalfont_nosupport.c
+        src/detection/terminalshell/terminalshell_linux.c
+        src/detection/terminalsize/terminalsize_linux.c
+        src/detection/theme/theme_nosupport.c
+        src/detection/top/top_nosupport.c
+        src/detection/tpm/tpm_nosupport.c
+        src/detection/uptime/uptime_bsd.c
+        src/detection/users/users_linux.c
+        src/detection/wallpaper/wallpaper_nosupport.c
+        src/detection/wifi/wifi_nosupport.c
+        src/detection/wm/wm_nosupport.c
+        src/detection/de/de_nosupport.c
+        src/detection/wmtheme/wmtheme_nosupport.c
+    )
+    if(tvOS)
+        # The tvOS SDK ships no IOKit at all, and an Apple TV has no battery to report anyway
+        list(APPEND LIBFASTFETCH_SRC
+            src/detection/battery/battery_nosupport.c
+            src/detection/npu/npu_nosupport.c
+        )
+    else()
+        list(APPEND LIBFASTFETCH_SRC
+            src/detection/battery/battery_ios.c
+            src/detection/npu/npu_apple.c
+        )
+    endif()
+    if(ENABLE_IMAGE_LOGO)
+        list(APPEND LIBFASTFETCH_SRC
+            src/logo/image/imageio.c
+        )
+    endif()
 elseif(APPLE)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
@@ -1625,7 +1760,7 @@ if(LINUX AND EXISTS "/lib/ld-musl-${CMAKE_HOST_SYSTEM_PROCESSOR}.so.1")
         target_compile_definitions(libfastfetch PUBLIC FF_MUSL_VERSION="${CMAKE_MATCH_1}")
     endif()
 endif()
-if(APPLE AND EXISTS "/usr/bin/otool")
+if(APPLE AND NOT iOS AND EXISTS "/usr/bin/otool") # The libSystem of the build host is not the one on the device
     execute_process(COMMAND /usr/bin/otool -L /usr/bin/otool
                     OUTPUT_VARIABLE OTOOL_OTOOL_RESULT)
     if("${OTOOL_OTOOL_RESULT}" MATCHES "libSystem\\.B\\.dylib \\(.*current version ([0-9]+\\.[0-9]+\\.[0-9]+)\\)")
@@ -2026,6 +2161,24 @@ if(LINUX)
             )
         endif()
     endif()
+elseif(iOS)
+    target_link_libraries(libfastfetch
+        PRIVATE "-framework CoreFoundation"
+        PRIVATE "-framework Foundation"
+        PRIVATE "MobileGestalt"
+    )
+    if(NOT tvOS)
+        target_link_libraries(libfastfetch
+            PRIVATE "-framework IOKit"
+        )
+    endif()
+    if(ENABLE_IMAGE_LOGO)
+        target_link_libraries(libfastfetch
+            PRIVATE "-framework Accelerate"
+            PRIVATE "-framework CoreGraphics"
+            PRIVATE "-framework ImageIO"
+        )
+    endif()
 elseif(APPLE)
     target_link_libraries(libfastfetch
         PRIVATE "-framework AVFoundation"
@@ -2239,7 +2392,9 @@ if(NOT WIN32)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_UTMPX=1)
     endif()
     if(ENABLE_WORDEXP)
-        CHECK_INCLUDE_FILE("wordexp.h" HAVE_WORDEXP)
+        # The symbol rather than the header, for the same reason as glob() below: the iOS and tvOS
+        # SDKs ship <wordexp.h> but mark wordexp() unavailable on both platforms.
+        check_symbol_exists("wordexp" "wordexp.h" HAVE_WORDEXP)
         if(HAVE_WORDEXP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_WORDEXP=1)
             message(STATUS "wordexp.h found, wordexp support enabled")
@@ -2340,12 +2495,7 @@ elseif(APPLE)
     # `LINKER:` options are handed to ld verbatim and are not registered as build
     # dependencies, so without this ninja never relinks when Info.plist changes.
     set_property(TARGET fastfetch APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/Info.plist")
-    # ld derives the ad-hoc code-signing identifier from the output file name and
-    # ignores the embedded CFBundleIdentifier, so set it explicitly.
-    add_custom_command(TARGET fastfetch POST_BUILD
-        COMMAND codesign --force --sign - --identifier "${FASTFETCH_BUNDLE_ID}" "$<TARGET_FILE:fastfetch>"
-        VERBATIM
-    )
+    fastfetch_apple_sign(fastfetch "${FASTFETCH_BUNDLE_ID}")
 endif()
 
 if(BINARY_LINK_TYPE STREQUAL "static")
@@ -2378,10 +2528,7 @@ if (BUILD_FLASHFETCH)
             PRIVATE LINKER:-sectcreate,__TEXT,__info_plist,Info.plist.flashfetch
         )
         set_property(TARGET flashfetch APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/Info.plist.flashfetch")
-        add_custom_command(TARGET flashfetch POST_BUILD
-            COMMAND codesign --force --sign - --identifier "${FLASHFETCH_BUNDLE_ID}" "$<TARGET_FILE:flashfetch>"
-            VERBATIM
-        )
+        fastfetch_apple_sign(flashfetch "${FLASHFETCH_BUNDLE_ID}")
     endif()
 
     if(BINARY_LINK_TYPE STREQUAL "static")
@@ -2415,6 +2562,11 @@ if (BUILD_TESTS)
         target_link_libraries(fastfetch-test-glob
             PRIVATE libfastfetch
         )
+    endif()
+
+    if (LINUX)
+        add_executable(fastfetch-test-pacman tests/pacman.c)
+        target_link_libraries(fastfetch-test-pacman PRIVATE libfastfetch)
     endif()
 
     add_executable(fastfetch-test-spin
@@ -2556,6 +2708,9 @@ if (BUILD_TESTS)
     if (WIN32)
         add_test(NAME test-glob COMMAND fastfetch-test-glob)
     endif()
+    if (LINUX)
+        add_test(NAME test-pacman COMMAND fastfetch-test-pacman)
+    endif()
     add_test(NAME test-spin COMMAND fastfetch-test-spin)
     add_test(NAME test-strbuf COMMAND fastfetch-test-strbuf)
     add_test(NAME test-list COMMAND fastfetch-test-list)
@@ -2640,10 +2795,23 @@ set(CPACK_GENERATOR "TGZ;ZIP")
 if(APPLE)
     if(CMAKE_OSX_ARCHITECTURES MATCHES ";") # multiple architectures, e.g. arm64;x86_64
         set(_FF_CPACK_ARCH universal)
-    else()
+    elseif(CMAKE_SYSTEM_PROCESSOR)
         set(_FF_CPACK_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+    elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+        # CMAKE_SYSTEM_PROCESSOR is empty when cross-compiling for iOS / tvOS
+        set(_FF_CPACK_ARCH aarch64)
+    elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+        set(_FF_CPACK_ARCH amd64)
+    else()
+        set(_FF_CPACK_ARCH ${CMAKE_OSX_ARCHITECTURES})
     endif()
-    string(TOLOWER "${CMAKE_PROJECT_NAME}-macos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME) # use macos instead of darwin
+    if(tvOS)
+        string(TOLOWER "${CMAKE_PROJECT_NAME}-tvos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME)
+    elseif(iOS)
+        string(TOLOWER "${CMAKE_PROJECT_NAME}-ios-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME)
+    else()
+        string(TOLOWER "${CMAKE_PROJECT_NAME}-macos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME) # use macos instead of darwin
+    endif()
 elseif(IS_MUSL)
     string(TOLOWER "${CMAKE_PROJECT_NAME}-musl-${CMAKE_SYSTEM_PROCESSOR}" CPACK_PACKAGE_FILE_NAME)
 else()
@@ -2655,7 +2823,7 @@ if(LINUX)
     if(HAVE_DPKG)
         set(CPACK_GENERATOR "${CPACK_GENERATOR};DEB")
 
-        set(CPACK_DEBIAN_PACKAGE_SECTION, "utils")
+        set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
         set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 
         if(NOT IS_MUSL)

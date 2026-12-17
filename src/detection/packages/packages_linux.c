@@ -1,10 +1,13 @@
 #include "packages.h"
 #include "common/io.h"
+#include "common/mallocHelper.h"
 #include "common/parsing.h"
 #include "common/properties.h"
 #include "common/settings.h"
 #include "common/strutil.h"
 #include "detection/os/os.h"
+
+#include <fnmatch.h>
 
 static uint32_t getNumElements(FFstrbuf* baseDir, const char* dirname, bool isdir) {
     uint32_t baseDirLength = baseDir->length;
@@ -45,6 +48,39 @@ static uint32_t getNumStrings(FFstrbuf* baseDir, const char* filename, const cha
     }
 
     num_elements = getNumStringsImpl(baseDir->chars, needle);
+    ffStrbufSubstrBefore(baseDir, baseDirLength);
+
+    ffPackagesWriteCache(&cacheDir, &cacheContent, num_elements);
+
+    return num_elements;
+}
+
+static uint32_t getDpkgPackages(FFstrbuf* baseDir) {
+    uint32_t baseDirLength = baseDir->length;
+    ffStrbufAppendS(baseDir, "/var/lib/dpkg/status");
+
+    FF_STRBUF_AUTO_DESTROY cacheDir = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY cacheContent = ffStrbufCreate();
+
+    uint32_t num_elements;
+    if (ffPackagesReadCache(&cacheDir, &cacheContent, baseDir->chars, "dpkg", &num_elements)) {
+        ffStrbufSubstrBefore(baseDir, baseDirLength);
+        return num_elements;
+    }
+
+    num_elements = 0;
+    FF_STRBUF_AUTO_DESTROY content = ffStrbufCreate();
+    if (ffReadFileBuffer(baseDir->chars, &content)) {
+        char* line = nullptr;
+        size_t len = 0;
+        while (ffStrbufGetline(&line, &len, &content)) {
+            // Status: <desired action> <error flag> <current status>
+            // Count packages whose current status is `installed`, including `hold ok installed`.
+            if (ffStrStartsWith(line, "Status: ") && ffStrEndsWith(line, " installed")) {
+                ++num_elements;
+            }
+        }
+    }
     ffStrbufSubstrBefore(baseDir, baseDirLength);
 
     ffPackagesWriteCache(&cacheDir, &cacheContent, num_elements);
@@ -319,6 +355,9 @@ static uint32_t getGuixPackagesImpl(char* filename) {
 
     for (const char* pattern = content.chars; (pattern = strstr(pattern, "/gnu/store/")); pattern += 32) {
         pattern += strlen("/gnu/store/");
+        if (content.chars + content.length - pattern < 32) {
+            break;
+        }
         memmove(pend, pattern, 32);
         pend += 32;
     }
@@ -439,39 +478,130 @@ static uint32_t getFlatpakPackages(FFstrbuf* baseDir, const char* dirname) {
     return num_elements;
 }
 
-static uint32_t getPacmanPackages(FFstrbuf* baseDir) {
-    FF_STRBUF_AUTO_DESTROY dbPath = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY rootDir = ffStrbufCreate();
+typedef struct PacmanConfig {
+    const char* baseDir;
+    FFstrbuf* dbPath;
+    FFstrbuf* rootDir;
+    bool inOptions;
+} PacmanConfig;
 
-    // Get path to pacman.conf
-    uint32_t baseDirLen = baseDir->length;
-    ffStrbufAppendS(baseDir, "/etc/pacman.conf");
+static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth);
 
-    bool confFound = ffParsePropFileValues(baseDir->chars, 2, (FFpropquery[]) {
-                                                                  { "DBPath =", &dbPath },
-                                                                  { "RootDir =", &rootDir },
-                                                              });
-    ffStrbufSubstrBefore(baseDir, baseDirLen);
+static int comparePacmanPaths(const void* left, const void* right) {
+    return ffStrbufComp(left, right);
+}
 
-    if (confFound) {
-        if (dbPath.length > 0) {
-            // If DBPath is specified, use it
-            ffStrbufEnsureEndsWithC(&dbPath, '/');
-            ffStrbufAppendS(&dbPath, "local");
-        } else if (rootDir.length > 0) {
-            // ... otherwise, use RootDir
-            ffStrbufDestroy(&dbPath);
-            ffStrbufInitMove(&dbPath, &rootDir);
-            ffStrbufEnsureEndsWithC(&dbPath, '/');
-            ffStrbufAppendS(&dbPath, "var/lib/pacman/local");
+static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned depth) {
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateF("%s%s", *value == '/' ? config->baseDir : "", value);
+    const char* slash = strrchr(value, '/');
+    const char* pattern = slash ? slash + 1 : value;
+    if (!strpbrk(pattern, "*?[\\")) {
+        return readPacmanConfig(config, path.chars, depth);
+    }
+
+    // glob64 requires glibc 2.27, newer than our Linux release targets.
+    ffStrbufSubstrBefore(&path, path.length - (uint32_t) strlen(pattern));
+    FF_AUTO_CLOSE_DIR DIR* dir = opendir(path.length ? path.chars : ".");
+    if (!dir) {
+        return true;
+    }
+
+    FF_LIST_AUTO_DESTROY matches = ffListCreate();
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (fnmatch(pattern, entry->d_name, FNM_PERIOD) == 0) {
+            ffStrbufInitF(FF_LIST_ADD(FFstrbuf, matches), "%s%s", path.chars, entry->d_name);
         }
     }
+    if (matches.length > 1) {
+        ffListSort(&matches, sizeof(FFstrbuf), comparePacmanPaths);
+    }
+    bool keepReading = true;
+    FF_LIST_FOR_EACH (FFstrbuf, match, matches) {
+        if (keepReading) {
+            keepReading = readPacmanConfig(config, match->chars, depth);
+        }
+        ffStrbufDestroy(match);
+    }
+    return keepReading;
+}
 
-    if (dbPath.length == 0) {
-        ffStrbufSetStatic(&dbPath, "/var/lib/pacman/local");
+// Includes inherit the current section and may change it for subsequent lines.
+// Return false to stop scanning all files once DBPath or the depth limit is reached.
+static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth) {
+    FF_AUTO_CLOSE_FILE FILE* file = fopen(filename, "r");
+    if (!file) {
+        return true;
     }
 
-    return getNumElements(baseDir, dbPath.chars, true);
+    FF_AUTO_FREE char* line = nullptr;
+    size_t capacity = 0;
+    ssize_t length;
+    while ((length = getline(&line, &capacity, file)) >= 0) {
+        while (length > 0 && isspace((unsigned char) line[length - 1])) {
+            line[--length] = '\0';
+        }
+        char* key = line + strspn(line, " \t");
+        if (*key == '[') {
+            config->inOptions = ffStrEquals(key, "[options]");
+            continue;
+        }
+        if (*key == '#') {
+            continue;
+        }
+
+        char* keyEnd = key + strcspn(key, " \t=");
+        char* value = keyEnd + strspn(keyEnd, " \t");
+        if (*value != '=') {
+            continue;
+        }
+        *keyEnd = '\0';
+        ++value;
+        value += strspn(value, " \t");
+        if (!*value) {
+            continue;
+        }
+
+        if (ffStrEquals(key, "Include")) {
+            if (depth == 10) { // pacman's maximum include depth
+                return false;
+            }
+            if (!readPacmanInclude(config, value, depth + 1)) {
+                return false;
+            }
+            continue;
+        }
+        if (!config->inOptions) {
+            continue;
+        }
+        if (ffStrEquals(key, "DBPath")) {
+            // pacman uses the first DBPath, regardless of RootDir.
+            ffStrbufSetS(config->dbPath, value);
+            return false;
+        }
+        if (ffStrEquals(key, "RootDir") && !config->rootDir->length) {
+            ffStrbufSetS(config->rootDir, value);
+        }
+    }
+    return true;
+}
+
+uint32_t ffPackagesGetPacman(FFstrbuf* baseDir) {
+    FF_STRBUF_AUTO_DESTROY dbPath = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY rootDir = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY filename = ffStrbufCreateF("%s/etc/pacman.conf", baseDir->chars);
+    PacmanConfig config = { .baseDir = baseDir->chars, .dbPath = &dbPath, .rootDir = &rootDir };
+    readPacmanConfig(&config, filename.chars, 0);
+
+    if (dbPath.length) {
+        ffStrbufEnsureEndsWithC(&dbPath, '/');
+        ffStrbufAppendS(&dbPath, "local");
+        return getNumElements(baseDir, dbPath.chars, true);
+    }
+
+    ffStrbufEnsureEndsWithC(&rootDir, '/');
+    ffStrbufAppendS(&rootDir, "var/lib/pacman/local");
+    return getNumElements(baseDir, rootDir.chars, true);
 }
 
 static uint32_t getEmergePackagesImpl(FFstrbuf* baseDir) {
@@ -509,7 +639,7 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->crux += getNumStrings(baseDir, "/var/lib/pkg/db", "\n\n", "crux");
     }
     if (FF_PACKAGES_IS_ENABLED(options, DPKG)) {
-        packageCounts->dpkg += getNumStrings(baseDir, "/var/lib/dpkg/status", "Status: install ok installed", "dpkg");
+        packageCounts->dpkg += getDpkgPackages(baseDir);
     }
     if (FF_PACKAGES_IS_ENABLED(options, LPKG)) {
         packageCounts->lpkg += getNumStrings(baseDir, "/opt/Loc-OS-LPKG/installed-lpkg/Listinstalled-lpkg.list", "\n", "lpkg");
@@ -531,7 +661,7 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->nixSystem += ffPackagesGetNix(baseDir, "/run/current-system");
     }
     if (FF_PACKAGES_IS_ENABLED(options, PACMAN)) {
-        packageCounts->pacman += getPacmanPackages(baseDir);
+        packageCounts->pacman += ffPackagesGetPacman(baseDir);
     }
     if (FF_PACKAGES_IS_ENABLED(options, LPKGBUILD)) {
         packageCounts->lpkgbuild += getNumElements(baseDir, "/opt/Loc-OS-LPKG/lpkgbuild/remove", false);

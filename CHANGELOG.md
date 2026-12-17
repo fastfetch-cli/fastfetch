@@ -1,6 +1,24 @@
 # Unreleased
 
+Logos:
+* Added a built-in logo for NicoOS. (#2794, Logo)
+
+# 2.73.0
+
+Features:
+* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
+* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
+* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
+* Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
+* Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
+* Improved the French and Japanese names of several modules. (L10n)
+* Added iOS, iPadOS and tvOS support, for jailbroken devices. (iOS / tvOS)
+* Added NetBSD sh version detection (Shell, NetBSD)
+
 Bugfixes:
+* Fixed a crash when spawning processes on macOS 26 or iOS / tvOS releases before 27 with a binary built against the 27 SDK, where `pipe2` is a weak import and NULL at runtime. (#2750, Processing, macOS / iOS)
+* Fixed the `pipe()` fallback not setting `FD_CLOEXEC` on the pipe descriptors. (Processing)
+* Fixed the pacman package count when `DBPath` or `RootDir` is set through `Include` in `pacman.conf`. (#2827, Packages, Linux)
 * Fixed KDE Plasma version detection picking up a stale session file that belongs to a different major version than the running session. (#2698, DE, Linux)
 * Fixed the `appimage` package count missing AppImages that are installed without a file name extension. They are recognized by the AppImage magic at offset 8 now, which is what the spec requires instead of the extension. (#2809, Packages, Linux)
 * Fixed format string truncation, padding and substrings counting bytes instead of characters, which cut multi-byte UTF-8 characters in half. (#2795, General)
@@ -23,18 +41,25 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
-
-Features:
-* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
-    * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI, which only provides a name.
-* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
-    * On Linux the profile comes from the ACPI `platform_profile` class, falling back to the cpufreq energy performance preference, the TuneD active profile and the power-profiles-daemon state. macOS reports the Low Power / High Power mode of the power source in use, falling back to `NSProcessInfo.isLowPowerModeEnabled`. Windows reports the power overlay that Settings shows (Windows 10 1709+), falling back to the active power scheme, and OpenBSD `hw.perfpolicy`.
-* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
-* Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
-* Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
-    * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
-* Added a built-in logo for NicoOS. (#2794, Logo)
-* Improved the French and Japanese names of several modules. (L10n)
+* Fixed false Ubuntu flavor detection when a desktop session runs without the corresponding flavor settings. (#2798, OS, Linux)
+* Fixed a memory leak of connector properties in DRM display detection. (Display, Linux)
+* Fixed the DRM path being corrupted for every GPU after one without `modalias`. (GPU, Linux)
+* Fixed reading an uninitialized D-Bus iterator when a media player's property reply could not be read, a crash on media URLs without `/` (e.g. `spotify:track:...`), and a leaked D-Bus reply. (Media, Linux)
+* Fixed `LANG=C.*` not being recognized when spawning processes. (Processing, Linux)
+* Fixed an out-of-bounds read on an Armbian `PRETTY_NAME` without a version. (OS, Linux)
+* Fixed an unbounded copy of the interface name and unterminated 32-byte SSIDs in ioctl Wi-Fi detection. (Wifi, Linux)
+* Fixed reading past the end of a Guix manifest. (Packages, Linux)
+* Fixed the last Nix package not being counted, and a failed `nix-store` query being cached as 0. (Packages, Linux)
+* Fixed an infinite loop when counting packages if the last directory entry is skipped. (Packages, Windows)
+* Fixed stack buffer overflows when loading libraries from, or listing, long paths. (Windows)
+* Fixed a crash on a module gated on `condition.succeeded` without a `type`. (Config)
+* Fixed `ffThreadJoin` passing an out-of-range `tv_nsec` to `pthread_timedjoin_np`. (General, Unix)
+* Fixed `ffStrbufRemoveS` looping forever on an empty string. (General)
+* Fixed base64 encoding reading one byte past the input. (Base64)
+* Fixed reading past the end of a logo on an incomplete escape sequence or a full name list. (Logo)
+* Fixed fastfetch being killed by SIGPIPE when a server closes the connection, and `Content-Length` values above 4 GiB wrapping round; `Content-Length` is ignored for chunked responses. (Networking)
+* Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
+* Fixed the Debian package section never being set to `utils`. (CMake)
 
 # 2.72.0
 

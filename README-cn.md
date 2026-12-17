@@ -1,6 +1,6 @@
 # Fastfetch
 
-Fastfetch 是一款类似 neofetch 的系统信息展示工具，主要用 C 编写，强调性能和可定制性。支持 Linux、macOS、Windows 7+、Android、FreeBSD、OpenBSD、NetBSD、DragonFly、Haiku、SunOS。
+Fastfetch 是一款类似 neofetch 的系统信息展示工具，主要用 C 编写，强调性能和可定制性。支持 Linux、macOS、Windows 7+、Android、iOS / iPadOS / tvOS（越狱设备）、FreeBSD、OpenBSD、NetBSD、DragonFly、Haiku、SunOS。
 
 示例配置见 presets/examples，更多截图与平台说明见 Wiki。
 

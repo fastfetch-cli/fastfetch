@@ -677,6 +677,7 @@ static const char* drmDetectGPUs(const FFGPUOptions* options, FFlist* gpus) {
         ffReadFileBuffer(drmDir.chars, &buffer);
         ffStrbufSubstrBefore(&drmDir, drmDir.length - (uint32_t) strlen("/modalias"));
         if (!buffer.length) {
+            ffStrbufSubstrBefore(&drmDir, drmDirLength);
             continue;
         }
 

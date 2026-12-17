@@ -1,0 +1,60 @@
+name: Reusable iOS / tvOS
+
+on:
+  workflow_call:
+    inputs:
+      system-name:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_TYPE: ${{ vars.CMAKE_BUILD_TYPE || 'RelWithDebInfo' }}
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: uname -a
+        run: uname -a
+
+      - name: print SDK version
+        run: xcrun --sdk ${{ inputs.system-name == 'tvOS' && 'appletvos' || 'iphoneos' }} --show-sdk-version
+
+      # fastfetch runs on jailbroken devices only, and there is no device here: like the Android job,
+      # this one cross-compiles and inspects the result. BUILD_TESTS is on all the same, so that the
+      # tests are at least compiled against the SDK; `ctest` cannot follow, as nothing here runs an
+      # iOS binary.
+      - name: configure project
+        run: cmake -DCMAKE_SYSTEM_NAME=${{ inputs.system-name }} -DCMAKE_OSX_ARCHITECTURES=arm64 -DSET_TWEAK=Off -DBUILD_TESTS=On .
+
+      # No artifact is uploaded: the release job publishes every `fastfetch-*` artifact of the run.
+      - name: build project
+        run: cmake --build . --target package --verbose -j4
+
+      # CMakeLists.txt picks its iOS block by asking the SDK rather than by CMAKE_SYSTEM_NAME, so make
+      # sure what came out is a binary of the platform that was asked for.
+      - name: check platform
+        run: |
+          vtool -show-build fastfetch
+          vtool -show-build fastfetch | grep -q " platform ${{ inputs.system-name == 'tvOS' && 'TVOS' || 'IOS' }}$"
+
+      - name: print dependencies
+        run: otool -L fastfetch
+
+      # A device refuses to run the linker-signed binary ld leaves behind (the process is SIGKILLed on
+      # exec), so the POST_BUILD step must have replaced that signature with an ad-hoc one carrying
+      # the bundle id.
+      - name: check code signature
+        run: |
+          codesign -dv fastfetch 2>&1 | tee codesign.txt
+          grep -q '^Identifier=com.apple.fastfetch$' codesign.txt
+          if grep -q 'linker-signed' codesign.txt; then
+              echo "::error::fastfetch still carries the signature of the linker"
+              exit 1
+          fi
