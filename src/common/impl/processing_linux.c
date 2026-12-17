@@ -68,34 +68,30 @@ extern char** environ;
 
 enum { FF_PIPE_BUFSIZ = 8192 };
 
-static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
+static inline int pipeCloexec(int* readEnd, int* writeEnd) {
     int fds[2];
 #ifdef FF_HAVE_PIPE2
     #ifdef __APPLE__
     // pipe2() is only available on Apple platforms 27.0 or newer. When built against a newer
     // SDK it is a weak import, so calling it on an older runtime jumps to NULL.
     if (__builtin_available(macOS 27.0, iOS 27.0, tvOS 27.0, macCatalyst 27.0, *)) {
-        if (pipe2(fds, flags) == -1) {
+    #endif
+        if (pipe2(fds, O_CLOEXEC) == -1) {
             return -1;
         }
         *readEnd = fds[0];
         *writeEnd = fds[1];
         return 0;
+    #ifdef __APPLE__
     }
-    #else
-    if (pipe2(fds, flags) == -1) {
-        return -1;
-    }
-    *readEnd = fds[0];
-    *writeEnd = fds[1];
-    return 0;
     #endif
 #endif
+
     if (pipe(fds) == -1) {
         return -1;
     }
-    fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | flags);
-    fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | flags);
+    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    fcntl(fds[1], F_SETFD, FD_CLOEXEC);
     *readEnd = fds[0];
     *writeEnd = fds[1];
     return 0;
@@ -105,7 +101,7 @@ static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
 const char* ffProcessSpawn(char* const argv[], FFProcessOutputType useOutput, FFNativeFD stdinFd, FFProcessHandle* outHandle) {
     FF_AUTO_CLOSE_FD int pipeRead = -1;
     FF_AUTO_CLOSE_FD int pipeWrite = -1;
-    if (ffPipe2(&pipeRead, &pipeWrite, O_CLOEXEC) == -1) {
+    if (pipeCloexec(&pipeRead, &pipeWrite) == -1) {
         FF_DEBUG("pipe() failed: %s", strerror(errno));
         return "pipe() failed";
     }

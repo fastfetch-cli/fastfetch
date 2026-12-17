@@ -1,6 +1,8 @@
 # Unreleased
 
 Bugfixes:
+* Fixed a crash when spawning processes on macOS 26 or iOS / tvOS releases before 27 with a binary built against the 27 SDK, where `pipe2` is a weak import and NULL at runtime. (#2750, Processing, macOS / iOS)
+* Fixed the `pipe()` fallback not setting `FD_CLOEXEC` on the pipe descriptors. (Processing)
 * Fixed the pacman package count when `DBPath` or `RootDir` is set through `Include` in `pacman.conf`. (#2827, Packages, Linux)
 * Fixed KDE Plasma version detection picking up a stale session file that belongs to a different major version than the running session. (#2698, DE, Linux)
 * Fixed the `appimage` package count missing AppImages that are installed without a file name extension. They are recognized by the AppImage magic at offset 8 now, which is what the spec requires instead of the extension. (#2809, Packages, Linux)
