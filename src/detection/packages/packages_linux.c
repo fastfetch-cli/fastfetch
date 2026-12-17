@@ -55,6 +55,39 @@ static uint32_t getNumStrings(FFstrbuf* baseDir, const char* filename, const cha
     return num_elements;
 }
 
+static uint32_t getDpkgPackages(FFstrbuf* baseDir) {
+    uint32_t baseDirLength = baseDir->length;
+    ffStrbufAppendS(baseDir, "/var/lib/dpkg/status");
+
+    FF_STRBUF_AUTO_DESTROY cacheDir = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY cacheContent = ffStrbufCreate();
+
+    uint32_t num_elements;
+    if (ffPackagesReadCache(&cacheDir, &cacheContent, baseDir->chars, "dpkg", &num_elements)) {
+        ffStrbufSubstrBefore(baseDir, baseDirLength);
+        return num_elements;
+    }
+
+    num_elements = 0;
+    FF_STRBUF_AUTO_DESTROY content = ffStrbufCreate();
+    if (ffReadFileBuffer(baseDir->chars, &content)) {
+        char* line = nullptr;
+        size_t len = 0;
+        while (ffStrbufGetline(&line, &len, &content)) {
+            // Status: <desired action> <error flag> <current status>
+            // Count packages whose current status is `installed`, including `hold ok installed`.
+            if (ffStrStartsWith(line, "Status: ") && ffStrEndsWith(line, " installed")) {
+                ++num_elements;
+            }
+        }
+    }
+    ffStrbufSubstrBefore(baseDir, baseDirLength);
+
+    ffPackagesWriteCache(&cacheDir, &cacheContent, num_elements);
+
+    return num_elements;
+}
+
 static uint32_t getSQLite3Int(FFstrbuf* baseDir, const char* dbPath, const char* query, const char* packageId) {
     uint32_t baseDirLength = baseDir->length;
     ffStrbufAppendS(baseDir, dbPath);
@@ -606,7 +639,7 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->crux += getNumStrings(baseDir, "/var/lib/pkg/db", "\n\n", "crux");
     }
     if (FF_PACKAGES_IS_ENABLED(options, DPKG)) {
-        packageCounts->dpkg += getNumStrings(baseDir, "/var/lib/dpkg/status", "Status: install ok installed", "dpkg");
+        packageCounts->dpkg += getDpkgPackages(baseDir);
     }
     if (FF_PACKAGES_IS_ENABLED(options, LPKG)) {
         packageCounts->lpkg += getNumStrings(baseDir, "/opt/Loc-OS-LPKG/installed-lpkg/Listinstalled-lpkg.list", "\n", "lpkg");
