@@ -1117,7 +1117,7 @@ elseif(iOS)
         src/detection/camera/camera_nosupport.c
         src/detection/chassis/chassis_nosupport.c
         src/detection/codec/codec_nosupport.c
-        src/detection/cpu/cpu_ios.c
+        src/detection/cpu/cpu_apple.c
         src/detection/cpucache/cpucache_apple.c
         src/detection/cpuusage/cpuusage_apple.c
         src/detection/cursor/cursor_nosupport.c
