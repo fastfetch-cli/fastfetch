@@ -496,36 +496,17 @@ const char* ffNetworkingRecvHttpResponse(FFNetworkingState* state, FFstrbuf* buf
                 headerEnd = (uint32_t) (pHeaderEnd - buffer->chars);
                 FF_DEBUG("Found HTTP header end marker, position: %u", headerEnd);
 
-                // Check for Content-Length header to pre-allocate enough memory
                 uint32_t valueLen = 0;
-                const char* clHeader = ffNetworkingFindHeader(buffer->chars, headerEnd, "Content-Length:", &valueLen);
-                if (clHeader) {
-                    // Parsed wide, so that a value past UINT32_MAX can't wrap into a small one
-                    unsigned long long parsedLength = strtoull(clHeader, nullptr, 10);
-                    if (parsedLength > 0) {
-                        if (parsedLength > FF_NETWORKING_MAX_RESPONSE_SIZE) { // 1MB limit to prevent excessive memory allocation and potential attacks
-                            FF_DEBUG("Content-Length is too large: %llu bytes, aborting", parsedLength);
-                            close(state->sockfd);
-                            state->sockfd = -1;
-                            return "Content-Length too large";
-                        }
-                        contentLength = (uint32_t) parsedLength;
 
-                        FF_DEBUG("Detected Content-Length: %u, pre-allocating buffer", contentLength);
-                        // Ensure buffer is large enough, adding header size and some margin
-                        ffStrbufEnsureFree(buffer, contentLength + 16);
-                        FF_DEBUG("Extended receive buffer to %u bytes", buffer->allocated);
-                    }
-                }
-
-                // A chunked response has no Content-Length; it is framed by a last-chunk
+                // A chunked response is framed by a last-chunk. Detect it first: RFC 9112 6.3
+                // says Transfer-Encoding overrides Content-Length, so a length sent alongside it
+                // must be ignored -- including one that would otherwise trip the size limit.
                 const char* teHeader = ffNetworkingFindHeader(buffer->chars, headerEnd, "Transfer-Encoding:", &valueLen);
                 if (teHeader != nullptr) {
                     switch (ffNetworkingParseTransferEncoding(teHeader, valueLen)) {
                         case FF_NETWORKING_TE_CHUNKED:
                             FF_DEBUG("Detected chunked transfer encoding");
                             chunked = true;
-                            contentLength = 0; // Transfer-Encoding overrides Content-Length (RFC 9112 6.3)
                             break;
                         case FF_NETWORKING_TE_UNSUPPORTED:
                             // The framing of e.g. `gzip, chunked` is unreadable and the payload
@@ -536,6 +517,29 @@ const char* ffNetworkingRecvHttpResponse(FFNetworkingState* state, FFstrbuf* buf
                             return "Unsupported Transfer-Encoding";
                         default:
                             break;
+                    }
+                }
+
+                // Check for Content-Length header to pre-allocate enough memory
+                if (!chunked) {
+                    const char* clHeader = ffNetworkingFindHeader(buffer->chars, headerEnd, "Content-Length:", &valueLen);
+                    if (clHeader) {
+                        // Parsed wide, so that a value past UINT32_MAX can't wrap into a small one
+                        unsigned long long parsedLength = strtoull(clHeader, nullptr, 10);
+                        if (parsedLength > 0) {
+                            if (parsedLength > FF_NETWORKING_MAX_RESPONSE_SIZE) { // 1MB limit to prevent excessive memory allocation and potential attacks
+                                FF_DEBUG("Content-Length is too large: %llu bytes, aborting", parsedLength);
+                                close(state->sockfd);
+                                state->sockfd = -1;
+                                return "Content-Length too large";
+                            }
+                            contentLength = (uint32_t) parsedLength;
+
+                            FF_DEBUG("Detected Content-Length: %u, pre-allocating buffer", contentLength);
+                            // Ensure buffer is large enough, adding header size and some margin
+                            ffStrbufEnsureFree(buffer, contentLength + 16);
+                            FF_DEBUG("Extended receive buffer to %u bytes", buffer->allocated);
+                        }
                     }
                 }
             }
