@@ -1,4 +1,14 @@
-# Unreleased
+# 2.73.0
+
+Features:
+* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
+* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
+* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
+* Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
+* Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
+* Improved the French and Japanese names of several modules. (L10n)
+* Added iOS, iPadOS and tvOS support, for jailbroken devices. (iOS / tvOS)
+* Added NetBSD sh version detection (Shell, NetBSD)
 
 Bugfixes:
 * Fixed a crash when spawning processes on macOS 26 or iOS / tvOS releases before 27 with a binary built against the 27 SDK, where `pipe2` is a weak import and NULL at runtime. (#2750, Processing, macOS / iOS)
@@ -45,21 +55,6 @@ Bugfixes:
 * Fixed fastfetch being killed by SIGPIPE when a server closes the connection, and `Content-Length` values above 4 GiB wrapping round; `Content-Length` is ignored for chunked responses. (Networking)
 * Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
 * Fixed the Debian package section never being set to `utils`. (CMake)
-
-Features:
-* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
-    * On Linux it reads `/sys/class/accel` (no PCI fallback): the vendor marketing string from `device/vbnv`, DeviceTree names, or the driver name. Core count and frequency come from sysfs when available, and AMD XDNA additionally uses the `DRM_IOCTL_AMDXDNA_GET_INFO` ioctl for AIE column count and max clock. On macOS it detects the Apple Neural Engine and its core count via IOKit. On Windows it enumerates the `ComputeAccelerator` device class via CMAPI, which only provides a name.
-* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
-    * On Linux the profile comes from the ACPI `platform_profile` class, falling back to the cpufreq energy performance preference, the TuneD active profile and the power-profiles-daemon state. macOS reports the Low Power / High Power mode of the power source in use, falling back to `NSProcessInfo.isLowPowerModeEnabled`. Windows reports the power overlay that Settings shows (Windows 10 1709+), falling back to the active power scheme, and OpenBSD `hw.perfpolicy`. iOS and tvOS report whether Low Power Mode is on.
-* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
-* Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
-* Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
-    * Device mapper devices take their name from `/sys/block/<dev>/dm/name` (`pve-data`, `cryptroot`), and any virtual disk still unnamed is matched by device number against the device node symlinks in `/dev/mapper`, `/dev/md` and `/dev/zvol` (`data`, `rpool/vm-100-disk-0`).
-* Improved the French and Japanese names of several modules. (L10n)
-* Added iOS, iPadOS and tvOS support, for jailbroken devices. (iOS / tvOS)
-    * Detects OS, Host, Kernel, Uptime, Packages (dpkg, rootful and rootless), Shell, Terminal, CPU, GPU, NPU, Display, Memory, Swap, Disk, Local IP, Users, PowerProfile and, on iPhone and iPad, Battery. Modules built on macOS-only frameworks report that they are not supported.
-    * Build with `-DCMAKE_SYSTEM_NAME=iOS` or `-DCMAKE_SYSTEM_NAME=tvOS`, or with a toolchain that selects the platform through compiler flags alone (Theos, Procursus, clang on the device). Where `codesign` is not available, the executables are signed with `ldid`.
-* Added the names of Apple A-series SoCs, from the A7 to the A19. (CPU / GPU)
 
 # 2.72.0
 
