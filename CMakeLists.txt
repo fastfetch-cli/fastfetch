@@ -2220,6 +2220,7 @@ elseif(WIN32)
         PRIVATE "winbrand"
         PRIVATE "secur32"
         PRIVATE "shlwapi"
+        PRIVATE "powrprof"
     )
     if(ENABLE_IMAGE_LOGO)
         # Only src/logo/image/wic.cpp uses WIC, and that file is only compiled with image logos
