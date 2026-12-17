@@ -1169,10 +1169,12 @@ elseif(iOS)
         # The tvOS SDK ships no IOKit at all, and an Apple TV has no battery to report anyway
         list(APPEND LIBFASTFETCH_SRC
             src/detection/battery/battery_nosupport.c
+            src/detection/npu/npu_nosupport.c
         )
     else()
         list(APPEND LIBFASTFETCH_SRC
             src/detection/battery/battery_ios.c
+            src/detection/npu/npu_apple.c
         )
     endif()
     if(ENABLE_IMAGE_LOGO)
