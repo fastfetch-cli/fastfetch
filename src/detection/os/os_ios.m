@@ -25,14 +25,12 @@ static void parseSystemVersion(FFOSResult* os) {
 }
 
 void ffDetectOSImpl(FFOSResult* os) {
-    parseSystemVersion(os);
+    // The sysctls are what sw_vers reads; only fall back to the plist if they are unavailable
+    ffSysctlGetString("kern.osproductversion", &os->version);
+    ffSysctlGetString("kern.osversion", &os->buildID);
 
-    if (__builtin_expect(os->version.length == 0, 0)) {
-        ffSysctlGetString("kern.osproductversion", &os->version);
-    }
-
-    if (__builtin_expect(os->buildID.length == 0, 0)) {
-        ffSysctlGetString("kern.osversion", &os->buildID);
+    if (__builtin_expect(os->version.length == 0 || os->buildID.length == 0, 0)) {
+        parseSystemVersion(os);
     }
 
 #if TARGET_OS_TV
@@ -56,5 +54,9 @@ void ffDetectOSImpl(FFOSResult* os) {
 
     ffStrbufSet(&os->versionID, &os->version);
 
-    ffStrbufSetF(&os->prettyName, "%s %s (%s)", os->name.chars, os->version.chars, os->buildID.chars);
+    if (os->buildID.length > 0) {
+        ffStrbufSetF(&os->prettyName, "%s %s (%s)", os->name.chars, os->version.chars, os->buildID.chars);
+    } else {
+        ffStrbufSetF(&os->prettyName, "%s %s", os->name.chars, os->version.chars);
+    }
 }
