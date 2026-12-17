@@ -54,8 +54,8 @@ uint8_t ffUtf8CharLenWidth(const char* str, uint32_t length, uint8_t* width) {
         ucs |= (uint32_t) ((unsigned char) str[i] & 0x3F);
     }
 
-    int wcWidth = mk_wcwidth(ucs);
     if (width) {
+        int wcWidth = mk_wcwidth(ucs);
         *width = (uint8_t) (wcWidth < 0 ? 0 : wcWidth);
     }
     return bytes;
