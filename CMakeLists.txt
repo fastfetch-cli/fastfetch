@@ -1656,11 +1656,7 @@ if(WIN32)
     endif()
 endif()
 if(NOT WIN32)
-    if(NOT iOS)
-        # pipe2() is only declared from iOS / tvOS 27 on, and check_function_exists() does not
-        # reject availability warnings. ffPipe2() falls back to pipe() + fcntl() anyway.
-        check_function_exists(pipe2 HAVE_PIPE2)
-    endif()
+    check_function_exists(pipe2 HAVE_PIPE2)
 endif()
 check_function_exists(memrchr HAVE_MEMRCHR)
 if(NOT HAVE_MEMRCHR)

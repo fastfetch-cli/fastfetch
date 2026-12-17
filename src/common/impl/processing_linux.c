@@ -70,17 +70,32 @@ enum { FF_PIPE_BUFSIZ = 8192 };
 
 static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
     int fds[2];
-#ifndef FF_HAVE_PIPE2
+#ifdef FF_HAVE_PIPE2
+    #ifdef __APPLE__
+    // pipe2() is only available on Apple platforms 27.0 or newer. When built against a newer
+    // SDK it is a weak import, so calling it on an older runtime jumps to NULL.
+    if (__builtin_available(macOS 27.0, iOS 27.0, tvOS 27.0, macCatalyst 27.0, *)) {
+        if (pipe2(fds, flags) == -1) {
+            return -1;
+        }
+        *readEnd = fds[0];
+        *writeEnd = fds[1];
+        return 0;
+    }
+    #else
+    if (pipe2(fds, flags) == -1) {
+        return -1;
+    }
+    *readEnd = fds[0];
+    *writeEnd = fds[1];
+    return 0;
+    #endif
+#endif
     if (pipe(fds) == -1) {
         return -1;
     }
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | flags);
     fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | flags);
-#else
-    if (pipe2(fds, flags) == -1) {
-        return -1;
-    }
-#endif
     *readEnd = fds[0];
     *writeEnd = fds[1];
     return 0;
