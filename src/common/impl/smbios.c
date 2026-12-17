@@ -808,4 +808,8 @@ const FFSmbiosHeaderTable* ffGetSmbiosHeaderTable() {
 
     return &smbiosTable;
 }
+#else
+const FFSmbiosHeaderTable* ffGetSmbiosHeaderTable() {
+    return nullptr;
+}
 #endif
