@@ -52,6 +52,11 @@ elseif(APPLE)
     if(FF_TARGET_OS_IPHONE)
         set(iOS TRUE CACHE BOOL "..." FORCE)
         set(CMAKE_MACOSX_BUNDLE OFF) # CMake makes every iOS / tvOS executable an .app by default
+        if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+            # Without an explicit target the SDK's own version is used, producing binaries that
+            # only run on the newest release instead of on the devices the platform supports.
+            set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS / tvOS deployment target" FORCE)
+        endif()
         check_c_source_compiles("#include <TargetConditionals.h>\n#if !TARGET_OS_TV\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_TV)
         if(FF_TARGET_OS_TV)
             set(tvOS TRUE CACHE BOOL "..." FORCE)
@@ -500,10 +505,11 @@ if(APPLE)
     # linker-signed binary ld leaves behind (the process is SIGKILLed on exec). There is
     # no `codesign` outside macOS, so builds made on the device itself or cross-compiled
     # from Linux sign with `ldid`, which takes the identifier through `-I`.
-    if(iOS)
-        find_program(CODESIGN_EXECUTABLE codesign)
-        if(NOT CODESIGN_EXECUTABLE)
-            find_program(LDID_EXECUTABLE ldid)
+    find_program(CODESIGN_EXECUTABLE codesign)
+    if(iOS AND NOT CODESIGN_EXECUTABLE)
+        find_program(LDID_EXECUTABLE ldid)
+        if(NOT LDID_EXECUTABLE)
+            message(FATAL_ERROR "Neither codesign nor ldid is found. One of them is required to ad-hoc sign iOS / tvOS executables.")
         endif()
     endif()
     function(fastfetch_apple_sign TARGET IDENTIFIER)
@@ -514,7 +520,7 @@ if(APPLE)
             )
         else()
             add_custom_command(TARGET ${TARGET} POST_BUILD
-                COMMAND codesign --force --sign - --identifier "${IDENTIFIER}" "$<TARGET_FILE:${TARGET}>"
+                COMMAND "${CODESIGN_EXECUTABLE}" --force --sign - --identifier "${IDENTIFIER}" "$<TARGET_FILE:${TARGET}>"
                 VERBATIM
             )
         endif()
@@ -1650,7 +1656,11 @@ if(WIN32)
     endif()
 endif()
 if(NOT WIN32)
-    check_function_exists(pipe2 HAVE_PIPE2)
+    if(NOT iOS)
+        # pipe2() is only declared from iOS / tvOS 27 on, and check_function_exists() does not
+        # reject availability warnings. ffPipe2() falls back to pipe() + fcntl() anyway.
+        check_function_exists(pipe2 HAVE_PIPE2)
+    endif()
 endif()
 check_function_exists(memrchr HAVE_MEMRCHR)
 if(NOT HAVE_MEMRCHR)
@@ -2157,16 +2167,20 @@ if(LINUX)
     endif()
 elseif(iOS)
     target_link_libraries(libfastfetch
-        PRIVATE "-framework Accelerate"
         PRIVATE "-framework CoreFoundation"
-        PRIVATE "-framework CoreGraphics"
         PRIVATE "-framework Foundation"
-        PRIVATE "-framework ImageIO"
         PRIVATE "MobileGestalt"
     )
     if(NOT tvOS)
         target_link_libraries(libfastfetch
             PRIVATE "-framework IOKit"
+        )
+    endif()
+    if(ENABLE_IMAGE_LOGO)
+        target_link_libraries(libfastfetch
+            PRIVATE "-framework Accelerate"
+            PRIVATE "-framework CoreGraphics"
+            PRIVATE "-framework ImageIO"
         )
     endif()
 elseif(APPLE)
@@ -2785,8 +2799,15 @@ set(CPACK_GENERATOR "TGZ;ZIP")
 if(APPLE)
     if(CMAKE_OSX_ARCHITECTURES MATCHES ";") # multiple architectures, e.g. arm64;x86_64
         set(_FF_CPACK_ARCH universal)
-    else()
+    elseif(CMAKE_SYSTEM_PROCESSOR)
         set(_FF_CPACK_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+    elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+        # CMAKE_SYSTEM_PROCESSOR is empty when cross-compiling for iOS / tvOS
+        set(_FF_CPACK_ARCH aarch64)
+    elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+        set(_FF_CPACK_ARCH amd64)
+    else()
+        set(_FF_CPACK_ARCH ${CMAKE_OSX_ARCHITECTURES})
     endif()
     if(tvOS)
         string(TOLOWER "${CMAKE_PROJECT_NAME}-tvos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME)
