@@ -26,6 +26,7 @@ Bugfixes:
 * Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
 * Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
 * Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed false Ubuntu flavor detection when a desktop session runs without the corresponding flavor settings. (#2798, OS, Linux)
 * Fixed a memory leak of connector properties in DRM display detection. (Display, Linux)
 * Fixed the DRM path being corrupted for every GPU after one without `modalias`. (GPU, Linux)
 * Fixed reading an uninitialized D-Bus iterator when a media player's property reply could not be read, a crash on media URLs without `/` (e.g. `spotify:track:...`), and a leaked D-Bus reply. (Media, Linux)
