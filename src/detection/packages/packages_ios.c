@@ -1,7 +1,6 @@
 #include "packages.h"
 #include "common/io.h"
-
-#include <string.h>
+#include "common/strutil.h"
 
 static uint32_t countDpkgPackages(const char* statusPath) {
     FF_STRBUF_AUTO_DESTROY cacheDir = ffStrbufCreate();
@@ -18,10 +17,14 @@ static uint32_t countDpkgPackages(const char* statusPath) {
     }
 
     count = 0;
-    const char* needle = "Status: install ok installed";
-    size_t needleLength = strlen(needle);
-    for (char* iter = content.chars; (iter = memmem(iter, content.length - (size_t) (iter - content.chars), needle, needleLength)) != nullptr; iter += needleLength) {
-        ++count;
+    char* line = nullptr;
+    size_t len = 0;
+    while (ffStrbufGetline(&line, &len, &content)) {
+        // Status: <desired action> <error flag> <current status>
+        // Count packages whose current status is `installed`, including `hold ok installed`.
+        if (ffStrStartsWith(line, "Status: ") && ffStrEndsWith(line, " installed")) {
+            ++count;
+        }
     }
 
     ffPackagesWriteCache(&cacheDir, &cacheContent, count);
