@@ -1147,6 +1147,7 @@ elseif(iOS)
         src/detection/packages/packages_ios.c
         src/detection/physicalmemory/physicalmemory_nosupport.c
         src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_ios.m
         src/detection/processes/processes_nosupport.c
         src/detection/sound/sound_nosupport.c
         src/detection/swap/swap_apple.c
