@@ -353,6 +353,18 @@ static const FFlogo M[] = {
         .colorTitle = FF_COLOR_FG_DEFAULT,
     },
     #endif
+#ifdef FASTFETCH_DATATEXT_LOGO_MODOS
+ // ModOS
+ {
+     .names = { "modos", "modos-xtreme" },
+     .type = FF_LOGO_LINE_TYPE_ALTER_BIT,
+     .lines = FASTFETCH_DATATEXT_LOGO_MODOS,
+     .colors = {
+         FF_COLOR_FG_CYAN,
+         FF_COLOR_FG_WHITE,
+     },
+ },
+ #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_MOS
     // MOS
     {
