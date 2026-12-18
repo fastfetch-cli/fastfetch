@@ -16,8 +16,8 @@ const char* ffDetectSwap(FFlist* result) {
     }
 
     if (xsw.xsu_total == 0) {
-        if (__builtin_available(macOS 26.0, *)) {
-            // "vm.compressor_mode" no longer exists in macOS 26.0
+        // "vm.compressor_mode" no longer exists in macOS / iOS 26.0 and later
+        if (__builtin_available(macOS 26.0, iOS 26.0, *)) {
         } else {
             if (ffSysctlGetInt("vm.compressor_mode", 4) <= 2) {
                 return nullptr; // Swap is disabled
