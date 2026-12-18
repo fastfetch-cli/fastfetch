@@ -1172,15 +1172,12 @@ elseif(iOS)
         src/detection/terminalfont/terminalfont_nosupport.c
         src/detection/terminalshell/terminalshell_linux.c
         src/detection/terminalsize/terminalsize_linux.c
-        src/detection/theme/theme_nosupport.c
         src/detection/top/top_apple.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
-        src/detection/wallpaper/wallpaper_nosupport.c
         src/detection/wifi/wifi_nosupport.c
         src/detection/wm/wm_nosupport.c
         src/detection/de/de_nosupport.c
-        src/detection/wmtheme/wmtheme_nosupport.c
     )
     if(tvOS)
         # The tvOS SDK ships no IOKit at all, so the IORegistry based detectors stay stubs.
@@ -1204,6 +1201,9 @@ elseif(iOS)
             src/detection/physicaldisk/physicaldisk_nosupport.c
             src/detection/poweradapter/poweradapter_nosupport.c
             src/detection/sound/sound_nosupport.c
+            src/detection/theme/theme_nosupport.c
+            src/detection/wallpaper/wallpaper_nosupport.c
+            src/detection/wmtheme/wmtheme_nosupport.c
             src/detection/tpm/tpm_nosupport.c
         )
     else()
@@ -1226,6 +1226,9 @@ elseif(iOS)
             src/detection/physicaldisk/physicaldisk_apple.c
             src/detection/poweradapter/poweradapter_apple.c
             src/detection/sound/sound_ios.m
+            src/detection/theme/theme_ios.c
+            src/detection/wallpaper/wallpaper_ios.m
+            src/detection/wmtheme/wmtheme_ios.m
             src/detection/tpm/tpm_apple.c
         )
     endif()
