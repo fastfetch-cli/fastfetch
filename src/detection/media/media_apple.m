@@ -46,7 +46,33 @@ static void ffMediaRemoteLoad(void) {
 #define MRMediaRemoteGetNowPlayingApplicationIsPlaying ffMediaRemoteGetNowPlayingApplicationIsPlaying
 #define MRMediaRemoteGetNowPlayingApplicationDisplayID ffMediaRemoteGetNowPlayingApplicationDisplayID
 #define MRMediaRemoteGetNowPlayingApplicationDisplayName ffMediaRemoteGetNowPlayingApplicationDisplayName
+
+// iOS has no working MRMediaRemoteGetNowPlayingApplicationDisplayName; resolve the
+// real app name from the bundle id via LaunchServices instead.
+@interface LSApplicationProxy : NSObject
++ (instancetype)applicationProxyForIdentifier:(NSString*)identifier;
+- (NSString*)localizedName;
+@end
 #endif
+
+static void ffMediaSetPlayerNameFromId(FFstrbuf* player, const FFstrbuf* playerId) {
+    ffStrbufSet(player, playerId);
+    if (ffStrbufStartsWithIgnCaseS(player, "com."))
+        ffStrbufSubstrAfter(player, strlen("com.") - 1);
+    ffStrbufReplaceAllC(player, '.', ' ');
+}
+
+static void ffMediaSetPlayerName(FFMediaResult* result) {
+    #if TARGET_OS_OSX
+    ffMediaSetPlayerNameFromId(&result->player, &result->playerId);
+    #else
+    NSString* name = [LSApplicationProxy applicationProxyForIdentifier:@(result->playerId.chars)].localizedName;
+    if (name.length > 0)
+        ffStrbufSetS(&result->player, name.UTF8String);
+    else
+        ffMediaSetPlayerNameFromId(&result->player, &result->playerId);
+    #endif
+}
 
 static uint32_t getTrueElapsedTime(CFDictionaryRef info) {
     double elapsedTime;
@@ -151,11 +177,7 @@ void ffDetectMediaImpl(FFMediaResult* media, bool saveCover) {
         ffStrbufAppendS(&media->error, error);
     } else {
         if (media->player.length == 0 && media->playerId.length > 0) {
-            ffStrbufSet(&media->player, &media->playerId);
-            if (ffStrbufStartsWithIgnCaseS(&media->player, "com.")) {
-                ffStrbufSubstrAfter(&media->player, strlen("com.") - 1);
-            }
-            ffStrbufReplaceAllC(&media->player, '.', ' ');
+            ffMediaSetPlayerName(media);
         }
         // The cover is a temporary file that this process created, so it is ours to delete. This used
         // to be flagged only in the branch above, which meant the file was left behind on every run
