@@ -10,6 +10,7 @@
 #include <TargetConditionals.h>
 
 #if TARGET_OS_OSX
+#import <AppKit/AppKit.h> // NSWorkspace
 // https://github.com/andrewwiik/iOS-Blocks/blob/master/Widgets/Music/MediaRemote.h
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingInfo(dispatch_queue_t dispatcher, void (^callback)(_Nullable CFDictionaryRef info));
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingApplicationIsPlaying(dispatch_queue_t queue, void (^callback)(BOOL playing));
@@ -63,15 +64,23 @@ static void ffMediaSetPlayerNameFromId(FFstrbuf* player, const FFstrbuf* playerI
 }
 
 static void ffMediaSetPlayerName(FFMediaResult* result) {
+    NSString* name = nil;
     #if TARGET_OS_OSX
-    ffMediaSetPlayerNameFromId(&result->player, &result->playerId);
+    // Normally MRMediaRemoteGetNowPlayingApplicationDisplayName already gives us the real name.
+    // If it didn't, resolve the app bundle from the id and read its localized display name
+    // instead of guessing by splitting the id. Cocoa (AppKit) is linked on macOS.
+    NSURL* appUrl = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:@(result->playerId.chars)];
+    if (appUrl != nil)
+        name = [NSBundle bundleWithURL:appUrl].infoDictionary[@"CFBundleDisplayName"];
     #else
-    NSString* name = [LSApplicationProxy applicationProxyForIdentifier:@(result->playerId.chars)].localizedName;
+    // iOS has no AppKit/NSWorkspace; the LaunchServices proxy exposes localizedName instead.
+    name = [LSApplicationProxy applicationProxyForIdentifier:@(result->playerId.chars)].localizedName;
+    #endif
+
     if (name.length > 0)
         ffStrbufSetS(&result->player, name.UTF8String);
     else
         ffMediaSetPlayerNameFromId(&result->player, &result->playerId);
-    #endif
 }
 
 static uint32_t getTrueElapsedTime(CFDictionaryRef info) {
