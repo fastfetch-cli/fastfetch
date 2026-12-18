@@ -5,6 +5,7 @@
 #include "common/apple/cf_helpers.h"
 
 #import <Foundation/Foundation.h>
+#include <TargetConditionals.h>
 
 static void appendDevice(
     FFlist* result,
@@ -130,7 +131,12 @@ static const char* detectFromSystemProfiler(FFlist* result)
     FF_CFTYPE_AUTO_RELEASE CFTypeRef dramType = IORegistryEntryCreateCFProperty(entryDevice, CFSTR("dram-type"), kCFAllocatorDefault, 0);
     FF_CFTYPE_AUTO_RELEASE CFTypeRef dramSize = IORegistryEntryCreateCFProperty(entryDevice, CFSTR("dram-size"), kCFAllocatorDefault, 0);
     FF_CFTYPE_AUTO_RELEASE CFTypeRef dramVendor = IORegistryEntryCreateCFProperty(entryDevice, CFSTR("dram-vendor"), kCFAllocatorDefault, 0);
+#if TARGET_OS_IPHONE
+    // iPhones and iPads don't publish `dram-type`
+    if (!dramSize || !dramVendor)
+#else
     if (!dramType || !dramSize || !dramVendor)
+#endif
         return "IORegistryEntryCreateCFProperty() failed";
 
     FFPhysicalMemoryResult* device = FF_LIST_ADD(FFPhysicalMemoryResult, *result);
@@ -146,7 +152,10 @@ static const char* detectFromSystemProfiler(FFlist* result)
     device->installed = true;
     device->ecc = false;
 
-    ffCfStrGetString(dramType, &device->type);
+#if TARGET_OS_IPHONE
+    if (dramType)
+#endif
+        ffCfStrGetString(dramType, &device->type);
     ffCfStrGetString(dramVendor, &device->vendor);
     ffCfNumGetInt64(dramSize, (int64_t*) &device->size);
     return nullptr;

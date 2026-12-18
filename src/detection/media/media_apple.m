@@ -7,12 +7,46 @@
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreServices/CoreServices.h>
+#include <TargetConditionals.h>
 
+#if TARGET_OS_OSX
 // https://github.com/andrewwiik/iOS-Blocks/blob/master/Widgets/Music/MediaRemote.h
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingInfo(dispatch_queue_t dispatcher, void (^callback)(_Nullable CFDictionaryRef info));
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingApplicationIsPlaying(dispatch_queue_t queue, void (^callback)(BOOL playing));
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingApplicationDisplayID(dispatch_queue_t queue, void (^callback)(_Nullable CFStringRef displayID));
 [[clang::weak_import]] extern void MRMediaRemoteGetNowPlayingApplicationDisplayName(int unknown, dispatch_queue_t queue, void (^callback)(_Nullable CFStringRef name));
+#else
+// MediaRemote is a private framework and the iOS SDK ships neither its headers nor a stub library,
+// so load it at runtime and map the MRMediaRemote* names to the resolved function pointers.
+// The code below stays identical to the macOS implementation.
+#include <dlfcn.h>
+
+typedef void (*FFMRGetNowPlayingInfoFn)(dispatch_queue_t, void (^)(CFDictionaryRef));
+typedef void (*FFMRGetNowPlayingApplicationIsPlayingFn)(dispatch_queue_t, void (^)(BOOL));
+typedef void (*FFMRGetNowPlayingApplicationDisplayIDFn)(dispatch_queue_t, void (^)(CFStringRef));
+
+static FFMRGetNowPlayingInfoFn ffMediaRemoteGetNowPlayingInfo;
+static FFMRGetNowPlayingApplicationIsPlayingFn ffMediaRemoteGetNowPlayingApplicationIsPlaying;
+static FFMRGetNowPlayingApplicationDisplayIDFn ffMediaRemoteGetNowPlayingApplicationDisplayID;
+// `MRMediaRemoteGetNowPlayingApplicationDisplayName` has no known signature on iOS; leave it null
+// so the caller skips it and derives the player name from the display ID instead.
+static void (*const ffMediaRemoteGetNowPlayingApplicationDisplayName)(int, dispatch_queue_t, void (^)(CFStringRef)) = nullptr;
+
+__attribute__((constructor))
+static void ffMediaRemoteLoad(void) {
+    void* handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY);
+    if (!handle) return;
+
+    ffMediaRemoteGetNowPlayingInfo = (FFMRGetNowPlayingInfoFn) dlsym(handle, "MRMediaRemoteGetNowPlayingInfo");
+    ffMediaRemoteGetNowPlayingApplicationIsPlaying = (FFMRGetNowPlayingApplicationIsPlayingFn) dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying");
+    ffMediaRemoteGetNowPlayingApplicationDisplayID = (FFMRGetNowPlayingApplicationDisplayIDFn) dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationDisplayID");
+}
+
+#define MRMediaRemoteGetNowPlayingInfo ffMediaRemoteGetNowPlayingInfo
+#define MRMediaRemoteGetNowPlayingApplicationIsPlaying ffMediaRemoteGetNowPlayingApplicationIsPlaying
+#define MRMediaRemoteGetNowPlayingApplicationDisplayID ffMediaRemoteGetNowPlayingApplicationDisplayID
+#define MRMediaRemoteGetNowPlayingApplicationDisplayName ffMediaRemoteGetNowPlayingApplicationDisplayName
+#endif
 
 static uint32_t getTrueElapsedTime(CFDictionaryRef info) {
     double elapsedTime;

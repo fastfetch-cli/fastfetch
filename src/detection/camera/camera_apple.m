@@ -2,20 +2,24 @@
 #include "common/io.h"
 
 #import <AVFoundation/AVCaptureDevice.h>
+#include <TargetConditionals.h>
 
 // warning: 'AVCaptureDeviceTypeExternalUnknown' is deprecated
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
+#if TARGET_OS_OSX
 #ifdef MAC_OS_VERSION_14_0
 // To make fastfetch compiled on newer macOS versions runs on older ones
 [[clang::weak_import]] AVF_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeExternal;
 #endif
+#endif
 
 const char* ffDetectCamera(FFlist* result)
 {
-    #ifdef MAC_OS_X_VERSION_10_15
+    #if defined(MAC_OS_X_VERSION_10_15) || TARGET_OS_IPHONE
     FF_SUPPRESS_IO(); // #822
 
+    #if TARGET_OS_OSX
     AVCaptureDeviceType deviceType = nullptr;
 
     #ifdef MAC_OS_VERSION_14_0
@@ -25,7 +29,13 @@ const char* ffDetectCamera(FFlist* result)
     if (deviceType == nullptr)
         deviceType = AVCaptureDeviceTypeExternalUnknown;
 
-    AVCaptureDeviceDiscoverySession* session = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:@[AVCaptureDeviceTypeBuiltInWideAngleCamera, deviceType]
+    NSArray<AVCaptureDeviceType>* deviceTypes = @[AVCaptureDeviceTypeBuiltInWideAngleCamera, deviceType];
+    #else
+    // `AVCaptureDeviceTypeExternalUnknown` is not available on iOS
+    NSArray<AVCaptureDeviceType>* deviceTypes = @[AVCaptureDeviceTypeBuiltInWideAngleCamera];
+    #endif
+
+    AVCaptureDeviceDiscoverySession* session = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:deviceTypes
                                                                                 mediaType:AVMediaTypeVideo
                                                                                 position:AVCaptureDevicePositionUnspecified];
     if (!session)

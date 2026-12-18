@@ -4,6 +4,7 @@
 #include "common/apple/cf_helpers.h"
 
 #include <IOKit/IOKitLib.h>
+#include <TargetConditionals.h>
 
 static const char* detectSecureBoot(bool* result) {
 #if __aarch64__
@@ -59,6 +60,10 @@ const char* ffDetectBootmgr(FFBootmgrResult* result) {
     if (deviceChosen) {
         FF_CFTYPE_AUTO_RELEASE CFStringRef tag = IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("iboot-stage-two-tag"), kCFAllocatorDefault, kNilOptions)
             ?: IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("system-firmware-version"), kCFAllocatorDefault, kNilOptions);
+#if TARGET_OS_IPHONE
+        if (!tag) // iOS doesn't publish `iboot-stage-two-tag`
+            tag = IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("firmware-version"), kCFAllocatorDefault, kNilOptions);
+#endif
         if (tag) {
             ffCfStrGetString(tag, &result->name);
             ffStrbufSubstrBeforeFirstC(&result->name, '-');

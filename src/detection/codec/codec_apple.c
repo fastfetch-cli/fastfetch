@@ -1,10 +1,13 @@
 #include "codec.h"
 
 #include <VideoToolbox/VideoToolbox.h>
+#include <TargetConditionals.h>
 #include "common/apple/cf_helpers.h"
 
+#if TARGET_OS_OSX
 #ifdef MAC_OS_VERSION_11_0
 [[clang::weak_import]] VT_EXPORT void VTRegisterSupplementalVideoDecoderIfAvailable(CMVideoCodecType codecType);
+#endif
 #endif
 
 static const struct {
@@ -74,10 +77,12 @@ static FFCodecType ffCodecDetectDecoders() {
             continue;
         }
 
+#if TARGET_OS_OSX
 #ifdef MAC_OS_VERSION_11_0
         if (VTRegisterSupplementalVideoDecoderIfAvailable) {
             VTRegisterSupplementalVideoDecoderIfAvailable(codec.codec);
         }
+#endif
 #endif
         bool supported = VTIsHardwareDecodeSupported(codec.codec);
         if (!supported) {

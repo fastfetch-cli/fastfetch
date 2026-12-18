@@ -1115,16 +1115,12 @@ elseif(iOS)
         src/common/impl/kmod_nosupport.c
         src/common/apple/cf_helpers.c
         src/common/apple/version.m
-        src/detection/bios/bios_nosupport.c
         src/detection/bluetooth/bluetooth_nosupport.c
         src/detection/bluetoothradio/bluetoothradio_nosupport.c
-        src/detection/board/board_nosupport.c
-        src/detection/bootmgr/bootmgr_nosupport.c
         src/detection/brightness/brightness_nosupport.c
         src/detection/btrfs/btrfs_nosupport.c
-        src/detection/camera/camera_nosupport.c
-        src/detection/chassis/chassis_nosupport.c
-        src/detection/codec/codec_nosupport.c
+        src/detection/chassis/chassis_apple.c
+        src/detection/codec/codec_apple.c
         src/detection/cpu/cpu_apple.c
         src/detection/cpucache/cpucache_apple.c
         src/detection/cpuusage/cpuusage_apple.c
@@ -1132,7 +1128,6 @@ elseif(iOS)
         src/detection/disk/disk_bsd.c
         src/detection/dns/dns_nosupport.c
         src/detection/physicaldisk/physicaldisk_nosupport.c
-        src/detection/diskio/diskio_nosupport.c
         src/detection/displayserver/displayserver_ios.c
         src/detection/font/font_nosupport.c
         src/detection/gpu/gpu_ios.c
@@ -1146,25 +1141,22 @@ elseif(iOS)
         src/detection/locale/locale_linux.c
         src/detection/localip/localip_linux.c
         src/detection/gamepad/gamepad_nosupport.c
-        src/detection/media/media_nosupport.c
+        src/detection/media/media_apple.m
         src/detection/memory/memory_apple.c
         src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_nosupport.c
         src/detection/opengl/opengl_nosupport.c
         src/detection/os/os_ios.m
         src/detection/packages/packages_ios.c
-        src/detection/physicalmemory/physicalmemory_nosupport.c
-        src/detection/poweradapter/poweradapter_nosupport.c
         src/detection/powerprofile/powerprofile_ios.m
-        src/detection/processes/processes_nosupport.c
+        src/detection/processes/processes_apple.c
         src/detection/sound/sound_nosupport.c
         src/detection/swap/swap_apple.c
         src/detection/terminalfont/terminalfont_nosupport.c
         src/detection/terminalshell/terminalshell_linux.c
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/theme/theme_nosupport.c
-        src/detection/top/top_nosupport.c
-        src/detection/tpm/tpm_nosupport.c
+        src/detection/top/top_apple.c
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_nosupport.c
@@ -1174,15 +1166,32 @@ elseif(iOS)
         src/detection/wmtheme/wmtheme_nosupport.c
     )
     if(tvOS)
-        # The tvOS SDK ships no IOKit at all, and an Apple TV has no battery to report anyway
+        # The tvOS SDK ships no IOKit at all, so the IORegistry based detectors stay stubs.
+        # An Apple TV has no battery to report anyway.
         list(APPEND LIBFASTFETCH_SRC
             src/detection/battery/battery_nosupport.c
+            src/detection/bios/bios_nosupport.c
+            src/detection/board/board_nosupport.c
+            src/detection/bootmgr/bootmgr_nosupport.c
+            src/detection/camera/camera_nosupport.c
+            src/detection/diskio/diskio_nosupport.c
             src/detection/npu/npu_nosupport.c
+            src/detection/physicalmemory/physicalmemory_nosupport.c
+            src/detection/poweradapter/poweradapter_nosupport.c
+            src/detection/tpm/tpm_nosupport.c
         )
     else()
         list(APPEND LIBFASTFETCH_SRC
             src/detection/battery/battery_ios.c
+            src/detection/bios/bios_apple.c
+            src/detection/board/board_apple.c
+            src/detection/bootmgr/bootmgr_apple.c
+            src/detection/camera/camera_apple.m
+            src/detection/diskio/diskio_apple.c
             src/detection/npu/npu_apple.c
+            src/detection/physicalmemory/physicalmemory_apple.m
+            src/detection/poweradapter/poweradapter_apple.c
+            src/detection/tpm/tpm_apple.c
         )
     endif()
     if(ENABLE_IMAGE_LOGO)
@@ -2172,8 +2181,12 @@ if(LINUX)
     endif()
 elseif(iOS)
     target_link_libraries(libfastfetch
+        PRIVATE "-framework AVFoundation"
         PRIVATE "-framework CoreFoundation"
+        PRIVATE "-framework CoreMedia"
+        PRIVATE "-framework CoreServices"
         PRIVATE "-framework Foundation"
+        PRIVATE "-framework VideoToolbox"
         PRIVATE "MobileGestalt"
     )
     if(NOT tvOS)
