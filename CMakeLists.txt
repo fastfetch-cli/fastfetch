@@ -54,14 +54,40 @@ elseif(APPLE)
     if(FF_TARGET_OS_IPHONE)
         set(iOS TRUE CACHE BOOL "..." FORCE)
         set(CMAKE_MACOSX_BUNDLE OFF) # CMake makes every iOS / tvOS executable an .app by default
-        if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-            # Without an explicit target the SDK's own version is used, producing binaries that
-            # only run on the newest release instead of on the devices the platform supports.
-            set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS / tvOS deployment target" FORCE)
-        endif()
         check_c_source_compiles("#include <TargetConditionals.h>\n#if !TARGET_OS_TV\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_TV)
         if(FF_TARGET_OS_TV)
             set(tvOS TRUE CACHE BOOL "..." FORCE)
+        endif()
+        # Without an explicit target the SDK's own version is used, producing binaries that
+        # only run on the newest release instead of on the devices the platform supports.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+            # A toolchain that leaves CMAKE_SYSTEM_NAME at Darwin (the on-device Procursus clang
+            # targets iOS by default) makes CMake treat the build as macOS and turn
+            # CMAKE_OSX_DEPLOYMENT_TARGET into `-mmacosx-version-min`, overriding the compiler's
+            # iOS target and making clang check availability against macOS. Pass the iOS / tvOS
+            # version flag to the driver directly instead.
+            if(NOT FF_IOS_DEPLOYMENT_TARGET)
+                if(CMAKE_OSX_DEPLOYMENT_TARGET)
+                    set(FF_IOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+                else()
+                    set(FF_IOS_DEPLOYMENT_TARGET "13.0")
+                endif()
+                set(FF_IOS_DEPLOYMENT_TARGET "${FF_IOS_DEPLOYMENT_TARGET}" CACHE STRING "Minimum iOS / tvOS deployment target")
+            endif()
+            unset(CMAKE_OSX_DEPLOYMENT_TARGET CACHE)
+            unset(CMAKE_OSX_DEPLOYMENT_TARGET)
+            set(_FF_VERSION_MIN_FLAG "-miphoneos-version-min")
+            if(tvOS)
+                set(_FF_VERSION_MIN_FLAG "-mtvos-version-min")
+            endif()
+            string(APPEND CMAKE_C_FLAGS " ${_FF_VERSION_MIN_FLAG}=${FF_IOS_DEPLOYMENT_TARGET}")
+            string(APPEND CMAKE_CXX_FLAGS " ${_FF_VERSION_MIN_FLAG}=${FF_IOS_DEPLOYMENT_TARGET}")
+            string(APPEND CMAKE_EXE_LINKER_FLAGS " ${_FF_VERSION_MIN_FLAG}=${FF_IOS_DEPLOYMENT_TARGET}")
+            string(APPEND CMAKE_SHARED_LINKER_FLAGS " ${_FF_VERSION_MIN_FLAG}=${FF_IOS_DEPLOYMENT_TARGET}")
+            string(APPEND CMAKE_MODULE_LINKER_FLAGS " ${_FF_VERSION_MIN_FLAG}=${FF_IOS_DEPLOYMENT_TARGET}")
+            unset(_FF_VERSION_MIN_FLAG)
+        elseif(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+            set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum iOS / tvOS deployment target" FORCE)
         endif()
     endif()
 elseif(NOT WIN32)
@@ -1117,7 +1143,6 @@ elseif(iOS)
         src/common/apple/version.m
         src/detection/bluetooth/bluetooth_nosupport.c
         src/detection/bluetoothradio/bluetoothradio_nosupport.c
-        src/detection/brightness/brightness_nosupport.c
         src/detection/btrfs/btrfs_nosupport.c
         src/detection/chassis/chassis_apple.c
         src/detection/codec/codec_apple.c
@@ -1129,28 +1154,23 @@ elseif(iOS)
         src/detection/dns/dns_nosupport.c
         src/detection/physicaldisk/physicaldisk_nosupport.c
         src/detection/displayserver/displayserver_ios.c
-        src/detection/font/font_nosupport.c
         src/detection/gpu/gpu_ios.c
         src/detection/host/host_ios.c
         src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
         src/detection/lm/lm_nosupport.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/libc/libc_apple.c
         src/detection/locale/locale_linux.c
         src/detection/localip/localip_linux.c
-        src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_apple.m
         src/detection/memory/memory_apple.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_nosupport.c
         src/detection/opengl/opengl_nosupport.c
         src/detection/os/os_ios.m
         src/detection/packages/packages_ios.c
         src/detection/powerprofile/powerprofile_ios.m
         src/detection/processes/processes_apple.c
-        src/detection/sound/sound_nosupport.c
         src/detection/swap/swap_apple.c
         src/detection/terminalfont/terminalfont_nosupport.c
         src/detection/terminalshell/terminalshell_linux.c
@@ -1173,11 +1193,17 @@ elseif(iOS)
             src/detection/bios/bios_nosupport.c
             src/detection/board/board_nosupport.c
             src/detection/bootmgr/bootmgr_nosupport.c
+            src/detection/brightness/brightness_nosupport.c
             src/detection/camera/camera_nosupport.c
             src/detection/diskio/diskio_nosupport.c
+            src/detection/font/font_nosupport.c
+            src/detection/gamepad/gamepad_nosupport.c
+            src/detection/keyboard/keyboard_nosupport.c
+            src/detection/mouse/mouse_nosupport.c
             src/detection/npu/npu_nosupport.c
             src/detection/physicalmemory/physicalmemory_nosupport.c
             src/detection/poweradapter/poweradapter_nosupport.c
+            src/detection/sound/sound_nosupport.c
             src/detection/tpm/tpm_nosupport.c
         )
     else()
@@ -1186,11 +1212,17 @@ elseif(iOS)
             src/detection/bios/bios_apple.c
             src/detection/board/board_apple.c
             src/detection/bootmgr/bootmgr_apple.c
+            src/detection/brightness/brightness_ios.m
             src/detection/camera/camera_apple.m
             src/detection/diskio/diskio_apple.c
+            src/detection/font/font_ios.m
+            src/detection/gamepad/gamepad_ios.m
+            src/detection/keyboard/keyboard_apple.c
+            src/detection/mouse/mouse_apple.c
             src/detection/npu/npu_apple.c
             src/detection/physicalmemory/physicalmemory_apple.m
             src/detection/poweradapter/poweradapter_apple.c
+            src/detection/sound/sound_ios.m
             src/detection/tpm/tpm_apple.c
         )
     endif()
@@ -2191,7 +2223,11 @@ elseif(iOS)
     )
     if(NOT tvOS)
         target_link_libraries(libfastfetch
+            PRIVATE "-framework AVFAudio"
+            PRIVATE "-framework CoreText"
+            PRIVATE "-framework GameController"
             PRIVATE "-framework IOKit"
+            PRIVATE "-framework UIKit"
         )
     endif()
     if(ENABLE_IMAGE_LOGO)
