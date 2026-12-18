@@ -45,7 +45,13 @@ const char* ffDetectCamera(FFlist* result)
     {
         FFCameraResult* camera = FF_LIST_ADD(FFCameraResult, *result);
         ffStrbufInitS(&camera->name, device.localizedName.UTF8String);
+#if TARGET_OS_IPHONE
+        ffStrbufInit(&camera->vendor);
+        if (@available(iOS 14.0, *))
+            ffStrbufInitS(&camera->vendor, device.manufacturer.UTF8String);
+#else
         ffStrbufInitS(&camera->vendor, device.manufacturer.UTF8String);
+#endif
         ffStrbufInitS(&camera->id, device.uniqueID.UTF8String);
         ffStrbufInit(&camera->colorspace);
         switch (device.activeColorSpace)

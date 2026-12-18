@@ -1151,7 +1151,6 @@ elseif(iOS)
         src/detection/cpuusage/cpuusage_apple.c
         src/detection/cursor/cursor_nosupport.c
         src/detection/disk/disk_bsd.c
-        src/detection/dns/dns_nosupport.c
         src/detection/physicaldisk/physicaldisk_nosupport.c
         src/detection/displayserver/displayserver_ios.c
         src/detection/gpu/gpu_ios.c
@@ -1165,7 +1164,6 @@ elseif(iOS)
         src/detection/localip/localip_linux.c
         src/detection/media/media_apple.m
         src/detection/memory/memory_apple.c
-        src/detection/netio/netio_nosupport.c
         src/detection/opengl/opengl_nosupport.c
         src/detection/os/os_ios.m
         src/detection/packages/packages_ios.c
@@ -1196,10 +1194,12 @@ elseif(iOS)
             src/detection/brightness/brightness_nosupport.c
             src/detection/camera/camera_nosupport.c
             src/detection/diskio/diskio_nosupport.c
+            src/detection/dns/dns_nosupport.c
             src/detection/font/font_nosupport.c
             src/detection/gamepad/gamepad_nosupport.c
             src/detection/keyboard/keyboard_nosupport.c
             src/detection/mouse/mouse_nosupport.c
+            src/detection/netio/netio_nosupport.c
             src/detection/npu/npu_nosupport.c
             src/detection/physicalmemory/physicalmemory_nosupport.c
             src/detection/poweradapter/poweradapter_nosupport.c
@@ -1215,10 +1215,12 @@ elseif(iOS)
             src/detection/brightness/brightness_ios.m
             src/detection/camera/camera_apple.m
             src/detection/diskio/diskio_apple.c
+            src/detection/dns/dns_ios.c
             src/detection/font/font_ios.m
             src/detection/gamepad/gamepad_ios.m
             src/detection/keyboard/keyboard_apple.c
             src/detection/mouse/mouse_apple.c
+            src/detection/netio/netio_ios.c
             src/detection/npu/npu_apple.c
             src/detection/physicalmemory/physicalmemory_apple.m
             src/detection/poweradapter/poweradapter_apple.c
