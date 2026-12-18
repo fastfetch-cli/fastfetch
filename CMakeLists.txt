@@ -1169,7 +1169,6 @@ elseif(iOS)
         src/detection/powerprofile/powerprofile_ios.m
         src/detection/processes/processes_apple.c
         src/detection/swap/swap_apple.c
-        src/detection/terminalfont/terminalfont_nosupport.c
         src/detection/terminalshell/terminalshell_linux.c
         src/detection/terminalsize/terminalsize_linux.c
         src/detection/top/top_apple.c
@@ -1201,6 +1200,7 @@ elseif(iOS)
             src/detection/physicaldisk/physicaldisk_nosupport.c
             src/detection/poweradapter/poweradapter_nosupport.c
             src/detection/sound/sound_nosupport.c
+            src/detection/terminalfont/terminalfont_nosupport.c
             src/detection/theme/theme_nosupport.c
             src/detection/wallpaper/wallpaper_nosupport.c
             src/detection/wmtheme/wmtheme_nosupport.c
@@ -1227,6 +1227,7 @@ elseif(iOS)
             src/detection/poweradapter/poweradapter_apple.c
             src/detection/sound/sound_ios.m
             src/detection/theme/theme_ios.c
+            src/detection/terminalfont/terminalfont_ios.m
             src/detection/wallpaper/wallpaper_ios.m
             src/detection/wmtheme/wmtheme_ios.m
             src/detection/tpm/tpm_apple.c
