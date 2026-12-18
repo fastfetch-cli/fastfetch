@@ -1,7 +1,12 @@
 #include "host.h"
+#include "common/apple/cf_helpers.h"
 #include "common/apple/mobilegestalt.h"
 #include "common/debug.h"
 #include "common/sysctl.h"
+
+#if __has_include(<IOKit/IOKitLib.h>) // The tvOS SDK ships no IOKit
+    #include <IOKit/IOKitLib.h>
+#endif
 
 // MobileGestalt answers "marketing-name" with the full model name on iPhone and iPad ("iPad Pro
 // (10.5-inch)"), but with a bare "Apple TV" on every Apple TV
@@ -50,6 +55,17 @@ const char* ffDetectHost(FFHostResult* host) {
             ffStrbufAppend(&host->sku, &region);
         }
     }
+
+    #if __has_include(<IOKit/IOKitLib.h>) // The tvOS SDK ships no IOKit
+    // MobileGestalt has no UUID; macOS reads IOPlatformUUID from the same IORegistry entry
+    FF_IOOBJECT_AUTO_RELEASE io_registry_entry_t registryEntry = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOPlatformExpertDevice"));
+    if (registryEntry) {
+        FF_CFTYPE_AUTO_RELEASE CFStringRef uuid = IORegistryEntryCreateCFProperty(registryEntry, CFSTR(kIOPlatformUUIDKey), kCFAllocatorDefault, kNilOptions);
+        if (uuid) {
+            ffCfStrGetString(uuid, &host->uuid);
+        }
+    }
+    #endif
 
     return nullptr;
 }
