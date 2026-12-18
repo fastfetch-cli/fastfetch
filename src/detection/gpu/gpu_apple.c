@@ -32,6 +32,9 @@ static double detectGpuTemp(const FFstrbuf* gpuName) {
             case 5:
                 error = ffDetectSmcTemps(FF_TEMP_GPU_M5X, &result);
                 break;
+            case 6:
+                error = ffDetectSmcTemps(FF_TEMP_GPU_M6X, &result);
+                break;
             default:
                 error = "Unsupported Apple Silicon GPU";
                 break;
@@ -57,21 +60,32 @@ static double detectGpuTemp(const FFstrbuf* gpuName) {
 static const char* detectFrequency(FFGPUResult* gpu) {
     // https://github.com/giampaolo/psutil/pull/2222/files
 
-    FF_IOOBJECT_AUTO_RELEASE io_registry_entry_t entryDevice = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceNameMatching("pmgr"));
-    if (!entryDevice) {
-        FF_DEBUG("IOServiceGetMatchingServices() failed");
-        return "IOServiceGetMatchingServices() failed";
+    // On Apple M6 (t8152), "voltage-states9-sram" moved from "pmgr" to "pmgr-child@700000",
+    // which is not a child of "pmgr". Enumerate AppleARMIODevice services to handle both layouts.
+    FF_IOOBJECT_AUTO_RELEASE io_iterator_t iterator = IO_OBJECT_NULL;
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL, IOServiceMatching("AppleARMIODevice"), &iterator) != kIOReturnSuccess) {
+        FF_DEBUG("IOServiceGetMatchingServices(AppleARMIODevice) failed");
+        return "IOServiceGetMatchingServices(AppleARMIODevice) failed";
     }
 
-    if (!IOObjectConformsTo(entryDevice, "AppleARMIODevice")) {
-        FF_DEBUG("\"pmgr\" should conform to \"AppleARMIODevice\"");
-        return "\"pmgr\" should conform to \"AppleARMIODevice\"";
+    FF_CFTYPE_AUTO_RELEASE CFDataRef freqProperty = nullptr;
+    io_registry_entry_t entryDevice;
+    while ((entryDevice = IOIteratorNext(iterator)) != IO_OBJECT_NULL) {
+        CFTypeRef property = IORegistryEntryCreateCFProperty(entryDevice, CFSTR("voltage-states9-sram"), kCFAllocatorDefault, kNilOptions);
+        IOObjectRelease(entryDevice);
+        if (property == nullptr) {
+            continue;
+        }
+        if (CFGetTypeID(property) != CFDataGetTypeID()) {
+            CFRelease(property);
+            continue;
+        }
+        freqProperty = (CFDataRef) property;
+        break;
     }
-
-    FF_CFTYPE_AUTO_RELEASE CFDataRef freqProperty = (CFDataRef) IORegistryEntryCreateCFProperty(entryDevice, CFSTR("voltage-states9-sram"), kCFAllocatorDefault, kNilOptions);
-    if (!freqProperty || CFGetTypeID(freqProperty) != CFDataGetTypeID()) {
-        FF_DEBUG("\"voltage-states9-sram\" in \"pmgr\" is not found");
-        return "\"voltage-states9-sram\" in \"pmgr\" is not found";
+    if (freqProperty == nullptr) {
+        FF_DEBUG("\"voltage-states9-sram\" in AppleARMIODevice is not found");
+        return "\"voltage-states9-sram\" in AppleARMIODevice is not found";
     }
 
     // voltage-states9-sram stores supported <frequency / voltage> pairs of gpu from the lowest to the highest

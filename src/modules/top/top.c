@@ -308,5 +308,5 @@ FFModuleBaseInfo ffTopModuleInfo = {
         { "Disk read formatted", "disk-read-formatted" },
         { "Disk write formatted", "disk-write-formatted" },
     })),
-    .defaultOrder = 37,
+    .defaultOrder = 370,
 };

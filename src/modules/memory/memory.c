@@ -156,5 +156,5 @@ FFModuleBaseInfo ffMemoryModuleInfo = {
         { "Percentage used (num)", "percentage" },
         { "Percentage used (bar)", "percentage-bar" },
     })),
-    .defaultOrder = 39,
+    .defaultOrder = 390,
 };

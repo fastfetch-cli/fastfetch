@@ -208,5 +208,5 @@ FFModuleBaseInfo ffDateTimeModuleInfo = {
         { "Day in month with leading zero", "day-pretty" },
         { "AM or PM", "am-pm" },
     })),
-    .defaultOrder = 53,
+    .defaultOrder = 530,
 };

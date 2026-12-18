@@ -157,5 +157,5 @@ FFModuleBaseInfo ffOpenCLModuleInfo = {
         { "Platform name", "name" },
         { "Platform vendor", "vendor" },
     })),
-    .defaultOrder = 57,
+    .defaultOrder = 570,
 };

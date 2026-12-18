@@ -3,9 +3,52 @@
 
 #include <net/if.h>
 #include <net/if_dl.h>
-#include <net/route.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+
+#if __has_include(<net/route.h>)
+    #include <net/route.h>
+#else
+// The iOS and tvOS SDKs do not ship <net/route.h>, although the routing socket behind it is the same
+// on every Darwin platform. Only what this file uses is declared, laid out as in the macOS SDK.
+struct rt_metrics {
+    uint32_t rmx_locks;
+    uint32_t rmx_mtu;
+    uint32_t rmx_hopcount;
+    int32_t rmx_expire;
+    uint32_t rmx_recvpipe;
+    uint32_t rmx_sendpipe;
+    uint32_t rmx_ssthresh;
+    uint32_t rmx_rtt;
+    uint32_t rmx_rttvar;
+    uint32_t rmx_pksent;
+    uint32_t rmx_filler[4];
+};
+
+struct rt_msghdr {
+    unsigned short rtm_msglen;
+    unsigned char rtm_version;
+    unsigned char rtm_type;
+    unsigned short rtm_index;
+    int rtm_flags;
+    int rtm_addrs;
+    pid_t rtm_pid;
+    int rtm_seq;
+    int rtm_errno;
+    int rtm_use;
+    uint32_t rtm_inits;
+    struct rt_metrics rtm_rmx;
+};
+
+    #define RTF_UP 0x1
+    #define RTF_GATEWAY 0x2
+    #define RTM_VERSION 5
+    #define RTM_GET 0x4
+    #define RTA_DST 0x1
+    #define RTA_IFP 0x10
+    #define RTA_IFA 0x20
+    #define RTAX_MAX 8
+#endif
 
 #define ROUNDUP2(a, n) ((a) > 0 ? (1 + (((a) - 1U) | ((n) - 1))) : (n))
 

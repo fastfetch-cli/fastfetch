@@ -244,6 +244,34 @@ int main(void) {
     }
 #endif
 
+    {
+        // Truncation (:) and padding (< > |) count display columns (utf8WidthOffset):
+        // a CJK glyph takes two columns and is skipped whole if it would not fit.
+        // Slice indices (~) count UTF-8 characters (utf8CharOffset), whatever their width.
+        VERIFY("output({1:2})", "héllo", "output(hé)"); // é is 1 column
+        VERIFY("output({1:-4})", "日本語テキスト", "output(日本…)"); // 2 CJK = 4 columns, then ellipsis
+        VERIFY("output({1<-4})", "日本語テキスト", "output(日…)"); // 1 CJK = 2 columns, then ellipsis
+        VERIFY("output({1:7})", "日本語テキスト", "output(日本語)"); // 7 columns = 3 CJK
+        VERIFY("output({1:-7})", "日本語テキスト", "output(日本語…)"); // 3 CJK, then ellipsis
+        VERIFY("output({1<8})", "héllo", "output(héllo   )"); // width 5, pad 3
+        VERIFY("output({1>8})", "héllo", "output(   héllo)");
+        VERIFY("output({1|8})", "héllo", "output( héllo  )");
+        VERIFY("output({1<2})", "héllo", "output(hé)");
+        VERIFY("output({1~1})", "héllo", "output(éllo)"); // slices still count characters
+        VERIFY("output({1~0,2})", "héllo", "output(hé)");
+        VERIFY("output({1~-2})", "日本語テキスト", "output(スト)");
+        VERIFY("output({1~1,-1})", "日本語テキスト", "output(本語テキス)");
+        VERIFY("output({1~7})", "日本語テキスト", "output()");
+        VERIFY("output({1:3})", "\e[1m日本語テキスト\e[m", "output(\e[1m日\e[m)"); // escapes not counted
+        VERIFY("output({1:2})", "a\xffz", "output(a\xff)"); // an invalid byte counts as one column
+
+        // The two counters differ: a width that is not a whole number of CJK glyphs.
+        VERIFY("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
+        VERIFY("output({1~0,3})", "日本語テキスト", "output(日本語)"); // but 3 characters is three glyphs
+        VERIFY("output({1<5})", "日本語テキスト", "output(日本)"); // 3 CJK = 6 columns > 5, so cut to 2 glyphs
+        VERIFY("output({1~0,2})", "日本語テキスト", "output(日本)");   // 2 characters regardless of width
+    }
+
     // Success
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
 }

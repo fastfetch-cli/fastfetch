@@ -1,0 +1,145 @@
+name: Reusable iOS / tvOS
+
+on:
+  workflow_call:
+    inputs:
+      system-name:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_TYPE: ${{ vars.CMAKE_BUILD_TYPE || 'RelWithDebInfo' }}
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: uname -a
+        run: uname -a
+
+      - name: print SDK version
+        run: xcrun --sdk ${{ inputs.system-name == 'tvOS' && 'appletvos' || 'iphoneos' }} --show-sdk-version
+
+      # fastfetch runs on jailbroken devices only, and there is no device here: like the Android job,
+      # this one cross-compiles and inspects the result. BUILD_TESTS is on all the same, so that the
+      # tests are at least compiled against the SDK; `ctest` cannot follow, as nothing here runs an
+      # iOS binary.
+      # Rootless jailbreaks install into /var/jb, so the compiled-in config and preset paths have
+      # to use that root; TARGET_DIR_HOME stays /var (CMakeLists.txt hardcodes it for iOS).
+      - name: configure project
+        run: |
+          root=${{ inputs.system-name == 'iOS' && '-DTARGET_DIR_ROOT=/var/jb' || '' }}
+          cmake -DCMAKE_SYSTEM_NAME=${{ inputs.system-name }} -DCMAKE_OSX_ARCHITECTURES=arm64 -DSET_TWEAK=Off -DBUILD_TESTS=On $root .
+
+      # `package` runs CPack, which writes fastfetch-ios-aarch64 / fastfetch-tvos-aarch64 .tar.gz
+      # and .zip in the source tree. The upload step below publishes them as fastfetch-* artifacts
+      # so they can be downloaded from this run and picked up by the release job.
+      - name: build project
+        run: cmake --build . --target package --verbose -j4
+
+      # CMakeLists.txt picks its iOS block by asking the SDK rather than by CMAKE_SYSTEM_NAME, so make
+      # sure what came out is a binary of the platform that was asked for.
+      - name: check platform
+        run: |
+          vtool -show-build fastfetch
+          vtool -show-build fastfetch | grep -q " platform ${{ inputs.system-name == 'tvOS' && 'TVOS' || 'IOS' }}$"
+
+      - name: print dependencies
+        run: otool -L fastfetch
+
+      # A device refuses to run the linker-signed binary ld leaves behind (the process is SIGKILLed on
+      # exec), so the POST_BUILD step must have replaced that signature with an ad-hoc one carrying
+      # the bundle id.
+      - name: check code signature
+        run: |
+          codesign -dv fastfetch 2>&1 | tee codesign.txt
+          grep -q '^Identifier=com.apple.fastfetch$' codesign.txt
+          if grep -q 'linker-signed' codesign.txt; then
+              echo "::error::fastfetch still carries the signature of the linker"
+              exit 1
+          fi
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fastfetch-${{ inputs.system-name == 'tvOS' && 'tvos' || 'ios' }}-aarch64
+          path: ./fastfetch-*.*
+
+  # Rootless jailbreaks install .deb packages with dpkg under /var/jb. This job builds that deb
+  # by hand instead of turning on CPack's DEB generator, for three concrete reasons:
+  #   1. CMakeLists.txt enables DEB only under if(LINUX); the macOS runner here builds TGZ/ZIP.
+  #      Turning it on would mean changing the shared package rules for macOS and tvOS too.
+  #   2. dpkg-deb is not installed on the macOS image. Ubuntu has it, so the signed binaries
+  #      are handed over as an artifact and packaged there; a packaging failure here also
+  #      cannot fail the platform and code-signature checks in the build job.
+  #   3. CPack's default install layout is relative (bin, share/...) under /usr/local and its
+  #      architecture comes from the host dpkg. A rootless package needs files under /var/jb
+  #      and Architecture: iphoneos-arm64. Staging explicitly makes both exact, without
+  #      carrying the in-source macOS build tree across runners for cpack -G DEB.
+  deb:
+    if: inputs.system-name == 'iOS'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fastfetch-ios-aarch64
+          path: artifacts
+
+      - name: stage deb root
+        run: |
+          set -eux
+          mkdir -p unpacked
+          tar xzf artifacts/fastfetch-ios-aarch64.tar.gz -C unpacked
+          # CPack's TGZ has a top-level directory whose name depends on the package variables;
+          # find the binaries instead of assuming a fixed path into that archive.
+          fastfetch=$(find unpacked -type f -name fastfetch -perm -u+x -print -quit)
+          test -n "$fastfetch"
+          root=debroot
+          mkdir -p "$root/DEBIAN" "$root/var/jb/usr/bin"
+          cp "$fastfetch" "$root/var/jb/usr/bin/fastfetch"
+          flashfetch=$(find unpacked -type f -name flashfetch -perm -u+x -print -quit)
+          if [ -n "$flashfetch" ]; then
+              cp "$flashfetch" "$root/var/jb/usr/bin/flashfetch"
+          fi
+          # Read the version from project(VERSION ...) rather than from the tarball name: SET_TWEAK
+          # is off in CI, so this is the same version CPack would put in CPACK_PACKAGE_VERSION.
+          version=$(sed -n '/^project(fastfetch/{n; s/.*VERSION \([0-9][0-9.]*\).*/\1/p;}' CMakeLists.txt)
+          test -n "$version"
+          cat > "$root/DEBIAN/control" <<EOF
+          Package: fastfetch
+          Version: $version
+          Section: utils
+          Priority: optional
+          Architecture: iphoneos-arm64
+          Maintainer: fastfetch authors
+          Description: Fast neofetch-like system information tool
+           Fastfetch is a neofetch-like tool for fetching system information and
+           displaying it in a pretty way.
+          EOF
+          # --root-owner-group records root:wheel in the archive instead of the runner user's uid,
+          # which dpkg would otherwise carry over to the device.
+          dpkg-deb --root-owner-group --build "$root" "fastfetch_${version}_iphoneos-arm64.deb"
+
+      # Guard the two properties that make this a rootless package: the architecture apt will
+      # match, and the /var/jb prefix the binaries are installed under.
+      - name: verify deb
+        run: |
+          dpkg-deb --info fastfetch_*_iphoneos-arm64.deb
+          dpkg-deb --contents fastfetch_*_iphoneos-arm64.deb | grep -E '(^|[ ./])var/jb/usr/bin/fastfetch$'
+
+      - name: upload deb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fastfetch-ios-deb
+          path: ./fastfetch_*_iphoneos-arm64.deb

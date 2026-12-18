@@ -490,5 +490,5 @@ FFModuleBaseInfo ffDisplayModuleInfo = {
         { "Screen preferred refresh rate (in Hz)", "preferred-refresh-rate" },
         { "DPI", "dpi" },
     })),
-    .defaultOrder = 17,
+    .defaultOrder = 170,
 };

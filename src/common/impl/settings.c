@@ -7,8 +7,8 @@
 
 #include <string.h>
 
-#ifdef FF_HAVE_GIO
-    #include <gio/gio.h>
+#if defined(FF_HAVE_GIO) || defined(FF_HAVE_DCONF)
+    #include <glib.h>
 
 typedef struct GVariantGetters {
     FF_LIBRARY_SYMBOL(g_variant_dup_string)
@@ -38,6 +38,10 @@ static FFvariant getGVariantValue(GVariant* variant, FFvarianttype type, const G
 
     return result;
 }
+#endif // FF_HAVE_GIO || FF_HAVE_DCONF
+
+#ifdef FF_HAVE_GIO
+    #include <gio/gio.h>
 
 typedef struct GSettingsData {
     FF_LIBRARY_SYMBOL(g_settings_schema_source_lookup)

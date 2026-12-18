@@ -72,7 +72,7 @@ FFModuleBaseInfo ffKernelModuleInfo = {
         .de = "Kernel",
         .es = "Kernel",
         .fi = "Ydin",
-        .fr = "Kernel",
+        .fr = "Noyau",
         .gl = "Kernel",
         .he = "ליבה",
         .id = "Kernel",
@@ -101,5 +101,5 @@ FFModuleBaseInfo ffKernelModuleInfo = {
         { "Architecture", "arch" },
         { "Page size", "page-size" },
     })),
-    .defaultOrder = 9,
+    .defaultOrder = 90,
 };

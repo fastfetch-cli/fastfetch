@@ -231,5 +231,5 @@ FFModuleBaseInfo ffGamepadModuleInfo = {
         { "Battery percentage num", "battery-percentage" },
         { "Battery percentage bar", "battery-percentage-bar" },
     })),
-    .defaultOrder = 63,
+    .defaultOrder = 630,
 };

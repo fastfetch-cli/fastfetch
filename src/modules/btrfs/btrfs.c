@@ -249,5 +249,5 @@ FFModuleBaseInfo ffBtrfsModuleInfo = {
         { "Node size", "node-size" },
         { "Sector size", "sector-size" },
     })),
-    .defaultOrder = 43,
+    .defaultOrder = 430,
 };

@@ -3,6 +3,7 @@
 #include "common/debug.h"
 
 #include <IOKit/IOKitLib.h>
+#include <TargetConditionals.h>
 
 const char* ffDetectBios(FFBiosResult* bios) {
 #ifndef __aarch64__
@@ -44,6 +45,10 @@ const char* ffDetectBios(FFBiosResult* bios) {
     if (deviceChosen) {
         FF_CFTYPE_AUTO_RELEASE CFStringRef tag = IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("iboot-stage-one-tag"), kCFAllocatorDefault, kNilOptions)
             ?: IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("system-firmware-version"), kCFAllocatorDefault, kNilOptions);
+#if TARGET_OS_IPHONE
+        if (!tag) // iOS doesn't publish `iboot-stage-one-tag`
+            tag = IORegistryEntryCreateCFProperty(deviceChosen, CFSTR("firmware-version"), kCFAllocatorDefault, kNilOptions);
+#endif
         if (tag) {
             ffCfStrGetString(tag, &bios->version);
             uint32_t index = ffStrbufFirstIndexC(&bios->version, '-');

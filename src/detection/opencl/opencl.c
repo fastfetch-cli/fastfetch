@@ -1,7 +1,7 @@
 #include "detection/opencl/opencl.h"
 #include "detection/gpu/gpu.h"
 
-#if !defined(FF_HAVE_OPENCL) && defined(__APPLE__) && defined(MAC_OS_X_VERSION_10_15)
+#if !defined(FF_HAVE_OPENCL) && defined(__APPLE__) && defined(MAC_OS_X_VERSION_10_15) && __has_include(<OpenCL/cl.h>) // Not on iOS / tvOS
     #define FF_HAVE_OPENCL 1
 #endif
 

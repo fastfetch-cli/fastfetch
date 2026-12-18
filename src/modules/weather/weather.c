@@ -127,5 +127,5 @@ FFModuleBaseInfo ffWeatherModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "Weather result", "result" },
     })),
-    .defaultOrder = 66,
+    .defaultOrder = 660,
 };

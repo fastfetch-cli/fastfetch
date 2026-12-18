@@ -102,5 +102,5 @@ FFModuleBaseInfo ffLocaleModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "Locale code", "result" },
     })),
-    .defaultOrder = 54,
+    .defaultOrder = 540,
 };

@@ -130,5 +130,5 @@ FFModuleBaseInfo ffIconsModuleInfo = {
         { "Icons part 1", "icons1" },
         { "Icons part 2", "icons2" },
     })),
-    .defaultOrder = 25,
+    .defaultOrder = 250,
 };

@@ -189,5 +189,5 @@ FFModuleBaseInfo ffKeyboardModuleInfo = {
         { "Name", "name" },
         { "Serial number", "serial" },
     })),
-    .defaultOrder = 65,
+    .defaultOrder = 650,
 };
