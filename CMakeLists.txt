@@ -48,7 +48,9 @@ elseif(APPLE)
     # itself, while the toolchains jailbroken devices are actually built with (Procursus, Theos, clang
     # on the device) select the platform by compiler flags alone and leave it at Darwin.
     include(CheckCSourceCompiles)
-    check_c_source_compiles("#include <TargetConditionals.h>\n#if !TARGET_OS_IPHONE || TARGET_OS_MACCATALYST || TARGET_OS_WATCH || TARGET_OS_VISION\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_IPHONE)
+    # TARGET_OS_VISION (added in Xcode 15) is not defined in older SDKs. Clang 16 diagnoses uses of
+    # undefined TARGET_OS_* macros as errors by default, so normalize them before testing.
+    check_c_source_compiles("#include <TargetConditionals.h>\n#ifndef TARGET_OS_MACCATALYST\n#define TARGET_OS_MACCATALYST 0\n#endif\n#ifndef TARGET_OS_WATCH\n#define TARGET_OS_WATCH 0\n#endif\n#ifndef TARGET_OS_VISION\n#define TARGET_OS_VISION 0\n#endif\n#if !TARGET_OS_IPHONE || TARGET_OS_MACCATALYST || TARGET_OS_WATCH || TARGET_OS_VISION\n#error\n#endif\nint main(void){return 0;}" FF_TARGET_OS_IPHONE)
     if(FF_TARGET_OS_IPHONE)
         set(iOS TRUE CACHE BOOL "..." FORCE)
         set(CMAKE_MACOSX_BUNDLE OFF) # CMake makes every iOS / tvOS executable an .app by default
@@ -1715,9 +1717,16 @@ else()
 endif()
 
 # Test C23 compiler support
-check_c_source_compiles("enum my_enum: long{MY_ENUM_ZERO}; void test(void*p){} int main(int,const char**){[[gnu::cleanup(test)]] void* x=nullptr; return (int)MY_ENUM_ZERO;}" COMPILER_SUPPORTS_C23)
+check_c_source_compiles("enum my_enum: long{MY_ENUM_ZERO}; void test(void*p){} int main(int,const char**){[[gnu::cleanup(test)]] void* x=(void*)0; return (int)MY_ENUM_ZERO;}" COMPILER_SUPPORTS_C23)
 if(NOT COMPILER_SUPPORTS_C23)
     message(FATAL_ERROR "Compiler does not support C23. Please use a newer compiler.")
+endif()
+
+# A hack for Clang 16, which supports most C23 features we use except for the `nullptr` keyword.
+check_c_source_compiles("int main(void){int v=0; int* p=nullptr; return p==nullptr ? v : 0;}" COMPILER_SUPPORTS_NULLPTR)
+if(NOT COMPILER_SUPPORTS_NULLPTR)
+    message(WARNING "Compiler does not support C23 'nullptr' keyword. A workaround will be applied.")
+    target_compile_definitions(libfastfetch PUBLIC $<$<COMPILE_LANGUAGE:C>:nullptr=NULL>)
 endif()
 
 # A hack for AppleClang 17, which supports most C23 features we use except for the `auto` keyword.
