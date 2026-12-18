@@ -3,16 +3,41 @@
 #include "common/debug.h"
 
 #include <IOKit/IOKitLib.h>
-#include <IOKit/IOBSD.h>
-#include <IOKit/storage/IOMedia.h>
-#include <IOKit/storage/IOBlockStorageDriver.h>
-#include <IOKit/storage/IOStorageDeviceCharacteristics.h>
-#include <IOKit/storage/IOStorageProtocolCharacteristics.h>
-#include <IOKit/storage/ata/ATASMARTLib.h>
-#ifdef MAC_OS_X_VERSION_10_15
-    #include <IOKit/storage/nvme/NVMeSMARTLibExternal.h>
+#if __has_include(<IOKit/storage/IOBlockStorageDriver.h>)
+    #include <IOKit/IOBSD.h>
+    #include <IOKit/storage/IOMedia.h>
+    #include <IOKit/storage/IOBlockStorageDriver.h>
+    #include <IOKit/storage/IOStorageDeviceCharacteristics.h>
+    #include <IOKit/storage/IOStorageProtocolCharacteristics.h>
+    #include <IOKit/storage/ata/ATASMARTLib.h>
+    #ifdef MAC_OS_X_VERSION_10_15
+        #include <IOKit/storage/nvme/NVMeSMARTLibExternal.h>
+    #endif
+    #define FF_PHYSICALDISK_HAVE_SMART 1
+#else
+    // The iOS SDK only ships the base IOKit headers. The class name and property keys are the
+    // same as on macOS, but the SMART plug-in interfaces (IOCFPlugIn) are not available there.
+    #define kIOBSDNameKey "BSD Name"
+    #define kIOBlockStorageDriverClass "IOBlockStorageDriver"
+    #define kIOPropertyDeviceCharacteristicsKey "Device Characteristics"
+    #define kIOPropertyVendorNameKey "Vendor Name"
+    #define kIOPropertyProductNameKey "Product Name"
+    #define kIOPropertyProtocolCharacteristicsKey "Protocol Characteristics"
+    #define kIOPropertyPhysicalInterconnectTypeKey "Physical Interconnect"
+    #define kIOPropertyPhysicalInterconnectTypeVirtual "Virtual Interface"
+    #define kIOPropertyPhysicalInterconnectLocationKey "Physical Interconnect Location"
+    #define kIOPropertyProductSerialNumberKey "Serial Number"
+    #define kIOPropertyProductRevisionLevelKey "Product Revision Level"
+    #define kIOPropertyMediumTypeKey "Medium Type"
+    #define kIOPropertyMediumTypeSolidStateKey "Solid State"
+    #define kIOPropertyMediumTypeRotationalKey "Rotational"
+    #define kIOMediaSizeKey "Size"
+    #define kIOMediaRemovableKey "Removable"
+    #define kIOMediaWritableKey "Writable"
+    // kIOServicePlane is defined in <IOKit/IOKitKeys.h>, which IOKitLib.h includes
 #endif
 
+#ifdef FF_PHYSICALDISK_HAVE_SMART
 static inline void wrapIoDestroyPlugInInterface(IOCFPlugInInterface*** pluginInf) {
     assert(pluginInf);
     if (*pluginInf) {
@@ -89,6 +114,7 @@ static const char* detectAtaSmart(io_service_t entryPhysical, FFPhysicalDiskResu
     (*pluginInf)->Release(smartInf);
     return error;
 }
+#endif // FF_PHYSICALDISK_HAVE_SMART
 
 const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options) {
     FF_IOOBJECT_AUTO_RELEASE io_iterator_t iterator = 0;
@@ -223,14 +249,15 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
             }
         }
 
-#ifdef MAC_OS_X_VERSION_10_15
+#ifdef FF_PHYSICALDISK_HAVE_SMART
+        #ifdef MAC_OS_X_VERSION_10_15
         if (!(device->type & FF_PHYSICALDISK_TYPE_VIRTUAL) && (options->temp || options->health)) {
             FF_CFTYPE_AUTO_RELEASE CFBooleanRef nvmeSMARTCapable = IORegistryEntryCreateCFProperty(entryPhysical, CFSTR(kIOPropertyNVMeSMARTCapableKey), nullptr, kNilOptions);
             if (nvmeSMARTCapable && CFBooleanGetValue(nvmeSMARTCapable)) {
                 detectNvmeSmart(entryPhysical, device, options);
             }
         }
-#endif
+        #endif
 
         if (!(device->type & FF_PHYSICALDISK_TYPE_VIRTUAL) && options->health) {
             FF_CFTYPE_AUTO_RELEASE CFBooleanRef ataSMARTCapable = IORegistryEntryCreateCFProperty(entryPhysical, CFSTR(kIOPropertySMARTCapableKey), nullptr, kNilOptions);
@@ -238,6 +265,7 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
                 detectAtaSmart(entryPhysical, device);
             }
         }
+#endif
     }
 
     return nullptr;

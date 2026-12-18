@@ -1151,7 +1151,6 @@ elseif(iOS)
         src/detection/cpuusage/cpuusage_apple.c
         src/detection/cursor/cursor_nosupport.c
         src/detection/disk/disk_bsd.c
-        src/detection/physicaldisk/physicaldisk_nosupport.c
         src/detection/displayserver/displayserver_ios.c
         src/detection/gpu/gpu_ios.c
         src/detection/host/host_ios.c
@@ -1202,6 +1201,7 @@ elseif(iOS)
             src/detection/netio/netio_nosupport.c
             src/detection/npu/npu_nosupport.c
             src/detection/physicalmemory/physicalmemory_nosupport.c
+            src/detection/physicaldisk/physicaldisk_nosupport.c
             src/detection/poweradapter/poweradapter_nosupport.c
             src/detection/sound/sound_nosupport.c
             src/detection/tpm/tpm_nosupport.c
@@ -1223,6 +1223,7 @@ elseif(iOS)
             src/detection/netio/netio_ios.c
             src/detection/npu/npu_apple.c
             src/detection/physicalmemory/physicalmemory_apple.m
+            src/detection/physicaldisk/physicaldisk_apple.c
             src/detection/poweradapter/poweradapter_apple.c
             src/detection/sound/sound_ios.m
             src/detection/tpm/tpm_apple.c
