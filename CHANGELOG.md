@@ -1,3 +1,8 @@
+# Unreleased
+
+Logos:
+* Added a built-in logo for NicoOS. (#2794, Logo)
+
 # 2.73.0
 
 Features:
