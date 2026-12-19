@@ -15,7 +15,12 @@
     #include <fcntl.h>
     #include <sys/ioctl.h>
     #include <drm/amdxdna_accel.h>
+    #include <linux/version.h>
     #define FF_NPU_HAS_AMDXDNA_IOCTL 1
+    // `DRM_AMDXDNA_QUERY_RESOURCE_INFO` and its struct were added in Linux 6.19 headers
+    #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+        #define FF_NPU_HAS_AMDXDNA_RESOURCE_INFO 1
+    #endif
 #endif
 
 // Resolve the marketing name of an accel device from sysfs only (no PCI lookup at all).
@@ -89,6 +94,7 @@ static void detectAmdxdnaInfo(const char* accelName, uint32_t* coreCount, uint32
         FF_DEBUG("  DRM_IOCTL_AMDXDNA_GET_INFO(AIE_METADATA) failed: %s", strerror(errno));
     }
 
+    #ifdef FF_NPU_HAS_AMDXDNA_RESOURCE_INFO
     struct amdxdna_drm_get_resource_info resource = {};
     info.param = DRM_AMDXDNA_QUERY_RESOURCE_INFO;
     info.buffer_size = sizeof(resource);
@@ -100,6 +106,9 @@ static void detectAmdxdnaInfo(const char* accelName, uint32_t* coreCount, uint32
     } else {
         FF_DEBUG("  DRM_IOCTL_AMDXDNA_GET_INFO(RESOURCE_INFO) failed: %s", strerror(errno));
     }
+    #else
+    (void) frequency;
+    #endif
 }
 #endif
 
