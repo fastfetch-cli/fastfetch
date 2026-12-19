@@ -928,6 +928,16 @@ static const FFlogo A[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_AUXO
+    // Auxo Linux
+    {
+        .names = { "auxo" },
+        .lines = FASTFETCH_DATATEXT_LOGO_AUXO,
+        .colors = {
+            FF_COLOR_FG_256 "141",
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_AXOS
     // AxOS
     {
