@@ -406,6 +406,18 @@ static void detectOS(FFOSResult* os) {
             ffStrbufSetS(&os->idLike, "harmonyos");
             ffStrbufSetS(&os->name, "HarmonyOS");
             ffStrbufSetS(&os->prettyName, "HarmonyOS");
+            return;
+        }
+
+        FF_STRBUF_AUTO_DESTROY osName = ffStrbufCreate();
+        if (ffAppendFileBuffer(FASTFETCH_TARGET_DIR_ETC "/osname", &osName)) {
+            ffStrbufTrimSpace(&osName);
+        }
+        if (ffStrbufIgnCaseEqualS(&osName, "AvoryOS") ||
+            ffStrbufEqualS(&instance.state.platform.sysinfo.name, "Ascension")) {
+            ffStrbufSetStatic(&os->id, "avoryos");
+            ffStrbufSetStatic(&os->name, "AvoryOS");
+            ffStrbufSetStatic(&os->prettyName, "AvoryOS");
         }
     }
 }
