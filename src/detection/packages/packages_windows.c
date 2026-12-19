@@ -26,6 +26,7 @@ static uint32_t getNumElements(const char* searchPath, DWORD type, const wchar_t
 
     size_t ignoreLen = ignore ? wcslen(ignore) : 0;
 
+    // A successful query can still leave more entries for the next batch.
     while (true) {
         IO_STATUS_BLOCK ioStatus = {};
         NTSTATUS status = NtQueryDirectoryFile(
@@ -64,9 +65,6 @@ static uint32_t getNumElements(const char* searchPath, DWORD type, const wchar_t
             }
         }
 
-        if (status == STATUS_SUCCESS) {
-            break; // No next page
-        }
     }
 
     if (type == FILE_ATTRIBUTE_DIRECTORY && counter >= 2) {
