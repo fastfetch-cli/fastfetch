@@ -829,7 +829,7 @@ elseif(ANDROID)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
-        src/detection/powerprofile/powerprofile_nosupport.c
+        src/detection/powerprofile/powerprofile_android.c
         src/detection/processes/processes_linux.c
         src/detection/sound/sound_android.c
         src/detection/sound/sound_linux.c

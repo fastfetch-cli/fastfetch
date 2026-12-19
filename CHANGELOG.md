@@ -1,3 +1,7 @@
+# Unreleased
+
+* Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
+
 # 2.73.0
 
 Features:
