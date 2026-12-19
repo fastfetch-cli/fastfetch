@@ -2918,6 +2918,15 @@ if(LINUX)
 elseif(FreeBSD AND NOT DragonFly)
     set(CPACK_FREEBSD_PACKAGE_LICENSE "MIT")
     set(CPACK_GENERATOR "${CPACK_GENERATOR};FREEBSD")
+elseif(iOS AND NOT tvOS AND TARGET_DIR_ROOT STREQUAL "/var/jb")
+    # Rootless jailbreak package. CMAKE_INSTALL_PREFIX already points at /var/jb/usr, so the
+    # staged tree has the var/jb prefix dpkg expects; only the Debian architecture has to be
+    # supplied because dpkg on the device uses iphoneos-arm64 and the host dpkg (if any) does not.
+    set(CPACK_GENERATOR "${CPACK_GENERATOR};DEB")
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "iphoneos-arm64")
+    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 endif()
 
 set(CPACK_SET_DESTDIR ON)
