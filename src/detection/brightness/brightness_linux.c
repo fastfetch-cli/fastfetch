@@ -18,6 +18,158 @@
     #include <fcntl.h>
     #include <unistd.h>
     #include <sys/stat.h>
+    #include <stdlib.h>
+
+    static bool isSocSystem() {
+        FF_AUTO_CLOSE_DIR DIR* dir = opendir("/sys/devices/platform");
+        if (dir == nullptr) {
+            return false;
+        }
+
+        struct dirent* entry;
+        while ((entry = readdir(dir)) != nullptr) {
+            if (ffStrStartsWith(entry->d_name, "soc")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static bool findClassDir(const char* path, char* dir) {
+        if (!realpath(path, dir)) {
+            return false;
+        }
+
+        while (true) {
+            char classPath[PATH_MAX + 8];
+            snprintf(classPath, sizeof(classPath), "%s/class", dir);
+            if (ffPathExists(classPath, FF_PATHTYPE_FILE)) {
+                return true;
+            }
+            if (ffStrEquals(dir, "/")) {
+                return false;
+            }
+
+            char* slash = strrchr(dir, '/');
+            if (slash == nullptr) {
+                return false;
+            }
+            if (slash == dir) {
+                dir[1] = '\0';
+            } else {
+                *slash = '\0';
+            }
+        }
+    }
+
+    static bool findI2cAdapterDir(int bus, char* dir) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "/sys/bus/i2c/devices/i2c-%d", bus);
+        if (findClassDir(path, dir)) {
+            return true;
+        }
+        snprintf(path, sizeof(path), "/sys/bus/i2c/devices/i2c-%d/device", bus);
+        if (findClassDir(path, dir)) {
+            return true;
+        }
+        snprintf(path, sizeof(path), "/sys/bus/i2c/devices/i2c-%d/i2c-dev/i2c-%d/device", bus, bus);
+        return findClassDir(path, dir);
+    }
+
+    static bool isNouveauDriver(const char* adapterDir) {
+        char path[PATH_MAX + 32];
+        char resolved[PATH_MAX];
+        snprintf(path, sizeof(path), "%s/driver/module", adapterDir);
+        if (!realpath(path, resolved)) {
+            snprintf(path, sizeof(path), "%s/driver", adapterDir);
+            if (!realpath(path, resolved)) {
+                return false;
+            }
+        }
+        const char* slash = strrchr(resolved, '/');
+        return slash != nullptr && ffStrEquals(slash + 1, "nouveau");
+    }
+
+    static bool readAdapterClass(const char* adapterDir, uint32_t* classOut) {
+        char path[PATH_MAX + 8];
+        snprintf(path, sizeof(path), "%s/class", adapterDir);
+        char content[32];
+        ssize_t n = ffReadFileData(path, sizeof(content) - 1, content);
+        if (n <= 0) {
+            return false;
+        }
+        content[n] = '\0';
+
+        char* end = nullptr;
+        unsigned long value = strtoul(content, &end, 16);
+        if (end == content) {
+            return false;
+        }
+        *classOut = (uint32_t) value;
+        return true;
+    }
+
+    // Skip I2C adapters that can not serve DDC/CI displays, matching ddcutil's sysfs prefilter.
+    static bool isI2cBusCandidate(int bus) {
+        char namePath[64];
+        snprintf(namePath, sizeof(namePath), "/sys/bus/i2c/devices/i2c-%d/name", bus);
+        FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
+        bool hasName = ffReadFileBuffer(namePath, &name);
+
+        if (hasName) {
+            ffStrbufTrimRightSpace(&name);
+
+            // MST displays attach their DDC adapter to a bus named DPMST, which has no class attribute.
+            if (ffStrbufEqualS(&name, "DPMST")) {
+                return true;
+            }
+
+            static const char* const ignoredPrefixes[] = {
+                "SMBus",
+                "Synopsys DesignWare",
+                "soc:i2cdsi",
+                "smu",
+                "mac-io",
+                "u4",
+                "AMDGPU SMU",
+                "AMDGPU DM i2c OEM bus",
+            };
+            for (size_t i = 0; i < ARRAY_SIZE(ignoredPrefixes); ++i) {
+                if (ffStrbufStartsWithS(&name, ignoredPrefixes[i])) {
+                    FF_DEBUG("Brightness DDC/CI: skipping bus %d: ignored adapter name '%s'", bus, name.chars);
+                    return false;
+                }
+            }
+        }
+
+        char adapterDir[PATH_MAX];
+        bool hasAdapterDir = findI2cAdapterDir(bus, adapterDir);
+        if (hasName && hasAdapterDir && isNouveauDriver(adapterDir) && !ffStrbufStartsWithS(&name, "nvkm-")) {
+            FF_DEBUG("Brightness DDC/CI: skipping bus %d: non-nvkm nouveau adapter '%s'", bus, name.chars);
+            return false;
+        }
+
+        uint32_t adapterClass = 0;
+        if (hasAdapterDir && readAdapterClass(adapterDir, &adapterClass) && adapterClass != 0) {
+            uint32_t cl2 = adapterClass & 0xffff0000u;
+            if (cl2 == 0x030000u || cl2 == 0x0a0000u) {
+                return true;
+            }
+            if (hasName) {
+                FF_DEBUG("Brightness DDC/CI: skipping bus %d: adapter '%s' has non-display class 0x%08x", bus, name.chars, (unsigned) adapterClass);
+            }
+            return false;
+        }
+
+        // Adapters without a PCI class can still be display buses on SoC systems.
+        if (isSocSystem()) {
+            return true;
+        }
+        if (hasName) {
+            FF_DEBUG("Brightness DDC/CI: skipping bus %d: adapter '%s' has no display class", bus, name.chars);
+        }
+        return false;
+    }
 
     // Try to load cache from file
     static bool loadCacheFromFile(FFBrightnessDdcCache* cache) {
@@ -56,6 +208,11 @@
                     cache->count = parsedCount;
                     valid = true;
                     for (size_t i = 0; i < cache->count; ++i) {
+                        if (!isI2cBusCandidate(cache->devices[i])) {
+                            FF_DEBUG("Brightness DDC/CI: cached bus %d is not a DDC/CI candidate", cache->devices[i]);
+                            valid = false;
+                            break;
+                        }
                         char path[32];
                         snprintf(path, sizeof(path), "/dev/i2c-%d", cache->devices[i]);
                         FF_AUTO_CLOSE_FD int fd = open(path, O_RDWR | O_CLOEXEC);
@@ -150,6 +307,10 @@
         cache->count = 0;
 
         for (int i = 0; i < 100 && cache->count < FF_I2C_DEVICE_CACHE_MAX; i++) {
+            if (!isI2cBusCandidate(i)) {
+                continue;
+            }
+
             char path[32];
             snprintf(path, sizeof(path), "/dev/i2c-%d", i);
 
@@ -201,6 +362,11 @@
         FF_DEBUG("Brightness DDC/CI: validating %zu cached bus(es)", cachedCount);
         for (size_t i = 0; i < cachedCount; ++i) {
             const int device = cache->devices[i];
+            if (!isI2cBusCandidate(device)) {
+                FF_DEBUG("Brightness DDC/CI: dropping cached bus %d: not a DDC/CI candidate", device);
+                continue;
+            }
+
             char path[32];
             snprintf(path, sizeof(path), "/dev/i2c-%d", device);
 
@@ -248,8 +414,8 @@
         return result->length > resultLength;
     }
 
-        static const char* detectWithDdcciNative(FFBrightnessOptions* options, FFlist* result) {
-        FFBrightnessDdcCache cache = {0};
+    static const char* detectWithDdcciNative(FFBrightnessOptions* options, FFlist* result) {
+        FFBrightnessDdcCache cache = {};
         FF_DEBUG("Brightness DDC/CI: native detection started (result count=%u)", result->length);
         if (!loadCacheFromFile(&cache)) {
             if (!scanI2cDevices(options, &cache)) {

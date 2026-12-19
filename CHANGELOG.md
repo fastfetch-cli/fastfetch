@@ -2,6 +2,9 @@
 
 * Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
 
+Bugfixes:
+* Fixed Linux brightness detection probing non-display I2C adapters such as AMDGPU SMU buses, which could freeze the system. (#2832, Brightness, Linux)
+
 # 2.73.0
 
 Features:
