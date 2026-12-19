@@ -56,6 +56,9 @@ Bugfixes:
 * Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
 * Fixed the Debian package section never being set to `utils`. (CMake)
 
+Logos:
+* Added B1ackOS (#2773)
+
 # 2.72.0
 
 Changes:
