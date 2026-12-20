@@ -1,3 +1,8 @@
+# 2.73.2
+
+Bugfixes:
+* Fixed sizes just below a prefix boundary being printed as `1024.00 KiB` instead of `1.00 MiB` after rounding, which with `display.size.ndigits: 0` affected everything from 1023.5 up. (#2842, General)
+
 # 2.73.1
 
 * Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
