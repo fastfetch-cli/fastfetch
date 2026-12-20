@@ -219,6 +219,30 @@ int main(void) {
         options->barWidth = 10;
     }
 
+    // A monochrome bar is drawn in the color of the band the value falls in, which has to be the
+    // same band the number picks: each threshold belongs to the lower band
+    {
+        options->pipe = false;
+        options->barWidth = 4;
+        ffStrbufSetS(&options->barBorderLeft, "");
+        ffStrbufSetS(&options->barBorderRight, "");
+        ffStrbufSetS(&options->barColorElapsed, "auto");
+        ffStrbufSetS(&options->barColorTotal, "");
+        ffStrbufSetS(&options->barColorBorder, "");
+
+        const FFPercentageModuleConfig config = { .green = 50, .yellow = 80, .type = FF_PERCENTAGE_TYPE_BAR_MONOCHROME_BIT };
+        VERIFY_BAR(49, config, "\e[32m■■--\e[m");
+        VERIFY_BAR(50, config, "\e[32m■■--\e[m");
+        VERIFY_BAR(51, config, "\e[33m■■--\e[m");
+        VERIFY_BAR(80, config, "\e[33m■■■-\e[m");
+        VERIFY_BAR(81, config, "\e[31m■■■-\e[m");
+
+        const FFPercentageModuleConfig inverted = { .green = 80, .yellow = 50, .type = FF_PERCENTAGE_TYPE_BAR_MONOCHROME_BIT };
+        VERIFY_BAR(49, inverted, "\e[31m■■--\e[m");
+        VERIFY_BAR(50, inverted, "\e[33m■■--\e[m");
+        VERIFY_BAR(80, inverted, "\e[32m■■■-\e[m");
+    }
+
     ffOptionDestroyModuleArg(&module);
     ffOptionsDestroyDisplay(options);
 
