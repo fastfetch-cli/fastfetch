@@ -584,8 +584,24 @@ void ffStrbufAppendDouble(FFstrbuf* strbuf, double value, int8_t precision, bool
 
     strbuf->length += (uint32_t) (end - start);
 
-    if (__builtin_expect(value > 1e21 || value < -1e21, false)) {
-        // If the value is too large, yyjson_write_number will write it in scientific notation
+    // yyjson formats finite values as fixed-point only when:
+    // - precision > 0 (fp_to_fixed): |value| < 1e21
+    // - precision <= 0 (shortest, fast writer): 1e-6 <= |value| < 1e21
+    // - precision <= 0 (shortest, snprintf fallback): 1e-4 <= |value| < 1e17
+    const double absValue = fabs(value);
+#if YYJSON_DISABLE_FAST_FP_CONV
+    const double shortestMax = 1e17;
+    const double shortestMin = 1e-4;
+#else
+    const double shortestMax = 1e21;
+    const double shortestMin = 1e-6;
+#endif
+
+    if (__builtin_expect(
+        !(absValue < (precision > 0 ? 1e21 : shortestMax)) ||
+        (precision <= 0 && value != 0.0 && absValue < shortestMin),
+        false
+    )) {
         return;
     }
 

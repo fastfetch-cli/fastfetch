@@ -968,6 +968,30 @@ int main(void) {
         ffStrbufAppendDouble(&strbuf, -0.0, 0, true);
         VERIFY(ffStrbufEqualS(&strbuf, "-0"));
 
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e-10, -1, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e-10"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, -1e-10, -1, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "-1e-10"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 2e-20, -1, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "2e-20"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e21, 0, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e21"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e21, 2, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e21"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e-10, 2, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "0.00"));
+
         ffStrbufDestroy(&strbuf);
     }
 
@@ -1082,6 +1106,30 @@ int main(void) {
         ffStrbufClear(&strbuf);
         ffStrbufAppendDouble(&strbuf, -0.0, 0, false);
         VERIFY(ffStrbufEqualS(&strbuf, "-0"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e-10, -1, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e-10"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, -1e-10, -1, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "-1e-10"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 2e-20, -1, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "2e-20"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e21, 0, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e21"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e21, 2, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "1e21"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, 1e-10, 2, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "0"));
 
         ffStrbufDestroy(&strbuf);
     }
