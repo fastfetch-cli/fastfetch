@@ -102,9 +102,11 @@ void ffPercentAppendBar(FFstrbuf* buffer, double percent, FFPercentageModuleConf
             if (!autoColorElapsed) {
                 color = options->barColorElapsed.chars;
             } else if (green <= yellow) {
-                if (percent < green) {
+                // Each threshold belongs to the lower band, the same as in `ffPercentAppendNum`, so
+                // that the bar and the number next to it never disagree
+                if (percent <= green) {
                     color = colorGreen;
-                } else if (percent < yellow) {
+                } else if (percent <= yellow) {
                     color = colorYellow;
                 } else {
                     color = colorRed;

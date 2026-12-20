@@ -1,3 +1,8 @@
+# 2.73.2
+
+Bugfixes:
+* Fixed a monochrome percentage bar being colored one band higher than the number next to it when the value is exactly the `green` or `yellow` threshold, e.g. yellow instead of green at 50%. (#2841, General)
+
 # 2.73.1
 
 * Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
