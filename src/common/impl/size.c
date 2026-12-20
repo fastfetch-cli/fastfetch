@@ -1,6 +1,7 @@
 #include "common/size.h"
 
 #include <inttypes.h>
+#include <math.h>
 
 static void appendNum(FFstrbuf* result, uint64_t bytes, uint32_t base, const char** prefixes) {
     const FFOptionsDisplay* options = &instance.config.display;
@@ -10,6 +11,17 @@ static void appendNum(FFstrbuf* result, uint64_t bytes, uint32_t base, const cha
     while (size >= base && counter < options->sizeMaxPrefix && prefixes[counter + 1]) {
         size /= base;
         counter++;
+    }
+
+    // A value just below `base` can round up to it when printed, e.g. 1048575 bytes is 1023.999 KiB
+    // and would show up as `1024.00 KiB` instead of `1.00 MiB`. Move up one more prefix when that
+    // happens. A plain byte count is printed as an integer and never rounds.
+    if (counter > 0 && counter < options->sizeMaxPrefix && prefixes[counter + 1]) {
+        double scale = pow(10, options->sizeNdigits);
+        if (round(size * scale) >= base * scale) {
+            size /= base;
+            counter++;
+        }
     }
 
     if (counter == 0) {
