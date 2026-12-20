@@ -149,5 +149,5 @@ FFModuleBaseInfo ffEditorModuleInfo = {
         { "Full path of real path", "path" },
         { "Version", "version" },
     })),
-    .defaultOrder = 16,
+    .defaultOrder = 160,
 };

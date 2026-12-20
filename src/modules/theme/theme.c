@@ -123,5 +123,5 @@ FFModuleBaseInfo ffThemeModuleInfo = {
         { "Theme part 1", "theme1" },
         { "Theme part 2", "theme2" },
     })),
-    .defaultOrder = 24,
+    .defaultOrder = 240,
 };

@@ -21,13 +21,18 @@
 #endif
 
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__APPLE__) || defined(__NetBSD__) || defined(__HAIKU__)
-    #include <net/if_media.h>
+    #if __has_include(<net/if_media.h>) // Not shipped in the iOS / tvOS SDKs
+        #include <net/if_media.h>
+    #endif
     #include <net/if_dl.h>
 #elif !defined(__GNU__)
     #include <netpacket/packet.h>
 #endif
 #if defined(__sun) || defined(__HAIKU__)
     #include <sys/sockio.h>
+#endif
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
 #endif
 #if defined(__sun)
     #include <kstat.h>
@@ -529,7 +534,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 #endif
     }
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && TARGET_OS_OSX // localip_apple.c, which reads the IORegistry
     void ffLocalIpFixRedactedMacs(FFlist* results);
     ffLocalIpFixRedactedMacs(results);
 #endif
@@ -577,7 +582,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
                         // ethtool_cmd_speed is not available on Android
                         FF_DEBUG("Failed to get speed for interface %s via ethtool", iface->name.chars);
                     }
-#elif __FreeBSD__ || __APPLE__ || __OpenBSD__ || __NetBSD__
+#elif (__FreeBSD__ || __APPLE__ || __OpenBSD__ || __NetBSD__) && defined(IFM_ETHER)
                     struct ifmediareq ifmr = {};
                     ffStrCopy(ifmr.ifm_name, iface->name.chars, IFNAMSIZ);
                     if (ioctl(sockfd, SIOCGIFMEDIA, &ifmr) == 0 && (IFM_TYPE(ifmr.ifm_active) & IFM_ETHER)) {

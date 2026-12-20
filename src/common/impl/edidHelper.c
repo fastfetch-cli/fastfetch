@@ -8,7 +8,7 @@ void ffEdidGetPhysicalResolution(const uint8_t edid[128], uint32_t* width, uint3
 
 void ffEdidGetPreferredResolutionAndRefreshRate(const uint8_t edid[128], uint32_t* width, uint32_t* height, double* refreshRate) {
     for (uint32_t i = 0x36; i < 0x7E; i += 0x12) {    // read through descriptor blocks...
-        if (edid[i] != 0x00 && edid[i + 1] != 0x00) { // a dtd
+        if (edid[i] != 0x00 || edid[i + 1] != 0x00) { // a dtd
             uint32_t hactive = edid[i + 2] + (uint32_t) ((edid[i + 4] & 0xf0) << 4);
             uint32_t hblank = edid[i + 3] + (uint32_t) ((edid[i + 4] & 0x0f) << 8);
             uint32_t vactive = edid[i + 5] + (uint32_t) ((edid[i + 7] & 0xf0) << 4);
@@ -29,9 +29,9 @@ void ffEdidGetVendorAndModel(const uint8_t edid[128], FFstrbuf* result) {
 
 bool ffEdidGetName(const uint8_t edid[128], FFstrbuf* name) {
     // https://github.com/jinksong/read_edid/blob/master/parse-edid/parse-edid.c
-    for (uint32_t i = 0x36; i < 0x7E; i += 0x12) { // read through descriptor blocks...
-        if (edid[i] == 0x00) {                     // not a timing descriptor
-            if (edid[i + 3] == 0xfc) {             // Model Name tag
+    for (uint32_t i = 0x36; i < 0x7E; i += 0x12) {    // read through descriptor blocks...
+        if (edid[i] == 0x00 && edid[i + 1] == 0x00) { // not a timing descriptor
+            if (edid[i + 3] == 0xfc) {                // Model Name tag
                 for (uint32_t j = 0; j < 13; j++) {
                     if (edid[i + 5 + j] == 0x0a) {
                         ffStrbufAppendNS(name, j, (const char*) &edid[i + 5]);

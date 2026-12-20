@@ -224,5 +224,5 @@ FFModuleBaseInfo ffCPUUsageModuleInfo = {
         { "CPU usage (percentage bar, maximum)", "max-bar" },
         { "CPU usage (percentage bar, minimum)", "min-bar" },
     })),
-    .defaultOrder = 35,
+    .defaultOrder = 350,
 };

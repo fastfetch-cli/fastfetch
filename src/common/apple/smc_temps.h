@@ -15,6 +15,7 @@ enum FFTempType: uint8_t {
     FF_TEMP_CPU_M3X,
     FF_TEMP_CPU_M4X,
     FF_TEMP_CPU_M5X,
+    FF_TEMP_CPU_M6X,
 
     FF_TEMP_GPU_INTEL,
     FF_TEMP_GPU_AMD,
@@ -24,6 +25,7 @@ enum FFTempType: uint8_t {
     FF_TEMP_GPU_M3X,
     FF_TEMP_GPU_M4X,
     FF_TEMP_GPU_M5X,
+    FF_TEMP_GPU_M6X,
 
     FF_TEMP_BATTERY,
 

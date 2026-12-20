@@ -203,7 +203,7 @@ static void detectDeepinTerminal(FFTerminalFontResult* terminalFont) {
 static void detectFootTerminal(FFTerminalFontResult* terminalFont) {
     FF_STRBUF_AUTO_DESTROY font = ffStrbufCreate();
 
-    if (!ffParsePropFileConfig("foot/foot.ini", "font=", &font) || !ffStrSet(font.chars)) {
+    if (!ffParsePropFileConfig("foot/foot.ini", "font =", &font) || !ffStrSet(font.chars)) {
         ffFontInitValues(&terminalFont->font, "monospace", "8");
         return;
     }

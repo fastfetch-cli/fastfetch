@@ -1,9 +1,17 @@
 #include "cpu.h"
 #include "common/debug.h"
 #include "common/sysctl.h"
-#include "common/apple/smc_temps.h"
 #include "common/strutil.h"
 
+#include <TargetConditionals.h>
+
+#if TARGET_OS_OSX
+    #include "common/apple/smc_temps.h"
+#else
+    #include "common/apple/mobilegestalt.h"
+#endif
+
+#if TARGET_OS_OSX
 static double detectCpuTemp(const FFCPUOptions* options, const FFstrbuf* cpuName) {
     double result = 0;
 
@@ -29,6 +37,9 @@ static double detectCpuTemp(const FFCPUOptions* options, const FFstrbuf* cpuName
                 case 5:
                     error = ffDetectSmcTemps(FF_TEMP_CPU_M5X, &result);
                     break;
+                case 6:
+                    error = ffDetectSmcTemps(FF_TEMP_CPU_M6X, &result);
+                    break;
                 default:
                     error = "Unsupported Apple Silicon CPU";
             }
@@ -43,7 +54,28 @@ static double detectCpuTemp(const FFCPUOptions* options, const FFstrbuf* cpuName
 
     return result;
 }
+#endif // TARGET_OS_OSX
 
+#if !TARGET_OS_OSX
+static void detectName(FFCPUResult* cpu) {
+    // machdep.cpu.brand_string is "Apple processor" on every A-series SoC; the chip id names it
+    int64_t chipId;
+    const char* error = ffMGGetInt64(CFSTR("ChipID"), &chipId);
+    if (error) {
+        FF_DEBUG("MGCopyAnswer(ChipID) failed: %s", error);
+        return;
+    }
+
+    const char* name = ffCPUAppleChipIdToName((uint32_t) chipId);
+    if (name) {
+        ffStrbufSetStatic(&cpu->name, name);
+    } else {
+        FF_DEBUG("Unknown chip id 0x%llx", (unsigned long long) chipId);
+    }
+}
+#endif
+
+#if TARGET_OS_OSX
 #ifdef __aarch64__
     #include "common/apple/cf_helpers.h"
 
@@ -52,21 +84,32 @@ static double detectCpuTemp(const FFCPUOptions* options, const FFstrbuf* cpuName
 static const char* detectFrequency(FFCPUResult* cpu) {
     // https://github.com/giampaolo/psutil/pull/2222/files
 
-    FF_IOOBJECT_AUTO_RELEASE io_registry_entry_t entryDevice = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceNameMatching("pmgr"));
-    if (!entryDevice) {
-        FF_DEBUG("IOServiceGetMatchingService() failed");
-        return "IOServiceGetMatchingService() failed";
+    // On Apple M6 (t8152), "voltage-states5-sram" moved from "pmgr" to "pmgr-child@700000",
+    // which is not a child of "pmgr". Enumerate AppleARMIODevice services to handle both layouts.
+    FF_IOOBJECT_AUTO_RELEASE io_iterator_t iterator = IO_OBJECT_NULL;
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL, IOServiceMatching("AppleARMIODevice"), &iterator) != kIOReturnSuccess) {
+        FF_DEBUG("IOServiceGetMatchingServices(AppleARMIODevice) failed");
+        return "IOServiceGetMatchingServices(AppleARMIODevice) failed";
     }
 
-    if (!IOObjectConformsTo(entryDevice, "AppleARMIODevice")) {
-        FF_DEBUG("\"pmgr\" should conform to \"AppleARMIODevice\"");
-        return "\"pmgr\" should conform to \"AppleARMIODevice\"";
+    FF_CFTYPE_AUTO_RELEASE CFDataRef freqProperty = nullptr;
+    io_registry_entry_t entryDevice;
+    while ((entryDevice = IOIteratorNext(iterator)) != IO_OBJECT_NULL) {
+        CFTypeRef property = IORegistryEntryCreateCFProperty(entryDevice, CFSTR("voltage-states5-sram"), kCFAllocatorDefault, kNilOptions);
+        IOObjectRelease(entryDevice);
+        if (property == nullptr) {
+            continue;
+        }
+        if (CFGetTypeID(property) != CFDataGetTypeID()) {
+            CFRelease(property);
+            continue;
+        }
+        freqProperty = (CFDataRef) property;
+        break;
     }
-
-    FF_CFTYPE_AUTO_RELEASE CFDataRef freqProperty = (CFDataRef) IORegistryEntryCreateCFProperty(entryDevice, CFSTR("voltage-states5-sram"), kCFAllocatorDefault, kNilOptions);
-    if (!freqProperty || CFGetTypeID(freqProperty) != CFDataGetTypeID()) {
-        FF_DEBUG("\"voltage-states5-sram\" in \"pmgr\" is not found");
-        return "\"voltage-states5-sram\" in \"pmgr\" is not found";
+    if (freqProperty == nullptr) {
+        FF_DEBUG("\"voltage-states5-sram\" in AppleARMIODevice is not found");
+        return "\"voltage-states5-sram\" in AppleARMIODevice is not found";
     }
 
     // voltage-states5-sram stores supported <frequency / voltage> pairs of pcores from the lowest to the highest
@@ -107,6 +150,7 @@ static const char* detectFrequency(FFCPUResult* cpu) {
     return nullptr;
 }
 #endif
+#endif // TARGET_OS_OSX
 
 static const char* detectCoreCount(FFCPUResult* cpu) {
     uint32_t nPerfLevels = (uint32_t) ffSysctlGetInt("hw.nperflevels", 0);
@@ -130,17 +174,26 @@ static const char* detectCoreCount(FFCPUResult* cpu) {
 }
 
 const char* ffDetectCPUImpl(const FFCPUOptions* options, FFCPUResult* cpu) {
-    const char* error = ffSysctlGetString("machdep.cpu.brand_string", &cpu->name);
-    if (error != nullptr) {
-        FF_DEBUG("sysctlbyname(machdep.cpu.brand_string) failed: %s", error);
-        return "sysctlbyname(machdep.cpu.brand_string) failed";
+#if !TARGET_OS_OSX
+    detectName(cpu);
+#endif
+    if (cpu->name.length == 0) {
+        const char* error = ffSysctlGetString("machdep.cpu.brand_string", &cpu->name);
+        if (error != nullptr) {
+            FF_DEBUG("sysctlbyname(machdep.cpu.brand_string) failed: %s", error);
+            return "sysctlbyname(machdep.cpu.brand_string) failed";
+        }
     }
 
+#if TARGET_OS_OSX
     ffSysctlGetString("machdep.cpu.vendor", &cpu->vendor);
-    cpu->packages = (uint16_t) ffSysctlGetInt("hw.packages", 1);
     if (cpu->vendor.length == 0 && ffStrbufStartsWithS(&cpu->name, "Apple ")) {
         ffStrbufAppendS(&cpu->vendor, "Apple");
     }
+#else
+    ffStrbufSetStatic(&cpu->vendor, "Apple");
+#endif
+    cpu->packages = (uint16_t) ffSysctlGetInt("hw.packages", 1);
 
     cpu->coresPhysical = (uint16_t) ffSysctlGetInt("hw.physicalcpu_max", 1);
     if (cpu->coresPhysical == 1) {
@@ -158,12 +211,22 @@ const char* ffDetectCPUImpl(const FFCPUOptions* options, FFCPUResult* cpu) {
     }
 
     ffCPUDetectByCpuid(cpu);
+#if TARGET_OS_OSX
     detectFrequency(cpu);
     if (options->showPeCoreCount) {
         detectCoreCount(cpu);
     }
 
     cpu->temperature = options->temp ? detectCpuTemp(options, &cpu->name) : FF_CPU_TEMP_UNSET;
+#else
+    if (options->showPeCoreCount) {
+        detectCoreCount(cpu);
+    }
+
+    // No frequency: the pmgr voltage-state tables macOS reads it from use a different, undocumented
+    // encoding on A-series SoCs. No temperature either: there is no SMC.
+    cpu->temperature = FF_CPU_TEMP_UNSET;
+#endif
 
     return nullptr;
 }

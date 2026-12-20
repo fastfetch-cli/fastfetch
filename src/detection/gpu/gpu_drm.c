@@ -1,6 +1,6 @@
 #include "gpu.h"
 
-#if FF_HAVE_DRM || __has_include(<drm/drm.h>)
+#ifdef FF_GPU_HAS_DRM
     #include <fcntl.h>
     #include <sys/ioctl.h>
 
@@ -345,6 +345,7 @@ const char* ffDrmDetectAsahi(FFGPUResult* gpu, int fd) {
     #endif
 
 const char* ffDrmDetectNouveau(FFGPUResult* gpu, int fd) {
+    #ifdef NOUVEAU_GETPARAM_FB_SIZE
     struct drm_nouveau_getparam getparam = {};
 
     getparam.param = NOUVEAU_GETPARAM_FB_SIZE;
@@ -363,9 +364,13 @@ const char* ffDrmDetectNouveau(FFGPUResult* gpu, int fd) {
     }
 
     return nullptr;
+    #else
+    FF_UNUSED(gpu, fd)
+    return "nouveau detection requires Linux 6.6 or newer kernel headers";
+    #endif
 }
 
-#endif // FF_HAVE_DRM
+#endif // FF_GPU_HAS_DRM
 
 #include "gpu_driver_specific.h"
 

@@ -362,7 +362,8 @@ static const char* printJsonConfig(FFdata* data, bool prepare) {
                     // from there would leave every later module unprepared -- which the print pass
                     // would then report as a failure of theirs.
                     // `parallel` is on by default, so leaving the key out is the parallel case too.
-                    if (gatedOnSucceeded && ffStrEqualsIgnCase(yyjson_get_str(yyjson_obj_get(module, "type")), ffCommandModuleInfo.name)) {
+                    const char* gatedType = yyjson_get_str(yyjson_obj_get(module, "type"));
+                    if (gatedOnSucceeded && gatedType && ffStrEqualsIgnCase(gatedType, ffCommandModuleInfo.name)) {
                         yyjson_val* parallel = yyjson_obj_get(module, "parallel");
                         if (parallel == nullptr || yyjson_get_bool(parallel)) {
                             FF_DEBUG("The command module at index %zu is gated on 'condition.succeeded' and runs in parallel", idx);

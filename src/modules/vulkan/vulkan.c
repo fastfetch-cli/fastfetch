@@ -169,5 +169,5 @@ FFModuleBaseInfo ffVulkanModuleInfo = {
         { "Conformance version", "conformance-version" },
         { "Instance version", "instance-version" },
     })),
-    .defaultOrder = 55,
+    .defaultOrder = 550,
 };

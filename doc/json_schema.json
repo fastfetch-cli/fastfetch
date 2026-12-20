@@ -436,6 +436,10 @@
             "description": "Output format for the `NetIO` module. See Wiki for formatting syntax\n    1. {rx-size}: Size of data received [per second] (formatted)\n    2. {tx-size}: Size of data sent [per second] (formatted)\n    3. {ifname}: Interface name *\n    4. {is-default-route}: Is default route\n    5. {rx-bytes}: Size of data received [per second] (in bytes)\n    6. {tx-bytes}: Size of data sent [per second] (in bytes)\n    7. {rx-packets}: Number of packets received [per second]\n    8. {tx-packets}: Number of packets sent [per second]\n    9. {rx-errors}: Number of errors received [per second]\n    10. {tx-errors}: Number of errors sent [per second]\n    11. {rx-drops}: Number of packets dropped when receiving [per second]\n    12. {tx-drops}: Number of packets dropped when sending [per second]",
             "type": "string"
         },
+        "npuFormat": {
+            "description": "Output format for the `NPU` module. See Wiki for formatting syntax\n    1. {name}: NPU model name\n    2. {frequency}: Maximum frequency (e.g. 1200 MHz; empty when unavailable)\n    3. {core-count}: Core count (empty when unavailable)",
+            "type": "string"
+        },
         "openclFormat": {
             "description": "Output format for the `OpenCL` module. See Wiki for formatting syntax\n    1. {version}: Platform version\n    2. {name}: Platform name\n    3. {vendor}: Platform vendor",
             "type": "string"
@@ -466,6 +470,10 @@
         },
         "poweradapterFormat": {
             "description": "Output format for the `PowerAdapter` module. See Wiki for formatting syntax\n    1. {watts}: Power adapter watts\n    2. {name}: Power adapter name\n    3. {manufacturer}: Power adapter manufacturer\n    4. {model-name}: Power adapter model name\n    5. {description}: Power adapter description\n    6. {serial}: Power adapter serial number",
+            "type": "string"
+        },
+        "powerprofileFormat": {
+            "description": "Output format for the `PowerProfile` module. See Wiki for formatting syntax\n    1. {profile}: Power profile name\n    2. {platform-api}: Platform API used for detection",
             "type": "string"
         },
         "processesFormat": {
@@ -1668,6 +1676,7 @@
                             "monitor",
                             "mouse",
                             "netio",
+                            "npu",
                             "opencl",
                             "opengl",
                             "os",
@@ -1676,6 +1685,7 @@
                             "physicalmemory",
                             "player",
                             "poweradapter",
+                            "powerprofile",
                             "processes",
                             "publicip",
                             "top",
@@ -3682,6 +3692,38 @@
                                 }
                             },
                             {
+                                "title": "NPU",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "type": {
+                                        "const": "npu",
+                                        "description": "Print information about Neural Processing Units"
+                                    },
+                                    "key": {
+                                        "$ref": "#/$defs/key"
+                                    },
+                                    "keyColor": {
+                                        "$ref": "#/$defs/keyColor"
+                                    },
+                                    "keyIcon": {
+                                        "$ref": "#/$defs/keyIcon"
+                                    },
+                                    "keyWidth": {
+                                        "$ref": "#/$defs/keyWidth"
+                                    },
+                                    "outputColor": {
+                                        "$ref": "#/$defs/outputColor"
+                                    },
+                                    "format": {
+                                        "$ref": "#/$defs/npuFormat"
+                                    },
+                                    "condition": {
+                                        "$ref": "#/$defs/conditions"
+                                    }
+                                }
+                            },
+                            {
                                 "title": "NetIO",
                                 "type": "object",
                                 "additionalProperties": false,
@@ -4094,6 +4136,38 @@
                                     },
                                     "format": {
                                         "$ref": "#/$defs/poweradapterFormat"
+                                    },
+                                    "condition": {
+                                        "$ref": "#/$defs/conditions"
+                                    }
+                                }
+                            },
+                            {
+                                "title": "Power Profile",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "type": {
+                                        "const": "powerprofile",
+                                        "description": "Print the active OS power profile"
+                                    },
+                                    "key": {
+                                        "$ref": "#/$defs/key"
+                                    },
+                                    "keyColor": {
+                                        "$ref": "#/$defs/keyColor"
+                                    },
+                                    "keyIcon": {
+                                        "$ref": "#/$defs/keyIcon"
+                                    },
+                                    "keyWidth": {
+                                        "$ref": "#/$defs/keyWidth"
+                                    },
+                                    "outputColor": {
+                                        "$ref": "#/$defs/outputColor"
+                                    },
+                                    "format": {
+                                        "$ref": "#/$defs/powerprofileFormat"
                                     },
                                     "condition": {
                                         "$ref": "#/$defs/conditions"

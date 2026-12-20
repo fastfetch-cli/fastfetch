@@ -116,7 +116,7 @@ static bool getBusProperties(FFDBusData* data, const char* busName, FFMediaResul
     }
 
     DBusMessageIter rootIterator;
-    if (!data->lib->ffdbus_message_iter_init(reply, &rootIterator) &&
+    if (!data->lib->ffdbus_message_iter_init(reply, &rootIterator) ||
         data->lib->ffdbus_message_iter_get_arg_type(&rootIterator) != DBUS_TYPE_ARRAY) {
         data->lib->ffdbus_message_unref(reply);
         return false;
@@ -154,9 +154,9 @@ static bool getBusProperties(FFDBusData* data, const char* busName, FFMediaResul
 
     if (result->song.length == 0) {
         if (result->url.length) {
+            // URLs such as `spotify:track:...` have no `/`
             const char* fileName = memrchr(result->url.chars, '/', result->url.length);
-            assert(fileName);
-            ++fileName;
+            fileName = fileName ? fileName + 1 : result->url.chars;
             ffStrbufEnsureFixedLengthFree(&result->song, result->url.length - (uint32_t) (fileName - result->url.chars));
             for (; *fileName && *fileName != '?'; ++fileName) {
                 if (*fileName != '%') {
@@ -228,6 +228,7 @@ static void getBestBus(FFDBusData* data, FFMediaResult* result) {
 
     DBusMessageIter rootIterator;
     if (!data->lib->ffdbus_message_iter_init(reply, &rootIterator) || data->lib->ffdbus_message_iter_get_arg_type(&rootIterator) != DBUS_TYPE_ARRAY) {
+        data->lib->ffdbus_message_unref(reply);
         return;
     }
 

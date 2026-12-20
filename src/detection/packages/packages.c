@@ -4,6 +4,10 @@
 #include <inttypes.h>
 #include <stddef.h>
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+#endif
+
 void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options);
 
 const char* ffDetectPackages(FFPackagesResult* result, FFPackagesOptions* options) {
@@ -139,7 +143,7 @@ uint32_t ffPackagesGetNumElements(const char* dirname, bool isdir) {
     return num_elements;
 }
 
-#elif __APPLE__
+#elif __APPLE__ && !TARGET_OS_TV // syscall() is not merely deprecated but unavailable on tvOS
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations" // syscall
 

@@ -32,13 +32,15 @@ bool ffPrintPhysicalMemory(FFPhysicalMemoryOptions* options) {
 
             if (device->installed) {
                 fputs(prettySize.chars, stdout);
-                fputs(" - ", stdout);
-                ffStrbufWriteTo(&device->type, stdout);
-                if (device->maxSpeed > 0) {
-                    printf("-%u", device->maxSpeed);
-                }
-                if (device->runningSpeed > 0 && device->runningSpeed != device->maxSpeed) {
-                    printf(" @ %u MT/s", device->runningSpeed);
+                if (device->type.length > 0) {
+                    fputs(" - ", stdout);
+                    ffStrbufWriteTo(&device->type, stdout);
+                    if (device->maxSpeed > 0) {
+                        printf("-%u", device->maxSpeed);
+                    }
+                    if (device->runningSpeed > 0 && device->runningSpeed != device->maxSpeed) {
+                        printf(" @ %u MT/s", device->runningSpeed);
+                    }
                 }
                 if (device->vendor.length > 0) {
                     printf(" (%s)", device->vendor.chars);
@@ -203,5 +205,5 @@ FFModuleBaseInfo ffPhysicalMemoryModuleInfo = {
         { "True if ECC enabled", "is-ecc-enabled" },
         { "True if a memory module is installed in the slot", "is-installed" },
     })),
-    .defaultOrder = 40,
+    .defaultOrder = 400,
 };

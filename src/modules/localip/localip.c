@@ -451,7 +451,7 @@ FFModuleBaseInfo ffLocalIPModuleInfo = {
         .he = "IP מקומי",
         .id = "IP Lokal",
         .it = "IP locale",
-        .ja = "ローカル IP",
+        .ja = "ローカルIP",
         .ko = "로컬 IP",
         .pl = "Lokalny adres IP",
         .pt = "IP local",
@@ -478,5 +478,5 @@ FFModuleBaseInfo ffLocalIPModuleInfo = {
         { "Link speed (formatted)", "speed" },
         { "Interface flags", "flags" },
     })),
-    .defaultOrder = 50,
+    .defaultOrder = 500,
 };

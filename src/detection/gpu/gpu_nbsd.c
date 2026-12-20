@@ -29,6 +29,7 @@ static inline int pciReadConf(int fd, uint32_t bus, uint32_t device, uint32_t fu
 
 const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus) {
     char pciDevPath[] = "/dev/pciXXX";
+    bool found = false;
 
     for (uint32_t idev = 0; idev <= 255; idev++) {
         snprintf(pciDevPath + strlen("/dev/pci"), 4, "%u", idev);
@@ -39,8 +40,10 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
                 break; // No more /dev/pciN devices
             }
             FF_DEBUG("open(\"%s\", O_RDONLY | O_CLOEXEC) failed: %s", pciDevPath, strerror(errno));
-            return "open(\"/dev/pciN\", O_RDONLY | O_CLOEXEC) failed";
+            continue;
         }
+
+        found = true;
 
         struct pciio_businfo businfo;
         if (ioctl(pcifd, PCI_IOC_BUSINFO, &businfo) != 0) {
@@ -102,10 +105,10 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
                 gpu->pcieSpeed = FF_GPU_PCIE_SPEED_UNSET;
 
                 if (gpu->vendor.chars == FF_GPU_VENDOR_NAME_AMD) {
-                    ffGPUQueryAmdGpuName(PCI_PRODUCT(pciid), PCI_REVISION(pciid), gpu);
+                    ffGPUQueryAmdGpuName((uint16_t) PCI_PRODUCT(pciid), PCI_REVISION(pciid), gpu);
                 }
                 if (gpu->name.length == 0) {
-                    ffGPUFillVendorAndName(PCI_SUBCLASS(pciclass), PCI_VENDOR(pciid), PCI_PRODUCT(pciid), gpu);
+                    ffGPUFillVendorAndName(PCI_SUBCLASS(pciclass), PCI_VENDOR(pciid), (uint16_t) PCI_PRODUCT(pciid), gpu);
                 }
 
                 struct pciio_drvname drvname = {
@@ -119,5 +122,5 @@ const char* ffDetectGPUImpl([[maybe_unused]] const FFGPUOptions* options, FFlist
         }
     }
 
-    return nullptr;
+    return found ? nullptr : "No PCI devices found";
 }

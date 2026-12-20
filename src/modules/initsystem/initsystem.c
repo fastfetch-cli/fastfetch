@@ -139,5 +139,5 @@ FFModuleBaseInfo ffInitSystemModuleInfo = {
         { "Init system version path", "version" },
         { "Init system pid", "pid" },
     })),
-    .defaultOrder = 10,
+    .defaultOrder = 100,
 };

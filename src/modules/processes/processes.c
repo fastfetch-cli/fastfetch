@@ -112,5 +112,5 @@ FFModuleBaseInfo ffProcessesModuleInfo = {
         { "Process count", "result" },
         { "Thread count", "threads" },
     })),
-    .defaultOrder = 13,
+    .defaultOrder = 130,
 };

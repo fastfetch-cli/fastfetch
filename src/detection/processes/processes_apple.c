@@ -6,7 +6,11 @@
 #include <string.h>
 
 #include <sys/sysctl.h>
-#import <libproc.h>
+#if __has_include(<libproc.h>)
+    #import <libproc.h>
+#else
+    #include "common/apple/libproc_compat.h"
+#endif
 
 const char* ffDetectProcesses(const FFProcessesOptions* options, FFProcessesResult* result) {
     int request[] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL };

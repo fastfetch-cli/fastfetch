@@ -74,7 +74,7 @@ FFModuleBaseInfo ffWMThemeModuleInfo = {
         .he = "ערכת נושא של מנהל חלונות",
         .id = "Tema Manajer Jendela",
         .it = "Tema del gestore finestre",
-        .ja = "ウィンドウマネージャのテーマ",
+        .ja = "WMテーマ",
         .ko = "윈도우 관리자 테마",
         .pl = "Motyw menedżera okien",
         .pt = "Tema do gerenciador de janelas",
@@ -94,5 +94,5 @@ FFModuleBaseInfo ffWMThemeModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "WM theme", "result" },
     })),
-    .defaultOrder = 23,
+    .defaultOrder = 230,
 };

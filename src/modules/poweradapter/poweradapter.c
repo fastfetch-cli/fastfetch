@@ -148,5 +148,5 @@ FFModuleBaseInfo ffPowerAdapterModuleInfo = {
         { "Power adapter description", "description" },
         { "Power adapter serial number", "serial" },
     })),
-    .defaultOrder = 46,
+    .defaultOrder = 460,
 };

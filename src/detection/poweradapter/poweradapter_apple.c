@@ -2,8 +2,17 @@
 #include "poweradapter.h"
 #include "common/apple/cf_helpers.h"
 
-#include <IOKit/ps/IOPowerSources.h>
-#include <IOKit/ps/IOPSKeys.h>
+#if __has_include(<IOKit/ps/IOPowerSources.h>)
+    #include <IOKit/ps/IOPowerSources.h>
+    #include <IOKit/ps/IOPSKeys.h>
+#else
+    // The iOS SDK ships no IOKit.ps headers; the function and keys are the same as on macOS.
+    [[clang::weak_import]] extern CFDictionaryRef IOPSCopyExternalPowerAdapterDetails(void);
+    #define kIOPSNameKey "Name"
+    #define kIOPSPowerAdapterIDKey "AdapterID"
+    #define kIOPSPowerAdapterWattsKey "Watts"
+    #define kIOPSPowerAdapterSerialNumberKey "SerialNumber"
+#endif
 
 const char* ffDetectPowerAdapter(FFlist* results) {
     FF_CFTYPE_AUTO_RELEASE CFDictionaryRef details = IOPSCopyExternalPowerAdapterDetails();
