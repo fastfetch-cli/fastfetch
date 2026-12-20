@@ -724,8 +724,8 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, ZETA)) {
-        packageCounts->zeta += getNumElements(baseDir, "/var/db/zeta/packages", true);
-        packageCounts->zeta += getNumElements(baseDir, "/var/db/zeta/dependencies", true);
+        packageCounts->zeta += getNumElements(baseDir, "/var/db/zeta/constructs", true);
+        packageCounts->zeta += getNumElements(baseDir, "/var/db/zeta/dependents", true);
     }
 }
 
