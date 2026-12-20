@@ -122,7 +122,7 @@ static const FFlogo T[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_TRUENAS_SCALE
     // TrueNAS Scale
     {
-        .names = { "TrueNAS-Scale" },
+        .names = { "TrueNAS-Scale", "TrueNAS" },
         .lines = FASTFETCH_DATATEXT_LOGO_TRUENAS_SCALE,
         .colors = {
             FF_COLOR_FG_256 "39",
