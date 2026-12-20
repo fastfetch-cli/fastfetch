@@ -599,7 +599,10 @@ void ffStrbufAppendDouble(FFstrbuf* strbuf, double value, int8_t precision, bool
 
     if (__builtin_expect(
         !(absValue < (precision > 0 ? 1e21 : shortestMax)) ||
-        (precision <= 0 && value != 0.0 && absValue < shortestMin),
+        (precision <= 0 && value != 0.0 && absValue < shortestMin) ||
+        // -ffast-math (ENABLE_FAST_MATH, on by default) lets the compiler drop the comparisons above
+        // for NaN and Infinity, so also check the text: fixed-point output always has a '.'
+        memchr(start, '.', (size_t) (end - start)) == NULL,
         false
     )) {
         return;

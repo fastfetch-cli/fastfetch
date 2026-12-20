@@ -1,6 +1,7 @@
 #include "common/FFstrbuf.h"
 #include "common/textModifier.h"
 
+#include <math.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -992,6 +993,26 @@ int main(void) {
         ffStrbufAppendDouble(&strbuf, 1e-10, 2, true);
         VERIFY(ffStrbufEqualS(&strbuf, "0.00"));
 
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 0, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 3, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, INFINITY, 2, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "Infinity"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 5, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, -INFINITY, 12, true);
+        VERIFY(ffStrbufEqualS(&strbuf, "-Infinity"));
+
         ffStrbufDestroy(&strbuf);
     }
 
@@ -1130,6 +1151,26 @@ int main(void) {
         ffStrbufClear(&strbuf);
         ffStrbufAppendDouble(&strbuf, 1e-10, 2, false);
         VERIFY(ffStrbufEqualS(&strbuf, "0"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 0, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 3, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, INFINITY, 2, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "Infinity"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, NAN, 5, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "NaN"));
+
+        ffStrbufClear(&strbuf);
+        ffStrbufAppendDouble(&strbuf, -INFINITY, 12, false);
+        VERIFY(ffStrbufEqualS(&strbuf, "-Infinity"));
 
         ffStrbufDestroy(&strbuf);
     }
