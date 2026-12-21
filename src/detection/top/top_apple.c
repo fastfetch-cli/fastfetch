@@ -5,7 +5,11 @@
 #include <errno.h>
 #include <string.h>
 #include <sys/sysctl.h>
-#include <libproc.h>
+#if __has_include(<libproc.h>)
+    #include <libproc.h>
+#else
+    #include "common/apple/libproc_compat.h"
+#endif
 
 const char* ffTopGetProcessSnapshot(FFlist* snapshots, FFTopTypes showTypes) {
     int npids = proc_listallpids(nullptr, 0);

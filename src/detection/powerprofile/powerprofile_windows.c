@@ -5,10 +5,8 @@
 #include <windows.h>
 #include <powrprof.h>
 
-// `PowerGetEffectiveOverlayScheme` (Windows 10 1709+) is not in mingw's powrprof.h, and every
-// entry point is resolved with dlsym anyway so that BINARY_LINK_TYPE=dlopen does not grow a link
-// dependency on powrprof, so it is the only one declared by hand.
-typedef DWORD(WINAPI* FnPowerGetEffectiveOverlayScheme)(GUID*);
+// `PowerGetEffectiveOverlayScheme` (Windows 10 1709+) is not in mingw's powrprof.h.
+WINAPI DWORD PowerGetEffectiveOverlayScheme(GUID*);
 
 // The three built-in plans. They are identified by GUID rather than by the name
 // `PowerReadFriendlyName` would return, because that name is localized ("平衡" on a Chinese
@@ -54,14 +52,14 @@ const char* ffDetectPowerProfile(FFPowerProfileResult* result) {
     // binding handle in its own data section. Unloading the DLL therefore throws the binding
     // away and the next call pays for endpoint resolution again
     FF_LIBRARY_LOAD(powrprof, "dlopen powrprof failed", "powrprof" FF_LIBRARY_EXTENSION, -1)
+    FF_LIBRARY_LOAD_SYMBOL(powrprof, PowerGetEffectiveOverlayScheme, "dlsym PowerGetEffectiveOverlayScheme failed");
 
     // Windows 10 1709+ replaced the user-facing power plan with the power overlay: Settings only
     // offers "Best power efficiency" / "Balanced" / "Best performance", and the plan underneath
     // stays whatever it was. That is the value the user actually picked, so it is asked for first.
-    auto getOverlay = (FnPowerGetEffectiveOverlayScheme) dlsym(powrprof, "PowerGetEffectiveOverlayScheme");
-    if (getOverlay) {
+    if (ffPowerGetEffectiveOverlayScheme) {
         GUID overlayGuid = {};
-        DWORD status = getOverlay(&overlayGuid);
+        DWORD status = ffPowerGetEffectiveOverlayScheme(&overlayGuid);
         if (status != ERROR_SUCCESS) {
             FF_DEBUG("PowerProfile: PowerGetEffectiveOverlayScheme failed with %lu", status);
         } else if (IsEqualGUID(&overlayGuid, &GUID_OVERLAY_NONE)) {

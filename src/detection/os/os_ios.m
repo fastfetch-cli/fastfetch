@@ -8,9 +8,8 @@
 
 static void parseSystemVersion(FFOSResult* os) {
     // ProductName is no use here: it still reads "iPhone OS" on every iPad and "Apple TVOS" on tvOS
-    NSError* error;
     NSDictionary* dict = [NSDictionary dictionaryWithContentsOfURL:[NSURL fileURLWithPath:@"/System/Library/CoreServices/SystemVersion.plist"]
-                                                             error:&error];
+                                                             error:nullptr];
     if (!dict) {
         return;
     }

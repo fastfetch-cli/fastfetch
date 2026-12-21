@@ -32,7 +32,7 @@ static float logoParseFloat(const char* key, const char* value, float min, float
     }
     char* end = nullptr;
     double parsed = strtod(value, &end);
-    if (end == value || *end != '\0' || parsed < min || parsed > max) {
+    if (end == value || *end != '\0' || !(parsed >= min && parsed <= max)) {
         fprintf(stderr, "Error: %s must be a number between %g and %g\n", key, min, max);
         exit(477);
     }

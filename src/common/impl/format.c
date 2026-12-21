@@ -350,8 +350,9 @@ static bool skipAnsiEscape(FFstrbuf* in, FFstrbuf* out, FFstrbuf* trailingEscape
     return true;
 }
 
-// Truncation, padding and substrings count UTF-8 characters, not bytes, so that a multi-byte
-// character is never cut in half. Invalid bytes count as one character each.
+// Substring indices (~) count UTF-8 characters, not bytes or display columns, so that a multi-byte
+// character is never cut in half and `~0,3` always means the first three characters regardless of
+// how wide they render. Invalid bytes count as one character each.
 //
 // Walks at most `charCount` characters and returns the byte offset of the first byte of the
 // character with that index, or the length of the string if it has fewer characters. Because the
@@ -383,6 +384,42 @@ static uint32_t utf8CharOffset(const FFstrbuf* str, uint32_t charCount, uint32_t
 
     if (walkedChars) {
         *walkedChars = walked;
+    }
+    return (uint32_t) (p - start);
+}
+
+// Truncation (`:`) and padding (`<`, `>`, `|`) count display columns, so a CJK or emoji character
+// takes two and the value lines up with the rest of the terminal output. Multi-byte characters are
+// never cut in half: a character that would cross `columnCount` is left out, so the returned prefix
+// is never wider than requested. Invalid bytes count as one column each.
+//
+// `walkedWidth` receives the combined width actually walked, which is strictly less than
+// `columnCount` only when the end of the string was reached, in which case it is the total width.
+static uint32_t utf8WidthOffset(const FFstrbuf* str, uint32_t columnCount, uint32_t* walkedWidth) {
+    const char* const start = str->chars;
+    const char* const end = start + str->length;
+    const char* p = start;
+    uint32_t width = 0;
+
+    // ASCII is one column per byte. Skip a run of it without decoding (or calling wcwidth), which
+    // keeps the common all-ASCII case as cheap as the character-based walk.
+    while (p < end && (uint8_t) *p < 0x80 && width < columnCount) {
+        ++p;
+        ++width;
+    }
+
+    while (p < end && width < columnCount) {
+        uint8_t charWidth = 0;
+        uint8_t bytes = ffUtf8CharLenWidth(p, (uint32_t) (end - p), &charWidth);
+        if (!bytes || width + charWidth > columnCount) {
+            break;
+        }
+        p += bytes;
+        width += charWidth;
+    }
+
+    if (walkedWidth) {
+        *walkedWidth = width;
     }
     return (uint32_t) (p - start);
 }
@@ -696,10 +733,10 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             FF_STRBUF_AUTO_DESTROY trailingEscape = ffStrbufCreate();
             skipAnsiEscape(&tempString, buffer, &trailingEscape);
 
-            uint32_t charLength = 0;
-            uint32_t cutOffset = utf8CharOffset(&tempString, (uint32_t) truncLength, &charLength);
-            // The walk stopped before the end of the string, so the string is longer than the
-            // requested length and `charLength` is the requested length, not the real one
+            uint32_t walkedWidth = 0;
+            uint32_t cutOffset = utf8WidthOffset(&tempString, (uint32_t) truncLength, &walkedWidth);
+            // The walk stopped before the end of the string, so the string is wider than the
+            // requested length and `walkedWidth` is the requested width, not the real one
             bool truncated = cutOffset < tempString.length;
 
             if (truncated) {
@@ -708,7 +745,7 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
                     ffStrbufTrimRightSpace(&tempString);
                 } else {
                     if (ellipsis) {
-                        cutOffset = utf8CharOffset(&tempString, (uint32_t) truncLength - 1, nullptr);
+                        cutOffset = utf8WidthOffset(&tempString, (uint32_t) truncLength - 1, nullptr);
                     }
                     ffStrbufSubstrBefore(&tempString, cutOffset);
                 }
@@ -720,9 +757,9 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
             } else if (cSep == ':') {
                 ffStrbufAppend(buffer, &tempString);
             } else {
-                // Not truncated, so the walk reached the end of the string and `charLength` is
-                // the real character count
-                uint32_t padding = (uint32_t) truncLength - charLength;
+                // Not truncated, so the walk reached the end of the string and `walkedWidth` is
+                // the real display width
+                uint32_t padding = (uint32_t) truncLength - walkedWidth;
                 if (cSep == '<') { // left align
                     ffStrbufAppend(buffer, &tempString);
                     ffStrbufAppendNC(buffer, padding, ' ');

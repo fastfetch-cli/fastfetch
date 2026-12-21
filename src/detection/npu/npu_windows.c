@@ -58,7 +58,9 @@ const char* ffDetectNpu(FFlist* devices) {
         for (size_t i = 0; i < ARRAY_SIZE(nameKeys); ++i) {
             DEVPROPTYPE propType = DEVPROP_TYPE_EMPTY;
             ULONG propSize = 0;
-            if (CM_Get_DevNode_PropertyW(devInst, nameKeys[i], &propType, nullptr, &propSize, 0) != CR_SUCCESS || propType != DEVPROP_TYPE_STRING) {
+            // A null buffer queries the required size and reports CR_BUFFER_SMALL on success.
+            CONFIGRET propStatus = CM_Get_DevNode_PropertyW(devInst, nameKeys[i], &propType, nullptr, &propSize, 0);
+            if (propStatus != CR_BUFFER_SMALL || propType != DEVPROP_TYPE_STRING || propSize < sizeof(wchar_t)) {
                 continue;
             }
 
@@ -67,7 +69,7 @@ const char* ffDetectNpu(FFlist* devices) {
                 continue;
             }
             if (CM_Get_DevNode_PropertyW(devInst, nameKeys[i], &propType, (PBYTE) buffer, &propSize, 0) == CR_SUCCESS) {
-                ffStrbufSetWS(&device->name, buffer);
+                ffStrbufSetNWS(&device->name, (propSize - sizeof(wchar_t)) / sizeof(wchar_t), buffer);
                 ffStrbufTrimSpace(&device->name);
                 if (device->name.length) {
                     FF_DEBUG("  name from property %zu: %s", i, device->name.chars);

@@ -196,6 +196,7 @@ jobs:
       - musl-amd64
       - android
       - macos-hosts
+      - ios
       - freebsd-amd64
       - openbsd-amd64
       - netbsd-amd64

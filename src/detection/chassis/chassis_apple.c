@@ -2,6 +2,8 @@
 #include "common/debug.h"
 #include "detection/host/host.h"
 
+#include <TargetConditionals.h>
+
 const char* ffDetectChassis(FFChassisResult* result) {
     FFHostResult host = {
         .family = ffStrbufCreate(),
@@ -18,6 +20,15 @@ const char* ffDetectChassis(FFChassisResult* result) {
         return "Failed to detect host";
     }
 
+#if TARGET_OS_IPHONE
+    if (ffStrbufStartsWithS(&host.family, "iPad")) {
+        ffStrbufSetStatic(&result->type, "Tablet");
+    } else if (ffStrbufStartsWithS(&host.family, "iPhone") || ffStrbufStartsWithS(&host.family, "iPod")) {
+        ffStrbufSetStatic(&result->type, "Hand Held");
+    } else if (ffStrbufStartsWithS(&host.family, "AppleTV")) {
+        ffStrbufSetStatic(&result->type, "Set Top Box");
+    } else
+#endif
     if (ffStrbufStartsWithS(&host.name, "MacBook ")) {
         ffStrbufSetStatic(&result->type, "Laptop");
     } else if (ffStrbufStartsWithS(&host.name, "Mac mini ") ||

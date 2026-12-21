@@ -30,10 +30,27 @@ jobs:
       # this one cross-compiles and inspects the result. BUILD_TESTS is on all the same, so that the
       # tests are at least compiled against the SDK; `ctest` cannot follow, as nothing here runs an
       # iOS binary.
+      # Rootless jailbreaks install into /var/jb, so the compiled-in config and preset paths have
+      # to use that root; TARGET_DIR_HOME stays /var (CMakeLists.txt hardcodes it for iOS).
       - name: configure project
-        run: cmake -DCMAKE_SYSTEM_NAME=${{ inputs.system-name }} -DCMAKE_OSX_ARCHITECTURES=arm64 -DSET_TWEAK=Off -DBUILD_TESTS=On .
+        run: |
+          root=${{ inputs.system-name == 'iOS' && '-DTARGET_DIR_ROOT=/var/jb' || '' }}
+          cmake -DCMAKE_SYSTEM_NAME=${{ inputs.system-name }} -DCMAKE_OSX_ARCHITECTURES=arm64 -DSET_TWEAK=Off -DBUILD_TESTS=On $root .
 
-      # No artifact is uploaded: the release job publishes every `fastfetch-*` artifact of the run.
+      # On Apple platforms CPack registers its DEB generator only when `dpkg` is already on PATH
+      # (cmCPackDebGenerator::CanGenerate()); without it `package` fails with "Could not create
+      # CPack generator: DEB". Install the Homebrew formula before building, not afterwards.
+      - name: install dpkg
+        if: inputs.system-name == 'iOS'
+        run: |
+          command -v dpkg >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install dpkg
+          dpkg-deb --version | head -n 1
+
+      # `package` runs CPack, which writes fastfetch-ios-aarch64 / fastfetch-tvos-aarch64 .tar.gz
+      # and .zip in the source tree; the iOS build additionally produces the rootless
+      # fastfetch_<version>_iphoneos-arm64.deb. The upload step below publishes them as
+      # fastfetch-* artifacts so they can be downloaded from this run and picked up by the
+      # release job.
       - name: build project
         run: cmake --build . --target package --verbose -j4
 
@@ -58,3 +75,14 @@ jobs:
               echo "::error::fastfetch still carries the signature of the linker"
               exit 1
           fi
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fastfetch-${{ inputs.system-name == 'tvOS' && 'tvos' || 'ios' }}-aarch64
+          # List the packages explicitly: a `fastfetch[-_]*.*` glob also matches the configured
+          # build headers fastfetch_config.h and fastfetch_datatext.h in the in-source build tree.
+          path: |
+            ./fastfetch-*.tar.gz
+            ./fastfetch-*.zip
+            ./fastfetch_*_iphoneos-arm64.deb
