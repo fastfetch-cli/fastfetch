@@ -603,6 +603,9 @@ static const char* parseCpuInfo(
 #elif __powerpc__ || __powerpc
             (cpuMHz->length == 0 && ffParsePropLine(line, "clock :", cpuMHz)) ||
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu :", &cpu->name)) ||
+#elif __m68k__
+            (cpu->name.length == 0 && ffParsePropLine(line, "CPU :", &cpu->name)) ||
+            (cpuMHz->length == 0 && ffParsePropLine(line, "Clocking :", cpuMHz)) ||
 #elif __mips__ || __mips
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu model :", &cpu->name)) ||
 #elif __loongarch__
