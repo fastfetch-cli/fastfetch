@@ -15,6 +15,7 @@ Bugfixes:
 
 Logos:
 * Added Zinnia (#2472)
+* Added AvoryOS (#2836)
 
 # 2.73.1
 
