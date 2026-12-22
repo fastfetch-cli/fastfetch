@@ -5,6 +5,7 @@ Bugfixes:
 * Fixed TrueNAS 27 showing the Debian logo, since its `/etc/os-release` now reports `ID=truenas`. (Logo)
 * Fixed a monochrome percentage bar being colored one band higher than the number next to it when the value is exactly the `green` or `yellow` threshold, e.g. yellow instead of green at 50%. (#2841, General)
 * Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
+* Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (Battery, Linux)
 
 # 2.73.1
 
