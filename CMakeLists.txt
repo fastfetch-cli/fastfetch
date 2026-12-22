@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21.0) # C_STANDARD C17 and C23
 
 project(fastfetch
-    VERSION 2.73.0
+    VERSION 2.73.1
     LANGUAGES C
     DESCRIPTION "Fast neofetch-like system information tool"
     HOMEPAGE_URL "https://github.com/fastfetch-cli/fastfetch"
@@ -161,6 +161,8 @@ option(ENABLE_SYSTEM_YYJSON "Use system provided (instead of fastfetch embedded)
 option(ENABLE_ASAN "Build fastfetch with ASAN (address sanitizer)" OFF)
 option(ENABLE_TRACER "Build fastfetch with function tracing" OFF)
 option(ENABLE_LTO "Enable link-time optimization in release mode if supported" ON)
+# fast-math assumes no NaN/Infinity: project code must not use or produce them
+option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" ON)
 option(BUILD_FLASHFETCH "Build flashfetch" ON) # Also build the flashfetch binary
 option(BUILD_TESTS "Build tests" OFF) # Also create test executables
 option(SET_TWEAK "Add tweak to project version" ON) # This is set to off by github actions for release builds
@@ -327,6 +329,12 @@ if(ENABLE_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     if(IPO_SUPPORTED)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
     endif()
+endif()
+
+if(ENABLE_FAST_MATH)
+    message(STATUS "Enabling fast-math")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffast-math")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffast-math")
 endif()
 
 # Release and MinSizeRel drop the symbol table and the unwind metadata; Debug and RelWithDebInfo keep
@@ -829,7 +837,7 @@ elseif(ANDROID)
         src/detection/packages/packages_linux.c
         src/detection/packages/packages_nix.c
         src/detection/poweradapter/poweradapter_nosupport.c
-        src/detection/powerprofile/powerprofile_nosupport.c
+        src/detection/powerprofile/powerprofile_android.c
         src/detection/processes/processes_linux.c
         src/detection/sound/sound_android.c
         src/detection/sound/sound_linux.c
@@ -2633,6 +2641,8 @@ if (BUILD_TESTS)
     if (LINUX)
         add_executable(fastfetch-test-pacman tests/pacman.c)
         target_link_libraries(fastfetch-test-pacman PRIVATE libfastfetch)
+        add_executable(fastfetch-test-battery tests/battery.c)
+        target_link_libraries(fastfetch-test-battery PRIVATE libfastfetch)
     endif()
 
     add_executable(fastfetch-test-spin
@@ -2776,6 +2786,7 @@ if (BUILD_TESTS)
     endif()
     if (LINUX)
         add_test(NAME test-pacman COMMAND fastfetch-test-pacman)
+        add_test(NAME test-battery COMMAND fastfetch-test-battery)
     endif()
     add_test(NAME test-spin COMMAND fastfetch-test-spin)
     add_test(NAME test-strbuf COMMAND fastfetch-test-strbuf)
@@ -2918,6 +2929,15 @@ if(LINUX)
 elseif(FreeBSD AND NOT DragonFly)
     set(CPACK_FREEBSD_PACKAGE_LICENSE "MIT")
     set(CPACK_GENERATOR "${CPACK_GENERATOR};FREEBSD")
+elseif(iOS AND NOT tvOS AND TARGET_DIR_ROOT STREQUAL "/var/jb")
+    # Rootless jailbreak package. CMAKE_INSTALL_PREFIX already points at /var/jb/usr, so the
+    # staged tree has the var/jb prefix dpkg expects; only the Debian architecture has to be
+    # supplied because dpkg on the device uses iphoneos-arm64 and the host dpkg (if any) does not.
+    set(CPACK_GENERATOR "${CPACK_GENERATOR};DEB")
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "iphoneos-arm64")
+    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 endif()
 
 set(CPACK_SET_DESTDIR ON)
