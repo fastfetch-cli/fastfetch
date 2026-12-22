@@ -2157,7 +2157,9 @@ if(NOT BINARY_LINK_TYPE STREQUAL "dlopen" AND PKG_CONFIG_FOUND)
 endif()
 if(ENABLE_LUA)
     # Lua is a special case since its CMake config does not follow the usual pattern
-    find_package(Lua QUIET)
+    # Require at least 5.3 so FindLua skips an older unversioned Lua (e.g. 5.2 in
+    # /usr/include) and searches the versioned header and library paths instead
+    find_package(Lua 5.3 QUIET)
     if(Lua_FOUND AND NOT DEFINED Lua_VERSION) # For CMake 4.2- compatible
         set(Lua_VERSION ${LUA_VERSION_STRING})
         set(Lua_VERSION_MAJOR ${LUA_VERSION_MAJOR})
