@@ -39,6 +39,11 @@ static bool isPhysicalDevice(const struct mntent* device) {
         return ffStrContains(device->mnt_opts, "aname=drvfs");
     }
 
+    // WSL 3.1 mounts fixed Windows drives via virtiofs when .wslconfig sets virtiofs=true
+    if (ffStrEquals(device->mnt_type, "virtiofs")) {
+        return ffStrEquals(device->mnt_fsname, "drvfs");
+    }
+
     // ZFS pool
     if (ffStrEquals(device->mnt_type, "zfs")) {
         return true;
