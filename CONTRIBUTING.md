@@ -454,7 +454,7 @@ src/logo/ascii/<first-letter>/<distro>.txt
 
 For example `src/logo/ascii/d/distro.txt`. Directories are already split by first letter (`a/` … `z/`, plus `_/`).
 
-The file is plain ASCII art with `$1` … `$9` as color placeholders:
+The file is plain text art with `$1` … `$9` as color placeholders. Unicode characters, including Braille patterns, are allowed:
 
 ```
                  $3 ,-^-___
@@ -464,8 +464,9 @@ $2refined.$1       /\\\\//
 
 - `$1` … `$9` map to palette slots 1–9; at most 9 are supported (`FASTFETCH_LOGO_MAX_COLORS = 9`)
 - `$$` is a literal `$`
-- Characters without a placeholder inherit the current color. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do; **new logos should use placeholders**, as monochrome is a legacy style
+- Characters without a placeholder inherit the current color. `$N` placeholders are optional: fastfetch implicitly prepends `$1` at the start of every logo. If the logo is monochrome, adding a leading `$1` is not recommended. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do
 - Tabs are expanded to 4 spaces
+- The file must not end with a trailing newline (`.editorconfig` sets `insert_final_newline = false` for `*.txt`)
 - Colors can be overridden with `--logo-color-1` … `--logo-color-9`
 
 ### 2. Register it in the `.inc`
