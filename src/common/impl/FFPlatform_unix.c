@@ -312,12 +312,6 @@ static void getUserShell(FFPlatform* platform, const struct passwd* pwd) {
 
 static void getSysinfo(FFPlatformSysinfo* info, const struct utsname* uts) {
     ffStrbufAppendS(&info->name, uts->sysname);
-#if defined(__linux__) && !defined(__ANDROID__)
-    // Ascension can report Linux through uname for compatibility.
-    if (ffStrbufEqualS(&info->name, "Linux") && ffPathExists("/proc/sys/kernel/uname_linux", FF_PATHTYPE_FILE)) {
-        ffStrbufSetStatic(&info->name, "Ascension");
-    }
-#endif
     ffStrbufAppendS(&info->release, uts->release);
     ffStrbufAppendS(&info->version, uts->version);
 #ifdef __HAIKU__
