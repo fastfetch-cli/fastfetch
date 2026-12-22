@@ -101,12 +101,12 @@ jobs:
     with:
       system-name: ${{ matrix.system-name }}
 
-  omnios-amd64:
+  openindiana-amd64:
     needs: no-features-test
-    name: OmniOS-amd64
+    name: OpenIndiana-amd64
     permissions:
       contents: read
-    uses: ./.github/workflows/build-omnios-amd64.yml
+    uses: ./.github/workflows/build-openindiana-amd64.yml
 
   solaris-amd64:
     needs: no-features-test
@@ -201,7 +201,7 @@ jobs:
       - openbsd-amd64
       - netbsd-amd64
       - solaris-amd64
-      - omnios-amd64
+      - openindiana-amd64
       - haiku-amd64
       - windows-hosts
     permissions:
