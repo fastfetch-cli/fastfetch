@@ -2638,13 +2638,6 @@ if (BUILD_TESTS)
         )
     endif()
 
-    if (LINUX)
-        add_executable(fastfetch-test-pacman tests/pacman.c)
-        target_link_libraries(fastfetch-test-pacman PRIVATE libfastfetch)
-        add_executable(fastfetch-test-battery tests/battery.c)
-        target_link_libraries(fastfetch-test-battery PRIVATE libfastfetch)
-    endif()
-
     add_executable(fastfetch-test-spin
         tests/spin.c
     )

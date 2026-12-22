@@ -34,7 +34,7 @@ static int32_t calcTimeRemaining(int dfd, const char* amountFile, const char* ra
     return seconds > INT32_MAX ? -1 : (int32_t) seconds;
 }
 
-int32_t ffBatteryGetTimeRemainingLinux(int dfd) {
+static int32_t getTimeRemaining(int dfd) {
     FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
     if (ffReadFileBufferRelative(dfd, "time_to_empty_now", &buffer)) {
         return (int32_t) ffStrbufToSInt(&buffer, 0);
@@ -136,7 +136,7 @@ static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFl
 
     if (ffStrbufEqualS(&tmpBuffer, "Discharging")) {
         result->status |= FF_BATTERY_STATUS_DISCHARGING;
-        result->timeRemaining = ffBatteryGetTimeRemainingLinux(dfd);
+        result->timeRemaining = getTimeRemaining(dfd);
     } else if (ffStrbufEqualS(&tmpBuffer, "Charging")) {
         result->status |= FF_BATTERY_STATUS_CHARGING;
     } else if (ffStrbufEqualS(&tmpBuffer, "Unknown")) {

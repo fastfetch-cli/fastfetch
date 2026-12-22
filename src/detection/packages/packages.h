@@ -72,9 +72,6 @@ bool ffPackagesWriteCache(FFstrbuf* cacheDir, FFstrbuf* cacheContent, uint32_t n
 #if defined(__linux__) || defined(__APPLE__) || defined(__GNU__)
 uint32_t ffPackagesGetNix(FFstrbuf* baseDir, const char* dirname);
 #endif
-#if defined(__linux__) || defined(__GNU__)
-uint32_t ffPackagesGetPacman(FFstrbuf* baseDir);
-#endif
 #ifndef _WIN32
 uint32_t ffPackagesGetNumElements(const char* dirname, bool isdir);
 #endif
