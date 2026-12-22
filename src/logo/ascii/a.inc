@@ -759,7 +759,7 @@ static const FFlogo A[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_AYOS
     // AyOS
     {
-        .names = { "AyOS", "ayos" },
+        .names = { "ayos" },
         .lines = FASTFETCH_DATATEXT_LOGO_AYOS,
         .colors = {
             FF_COLOR_FG_WHITE,
