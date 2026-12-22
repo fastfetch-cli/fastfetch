@@ -24,6 +24,7 @@ Bugfixes:
 Logos:
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
+* Added Vexel Linux (#2858)
 
 # 2.73.1
 
