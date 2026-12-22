@@ -957,7 +957,7 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
     char* vendor = nullptr;
     char* model = nullptr;
 
-    for (char* p; length > 0; length = p ? (ssize_t) (p - content) - 1 : 0) {
+    for (char* p; length > 0; length = p ? (ssize_t) (p - content) : 0) {
         p = memrchr(content, '\0', (size_t) length);
 
         vendor = p /* first entry */ ? p + 1 : content;
@@ -983,8 +983,18 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
             continue;
         }
 
-        if ((modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) ||
-            (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc"))) {
+        if (modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) {
+            continue;
+        }
+        if (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc")) {
+            // OpenWrt ramips uses the suffix on chip IDs such as "mediatek,mt7621-soc".
+            const bool mediatek = ffStrStartsWith(vendor, "mediatek,mt");
+            if (ffCharIsDigit(model[2]) && (mediatek || ffStrStartsWith(vendor, "ralink,mt") || ffStrStartsWith(vendor, "ralink,rt"))) {
+                ffStrbufSetStatic(&cpu->vendor, mediatek ? "MediaTek" : "Ralink");
+                ffStrbufSetNS(&cpu->name, (uint32_t) (modelLen - strlen("-soc")), model);
+                ffStrbufUpperCase(&cpu->name);
+                return;
+            }
             continue;
         }
 
