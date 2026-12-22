@@ -50,6 +50,7 @@ Bugfixes:
 Logos:
 * Added filled Artix logo (#2631)
 * Renamed PostmarketOS to nura (#2626)
+* Added AyOS logo (#2683)
 
 # 2.69.0
 
