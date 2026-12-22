@@ -1,5 +1,8 @@
 # Unreleased
 
+Features:
+* Added detection for AvoryOS and its Ascension kernel, including when `uname` reports Linux for compatibility. (OS / Kernel)
+
 Bugfixes:
 * Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
 * Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
