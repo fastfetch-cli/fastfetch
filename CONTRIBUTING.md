@@ -80,6 +80,7 @@ The default build type is `RelWithDebInfo`. LTO is enabled whenever `ENABLE_LTO=
 | `BINARY_LINK_TYPE` | `dlopen` | `dlopen` / `dynamic` / `static` |
 | `ENABLE_ASAN` | `OFF` | Address Sanitizer |
 | `ENABLE_LTO` | `ON` | Link-time optimization |
+| `ENABLE_FAST_MATH` | `ON` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
 | `MODULE_DISABLE_<NAME>` | `OFF` | Disable a module, e.g. `MODULE_DISABLE_GPU=ON` |
 | `SET_TWEAK` | `ON` | Appends a tweak to the dev version; turned off for releases |
 
@@ -453,7 +454,7 @@ src/logo/ascii/<first-letter>/<distro>.txt
 
 For example `src/logo/ascii/d/distro.txt`. Directories are already split by first letter (`a/` … `z/`, plus `_/`).
 
-The file is plain ASCII art with `$1` … `$9` as color placeholders:
+The file is plain text art with `$1` … `$9` as color placeholders. Unicode characters, including Braille patterns, are allowed:
 
 ```
                  $3 ,-^-___
@@ -463,8 +464,9 @@ $2refined.$1       /\\\\//
 
 - `$1` … `$9` map to palette slots 1–9; at most 9 are supported (`FASTFETCH_LOGO_MAX_COLORS = 9`)
 - `$$` is a literal `$`
-- Characters without a placeholder inherit the current color. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do; **new logos should use placeholders**, as monochrome is a legacy style
+- Characters without a placeholder inherit the current color. `$N` placeholders are optional: fastfetch implicitly prepends `$1` at the start of every logo. If the logo is monochrome, adding a leading `$1` is not recommended. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do
 - Tabs are expanded to 4 spaces
+- The file must not end with a trailing newline (`.editorconfig` sets `insert_final_newline = false` for `*.txt`)
 - Colors can be overridden with `--logo-color-1` … `--logo-color-9`
 
 ### 2. Register it in the `.inc`
@@ -683,7 +685,7 @@ cmake --build build
 cd build && ctest --output-on-failure
 ```
 
-Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, DragonFly, Solaris, OmniOS and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
+Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, Solaris, OpenIndiana and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
 
 **If you modify `common/FFstrbuf.h`, `common/format.h` or `common/color.h`, extend the corresponding test.**
 
