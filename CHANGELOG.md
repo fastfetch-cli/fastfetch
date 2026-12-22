@@ -1,4 +1,4 @@
-# 2.73.2
+# Unreleased
 
 Bugfixes:
 * Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
@@ -11,6 +11,9 @@ Bugfixes:
 * Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (NetIO)
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
+
+Logos:
+* Added Zinnia (#2472)
 
 # 2.73.1
 
