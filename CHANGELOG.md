@@ -15,6 +15,10 @@ Bugfixes:
 
 Logos:
 * Added Zinnia (#2472)
+* Added HaliadeSYS (#2861)
+
+Features:
+* Added support for the ZETA package manager
 
 # 2.73.1
 
