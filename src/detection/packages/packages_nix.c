@@ -185,7 +185,6 @@ uint32_t ffPackagesGetNixUser(void) {
     uint32_t count = 0;
     for (uint32_t i = 0; i < ARRAY_SIZE(profiles); i++) {
         if (!realpath(profiles[i]->chars, resolved[i])) {
-            resolved[i][0] = '\0';
             continue;
         }
 
@@ -194,7 +193,7 @@ uint32_t ffPackagesGetNixUser(void) {
             counted = strcmp(resolved[i], resolved[j]) == 0;
         }
         if (!counted) {
-            count += getNixPackagesImpl(profiles[i]->chars);
+            count += getNixPackagesImpl(resolved[i]);
         }
     }
     return count;
