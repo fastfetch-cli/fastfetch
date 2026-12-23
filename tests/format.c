@@ -265,6 +265,22 @@ int main(void) {
         VERIFY("output({1:3})", "\e[1m日本語テキスト\e[m", "output(\e[1m日\e[m)"); // escapes not counted
         VERIFY("output({1:2})", "a\xffz", "output(a\xff)"); // an invalid byte counts as one column
 
+        // Combining marks belong to the last visible character, even at the column limit.
+        VERIFY("output({1:1})", "e\u0301x", "output(e\u0301)");
+        VERIFY("output({1:-1})", "e\u0301", "output(e\u0301)");
+        VERIFY("output({1<-2})", "e\u0301xy", "output(e\u0301…)");
+        VERIFY("output({1:2})", "か\u3099次", "output(か\u3099)");
+
+        // With no columns left there is no base character for a mark to attach to.
+        VERIFY("A{1:0}B", "\u0301x", "AB");
+        VERIFY("A{1<-1}B", "\u0301xy", "A…B");
+
+        VERIFY("output({1:1})", "e\u0301\u0327x", "output(e\u0301\u0327)"); // consecutive marks
+        VERIFY("output({1:1})", "a\xffz", "output(a)"); // invalid byte at the boundary is not swallowed
+        VERIFY("output({1>3})", "e\u0301", "output(  e\u0301)"); // padding counts visible columns
+        VERIFY("output({1|4})", "e\u0301", "output( e\u0301  )");
+        VERIFY("output({1~0,1})", "e\u0301x", "output(e)"); // character slices are unaffected
+
         // The two counters differ: a width that is not a whole number of CJK glyphs.
         VERIFY("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
         VERIFY("output({1~0,3})", "日本語テキスト", "output(日本語)"); // but 3 characters is three glyphs
