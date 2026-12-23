@@ -68,6 +68,7 @@
             "temp": true
         },
         "poweradapter",
+        "powerprofile",
         "player",
         "media",
         {
@@ -100,6 +101,7 @@
         "mouse",
         "keyboard",
         "tpm",
+        "npu",
         "netio",
         "diskio",
         {

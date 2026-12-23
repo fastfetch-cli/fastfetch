@@ -1,4 +1,4 @@
-name: Reusable OmniOS amd64
+name: Reusable OpenIndiana amd64
 
 on:
   workflow_call:
@@ -18,21 +18,45 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start VM
-        uses: cross-platform-actions/action@82668f1fbd89d9c99487604f822cbf6716f124d3 # v1.7.0
+        uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
         with:
-          operating_system: omnios
-          version: 'r151058'
+          operating_system: openindiana
+          version: '2026.10.30'
           shell: bash
           cpu_count: 4
 
       - name: Show system info
         run: |
           uname -a
+          cat /etc/release
 
-      - name: Update and install dependencies
+      - name: Install dependencies
         run: |
-          sudo pkg update --accept || true
-          sudo pkg install gcc14 cmake git pkg-config glib2 dbus sqlite-3 imagemagick ninja
+          sudo pkg install --accept \
+            database/sqlite-3 \
+            developer/build/cmake \
+            developer/build/ninja \
+            developer/build/pkg-config \
+            developer/gcc-14 \
+            developer/versioning/git \
+            gnome/config/dconf \
+            image/imagemagick \
+            library/glib2 \
+            library/graphics/libvdpau \
+            library/zlib \
+            system/file-system/zfs \
+            system/header \
+            system/header/header-drm \
+            system/library/dbus \
+            system/library/libdbus \
+            x11/header/x11-protocols \
+            x11/header/xcb-protocols \
+            x11/library/libdrm \
+            x11/library/libx11 \
+            x11/library/libxcb \
+            x11/library/libxext \
+            x11/library/libxrandr \
+            x11/library/mesa
 
       - name: CMake configuration
         run: cmake -DSET_TWEAK=Off -DBUILD_TESTS=On -GNinja -DENABLE_EMBEDDED_PCIIDS=On -DENABLE_EMBEDDED_AMDGPUIDS=On -DCMAKE_BUILD_TYPE=${{ vars.CMAKE_BUILD_TYPE || 'RelWithDebInfo' }} -DCMAKE_C_FLAGS="-fno-pie" -DCMAKE_EXE_LINKER_FLAGS="-no-pie" .
@@ -59,12 +83,10 @@ jobs:
         run: ctest --output-on-failure
 
       - name: Package
-        run: |
-          echo 'set(CPACK_PACKAGE_FILE_NAME "fastfetch-omnios-amd64")' >> CPackConfig.cmake
-          cpack -V
+        run: cpack -V -D CPACK_PACKAGE_FILE_NAME=fastfetch-openindiana-amd64
 
       - name: upload artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fastfetch-omnios-amd64
+          name: fastfetch-openindiana-amd64
           path: ./fastfetch-*.*

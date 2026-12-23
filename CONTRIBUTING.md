@@ -10,7 +10,7 @@
 
 Thank you for your interest in fastfetch. This document covers building, architecture, how to add a module or a logo, code style, commit conventions, and the pull request workflow.
 
-fastfetch is a system information tool written in C23, supporting Linux, macOS, Windows, the BSDs, Solaris, Haiku and Android. The project places strong emphasis on **startup time** and on keeping **dependencies optional**; many design decisions only make sense under that constraint, and this document returns to it repeatedly.
+fastfetch is a system information tool written in C23, supporting Linux, macOS, Windows, the BSDs, Solaris, Haiku, Android, and iOS / iPadOS / tvOS. The project places strong emphasis on **startup time** and on keeping **dependencies optional**; many design decisions only make sense under that constraint, and this document returns to it repeatedly.
 
 ---
 
@@ -80,6 +80,7 @@ The default build type is `RelWithDebInfo`. LTO is enabled whenever `ENABLE_LTO=
 | `BINARY_LINK_TYPE` | `dlopen` | `dlopen` / `dynamic` / `static` |
 | `ENABLE_ASAN` | `OFF` | Address Sanitizer |
 | `ENABLE_LTO` | `ON` | Link-time optimization |
+| `ENABLE_FAST_MATH` | `ON` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
 | `MODULE_DISABLE_<NAME>` | `OFF` | Disable a module, e.g. `MODULE_DISABLE_GPU=ON` |
 | `SET_TWEAK` | `ON` | Appends a tweak to the dev version; turned off for releases |
 
@@ -396,13 +397,14 @@ The module layer is discovered by glob (see [Build-time module discovery](#modul
 | `elseif(FreeBSD)` | `CMakeLists.txt:691` | FreeBSD, MidnightBSD, DragonFly |
 | `elseif(NetBSD)` | `CMakeLists.txt:788` | NetBSD |
 | `elseif(OpenBSD)` | `CMakeLists.txt:872` | OpenBSD |
-| `elseif(APPLE)` | `CMakeLists.txt:959` | macOS / iOS |
+| `elseif(iOS)` | `CMakeLists.txt:1088` | iOS, iPadOS, tvOS |
+| `elseif(APPLE)` | `CMakeLists.txt:1172` | macOS |
 | `elseif(WIN32)` | `CMakeLists.txt:1046` | Windows |
 | `elseif(SunOS)` | `CMakeLists.txt:1121` | Solaris / illumos |
 | `elseif(Haiku)` | `CMakeLists.txt:1204` | Haiku |
 | `elseif(GNU)` | `CMakeLists.txt:1282` | GNU/Hurd |
 
-Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all ten platforms still link:
+Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all eleven platforms still link:
 
 ```cmake
 elseif(FreeBSD)
@@ -417,6 +419,7 @@ Points to note:
 - Exactly one block is compiled per build, so a file omitted from a block does not exist for that platform, and the link fails with an undefined reference to `ffDetectFoo()` — **on that platform only**. A missing entry therefore builds fine locally and fails in CI; this is why every block must be covered.
 - A platform may reuse another platform's implementation instead of a stub. `src/common/impl/networking_linux.c`, for example, is listed in nine of the ten blocks (all but `WIN32`). Check where the closest sibling module points before adding a new file.
 - `DragonFly` is handled by the inner `if(DragonFly)` sub-block inside the FreeBSD block (`CMakeLists.txt:773`); add the variant there, as `processes`, `top` and `wifi` do.
+- `tvOS` is likewise handled by the inner `if(tvOS)` sub-block inside the iOS block. The iOS block is chosen by asking the SDK (`TARGET_OS_IPHONE`), not by `CMAKE_SYSTEM_NAME`, because jailbreak toolchains leave the latter at `Darwin`. The tvOS SDK ships no IOKit at all, and both SDKs leave out headers the macOS one has (`libproc.h`, `net/route.h`, `net/if_media.h`); a shared `_apple` file only works there if it does without them.
 - New helpers under `src/common/impl/` follow the same rule: they are not globbed, and each block that needs one must list it.
 - A few files are appended outside the platform chain because they depend on an option or on a specific feature — for example the proprietary GPU backends (`CMakeLists.txt:1379`) and `src/common/impl/wcwidth.c` (`CMakeLists.txt:1408`). Those are written by hand as well.
 
@@ -451,7 +454,7 @@ src/logo/ascii/<first-letter>/<distro>.txt
 
 For example `src/logo/ascii/d/distro.txt`. Directories are already split by first letter (`a/` … `z/`, plus `_/`).
 
-The file is plain ASCII art with `$1` … `$9` as color placeholders:
+The file is plain text art with `$1` … `$9` as color placeholders. Unicode characters, including Braille patterns, are allowed:
 
 ```
                  $3 ,-^-___
@@ -461,8 +464,9 @@ $2refined.$1       /\\\\//
 
 - `$1` … `$9` map to palette slots 1–9; at most 9 are supported (`FASTFETCH_LOGO_MAX_COLORS = 9`)
 - `$$` is a literal `$`
-- Characters without a placeholder inherit the current color. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do; **new logos should use placeholders**, as monochrome is a legacy style
+- Characters without a placeholder inherit the current color. `$N` placeholders are optional: fastfetch implicitly prepends `$1` at the start of every logo. If the logo is monochrome, adding a leading `$1` is not recommended. Of the 530 existing logos, 239 use no placeholders at all (monochrome) and 291 do
 - Tabs are expanded to 4 spaces
+- The file must not end with a trailing newline (`.editorconfig` sets `insert_final_newline = false` for `*.txt`)
 - Colors can be overridden with `--logo-color-1` … `--logo-color-9`
 
 ### 2. Register it in the `.inc`
@@ -516,7 +520,8 @@ The `detection/` layer picks its implementation by **filename suffix**; the choi
 | Suffix | Platform |
 |---|---|
 | `_linux.c` | Linux |
-| `_apple.c` / `_apple.m` | macOS / iOS (`.m` for Objective-C) |
+| `_apple.c` / `_apple.m` | macOS (`.m` for Objective-C); also iOS / tvOS where the code applies unchanged |
+| `_ios.c` / `_ios.m` | iOS, iPadOS, tvOS |
 | `_windows.c` / `_windows.cpp` | Windows (`.cpp` for WinRT / WMI) |
 | `_bsd.c` | FreeBSD |
 | `_nbsd.c` | NetBSD |
@@ -680,7 +685,7 @@ cmake --build build
 cd build && ctest --output-on-failure
 ```
 
-Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, DragonFly, Solaris, OmniOS and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
+Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, Solaris, OpenIndiana and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
 
 **If you modify `common/FFstrbuf.h`, `common/format.h` or `common/color.h`, extend the corresponding test.**
 

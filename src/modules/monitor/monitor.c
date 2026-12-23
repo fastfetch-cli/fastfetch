@@ -151,5 +151,5 @@ FFModuleBaseInfo ffMonitorModuleInfo = {
         { "Maximum refresh rate in Hz", "refresh-rate" },
         { "True if the display is HDR compatible", "hdr-compatible" },
     })),
-    .defaultOrder = 19,
+    .defaultOrder = 190,
 };

@@ -36,6 +36,7 @@ typedef struct FFCPUResult {
 
 const char* ffDetectCPU(const FFCPUOptions* options, FFCPUResult* cpu);
 const char* ffCPUAppleCodeToName(uint32_t code);
+const char* ffCPUAppleChipIdToName(uint32_t chipId);
 const char* ffCPUQualcommCodeToName(uint32_t code);
 void ffCPUDetectByCpuid(FFCPUResult* cpu);
 

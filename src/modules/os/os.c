@@ -188,7 +188,7 @@ FFModuleBaseInfo ffOSModuleInfo = {
         .he = "מערכת הפעלה",
         .id = "OS",
         .it = "Sistema operativo",
-        .ja = "オペレーティングシステム",
+        .ja = "OS",
         .ko = "운영 체제",
         .pl = "System operacyjny",
         .pt = "Sistema operacional",
@@ -220,5 +220,5 @@ FFModuleBaseInfo ffOSModuleInfo = {
         { "Architecture of the OS", "arch" },
         { "Release of the kernel", "kernel-release" },
     })),
-    .defaultOrder = 3,
+    .defaultOrder = 30,
 };

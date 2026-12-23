@@ -843,7 +843,7 @@ static void run(FFdata* data) {
     }
 
     if (data->resultDoc) {
-        yyjson_mut_write_fp(stdout, data->resultDoc, YYJSON_WRITE_INF_AND_NAN_AS_NULL | YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, nullptr, nullptr);
+        yyjson_mut_write_fp(stdout, data->resultDoc, YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, nullptr, nullptr);
     } else {
         if (instance.config.logo.printRemaining) {
             ffLogoPrintRemaining();
@@ -868,8 +868,6 @@ static void writeConfigFile(FFdata* data) {
     } else if (data->genConfigInteractive) {
         if (instance.config.logo.type == FF_LOGO_TYPE_NONE) {
             yyjson_mut_obj_add_null(doc, root, "logo");
-        } else if (instance.config.logo.type == FF_LOGO_TYPE_SMALL && instance.config.logo.position == FF_LOGO_POSITION_LEFT) {
-            yyjson_mut_obj_add_str(doc, root, "logo", "small");
         } else if (instance.config.logo.position != FF_LOGO_POSITION_LEFT || instance.config.logo.type == FF_LOGO_TYPE_SMALL) {
             yyjson_mut_val* logo = yyjson_mut_obj(doc);
             if (instance.config.logo.type == FF_LOGO_TYPE_SMALL) {
@@ -884,10 +882,10 @@ static void writeConfigFile(FFdata* data) {
     ffMigrateCommandOptionToJsonc(data);
 
     if (ffStrbufEqualS(filename, "-")) {
-        yyjson_mut_write_fp(stdout, doc, YYJSON_WRITE_INF_AND_NAN_AS_NULL | YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, nullptr, nullptr);
+        yyjson_mut_write_fp(stdout, doc, YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, nullptr, nullptr);
     } else {
         size_t len;
-        FF_AUTO_FREE const char* str = yyjson_mut_write(doc, YYJSON_WRITE_INF_AND_NAN_AS_NULL | YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, &len);
+        FF_AUTO_FREE const char* str = yyjson_mut_write(doc, YYJSON_WRITE_PRETTY_TWO_SPACES | YYJSON_WRITE_NEWLINE_AT_END, &len);
         if (!str) {
             printf("Error: failed to generate config file\n");
             exit(1);

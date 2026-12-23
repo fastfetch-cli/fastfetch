@@ -125,5 +125,5 @@ FFModuleBaseInfo ffTerminalModuleInfo = {
         { "Terminal full exe path", "exe-path" },
         { "Terminal tty / pts used", "tty" },
     })),
-    .defaultOrder = 29,
+    .defaultOrder = 290,
 };

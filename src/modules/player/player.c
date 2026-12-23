@@ -122,7 +122,7 @@ FFModuleBaseInfo ffPlayerModuleInfo = {
         .he = "נגן מדיה",
         .id = "Pemutar Media",
         .it = "Lettore multimediale",
-        .ja = "メディアプレイヤー",
+        .ja = "メディアプレーヤー",
         .ko = "미디어 플레이어",
         .pl = "Odtwarzacz multimediów",
         .pt = "Reprodutor de mídia",
@@ -145,5 +145,5 @@ FFModuleBaseInfo ffPlayerModuleInfo = {
         { "Player Identifier", "id" },
         { "URL name", "url" },
     })),
-    .defaultOrder = 47,
+    .defaultOrder = 470,
 };

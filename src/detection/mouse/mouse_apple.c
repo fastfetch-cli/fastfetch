@@ -4,7 +4,11 @@
 #include "common/mallocHelper.h"
 
 #include <IOKit/IOKitLib.h>
-#include <IOKit/hid/IOHIDLib.h>
+#if __has_include(<IOKit/hid/IOHIDLib.h>)
+    #include <IOKit/hid/IOHIDLib.h>
+#else
+    #include "common/apple/iohid_compat.h"
+#endif
 
 static void enumSet(IOHIDDeviceRef value, FFlist* results) {
     FFMouseDevice* device = FF_LIST_ADD(FFMouseDevice, *results);

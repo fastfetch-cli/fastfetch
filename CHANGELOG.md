@@ -1,5 +1,98 @@
 # Unreleased
 
+Bugfixes:
+* Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
+* Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)
+* Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
+* Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
+* Fixed sizes just below a prefix boundary being printed as `1024.00 KiB` instead of `1.00 MiB` after rounding, which with `display.size.ndigits: 0` affected everything from 1023.5 up. (#2842, General)
+* Fixed TrueNAS 27 showing the Debian logo, since its `/etc/os-release` now reports `ID=truenas`. (Logo)
+* Fixed a monochrome percentage bar being colored one band higher than the number next to it when the value is exactly the `green` or `yellow` threshold, e.g. yellow instead of green at 50%. (#2841, General)
+* Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
+* Fixed missing CPU model and frequency on m68k. (#1529, CPU, Linux)
+* Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
+* Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (NetIO)
+* Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (Battery, Linux)
+* Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
+* Fixed Nix user packages not being detected on macOS when the profile is at `$XDG_STATE_HOME/nix/profile` (`use-xdg-base-directories`), and fixed them being counted twice on Linux when `~/.nix-profile` points to the same profile. (Packages, macOS / Linux)
+
+Logos:
+* Added Zinnia (#2472)
+
+# 2.73.1
+
+* Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
+
+Bugfixes:
+* Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
+* Fixed building with kernel headers older than 6.19. (#2834, NPU, Linux)
+* Fixed the module printing a dangling ` - ` when the memory type is unavailable. (PhysicalMemory, iOS)
+* Fixed Linux brightness detection probing non-display I2C adapters such as AMDGPU SMU buses, which could freeze the system. (#2832, Brightness, Linux)
+
+# 2.73.0
+
+Features:
+* Added the `NPU` module, printing the model, core count and maximum frequency of Neural Processing Units. (NPU)
+* Added the `PowerProfile` module, printing the active OS power profile. (PowerProfile)
+* Added SATA/SAS disk temperature detection on Linux via the `drivetemp` hwmon driver. (PhysicalDisk, Linux)
+* Added CPU and GPU max frequency and temperature detection on Apple M6. (CPU / GPU, macOS)
+* Added friendly names for virtual disks on Linux, so they are listed by name instead of `dm-0`, `md0` or `zd0`. (PhysicalDisk, Linux)
+* Improved the French and Japanese names of several modules. (L10n)
+* Added iOS, iPadOS and tvOS support, for jailbroken devices. (iOS / tvOS)
+* Added NetBSD sh version detection (Shell, NetBSD)
+
+Bugfixes:
+* Fixed a crash when spawning processes on macOS 26 or iOS / tvOS releases before 27 with a binary built against the 27 SDK, where `pipe2` is a weak import and NULL at runtime. (#2750, Processing, macOS / iOS)
+* Fixed the `pipe()` fallback not setting `FD_CLOEXEC` on the pipe descriptors. (Processing)
+* Fixed the pacman package count when `DBPath` or `RootDir` is set through `Include` in `pacman.conf`. (#2827, Packages, Linux)
+* Fixed KDE Plasma version detection picking up a stale session file that belongs to a different major version than the running session. (#2698, DE, Linux)
+* Fixed the `appimage` package count missing AppImages that are installed without a file name extension. They are recognized by the AppImage magic at offset 8 now, which is what the spec requires instead of the extension. (#2809, Packages, Linux)
+* Fixed format string truncation, padding and substrings counting bytes instead of characters, which cut multi-byte UTF-8 characters in half. (#2795, General)
+* Fixed building with kernel headers older than Linux 6.6, where the nouveau GPU detection used UAPI types that did not exist yet. (GPU, Linux)
+* Fixed building on Linux when neither libdrm nor the kernel DRM headers are installed. (#2766, GPU, Linux)
+* Fixed building with dconf enabled but gio disabled (`-DENABLE_GIO=OFF`). (General)
+* Fixed division by zero when calculating disk I/O rates over a sub-millisecond sampling interval. (Top)
+* Fixed missing range validation on `--temp-ndigits`, `--percent-ndigits`, `--fraction-ndigits`, and `--freq-ndigits`. (General)
+* Fixed Linux CPU temperature detection for `x86_pkg_temp` thermal zones and `cputemp.*` `tempSensor` values. (CPU, Linux)
+* Fixed `top` module falsely reporting a `showTypes` mismatch when preparation was skipped (e.g., with `condition.succeeded`). (Top)
+* Fixed NVMe temperature detection failing when the drive's hwmon index is 10 or higher. (PhysicalDisk, Linux)
+* Fixed duplicate GPU entries on NetBSD when a `/dev/pciN` node cannot be opened. (#2786, GPU, NetBSD)
+* Fixed undefined behavior from loading a `uint32_t` at a misaligned address in base64 encoding. (Base64)
+* Fixed `--gen-config` writing the default `"symbol": "background"` of the Colors module as `"block"` in a full config, which changed the printed colors. (Colors)
+* Fixed building when `utmpx.h` is unavailable. (Users, Linux)
+* Fixed linking with LLD in the `dynamic` and `static` `BINARY_LINK_TYPE` modes, by linking libxcb and libX11 explicitly instead of relying on `--copy-dt-needed-entries`. (CMake)
+* Fixed foot terminal font detection when `font` is written with whitespace around `=` in `foot.ini`, which made the module report the built-in `monospace (8pt)` fallback. (#2801, TerminalFont, Linux)
+* Fixed the `discoverable` and `connectable` fields of a Bluetooth radio being read uninitialized when BlueZ does not report them, e.g. when `bluetoothd` is not running. (BluetoothRadio, Linux)
+* Fixed the preferred resolution and refresh rate read from EDID skipping the preferred timing when its pixel clock is a multiple of 2.56 MHz, e.g. 3840x2160 @ 60 Hz (537.6 MHz) on several LG monitors or 2560x1440 @ 165 Hz (640 MHz) on several MSI monitors. The display name lookup could also mistake such a timing for a name descriptor. (Display)
+* Fixed the interactive config generator saving the small logo as a logo source. (#2758, Logo)
+* Fixed physical memory devices that udev's DMI database lists without a size being reported as `0 B` on Linux. (PhysicalMemory, Linux)
+* Fixed the `Mac mini` model name being reported as `Mac Mini`. (Host, macOS)
+* Fixed false Ubuntu flavor detection when a desktop session runs without the corresponding flavor settings. (#2798, OS, Linux)
+* Fixed a memory leak of connector properties in DRM display detection. (Display, Linux)
+* Fixed the DRM path being corrupted for every GPU after one without `modalias`. (GPU, Linux)
+* Fixed reading an uninitialized D-Bus iterator when a media player's property reply could not be read, a crash on media URLs without `/` (e.g. `spotify:track:...`), and a leaked D-Bus reply. (Media, Linux)
+* Fixed `LANG=C.*` not being recognized when spawning processes. (Processing, Linux)
+* Fixed an out-of-bounds read on an Armbian `PRETTY_NAME` without a version. (OS, Linux)
+* Fixed an unbounded copy of the interface name and unterminated 32-byte SSIDs in ioctl Wi-Fi detection. (Wifi, Linux)
+* Fixed reading past the end of a Guix manifest. (Packages, Linux)
+* Fixed the last Nix package not being counted, and a failed `nix-store` query being cached as 0. (Packages, Linux)
+* Fixed an infinite loop when counting packages if the last directory entry is skipped. (Packages, Windows)
+* Fixed stack buffer overflows when loading libraries from, or listing, long paths. (Windows)
+* Fixed a crash on a module gated on `condition.succeeded` without a `type`. (Config)
+* Fixed `ffThreadJoin` passing an out-of-range `tv_nsec` to `pthread_timedjoin_np`. (General, Unix)
+* Fixed `ffStrbufRemoveS` looping forever on an empty string. (General)
+* Fixed base64 encoding reading one byte past the input. (Base64)
+* Fixed reading past the end of a logo on an incomplete escape sequence or a full name list. (Logo)
+* Fixed fastfetch being killed by SIGPIPE when a server closes the connection, and `Content-Length` values above 4 GiB wrapping round; `Content-Length` is ignored for chunked responses. (Networking)
+* Fixed passing NULL to `%s` when the public IP response has no city or country. (PublicIP)
+* Fixed the Debian package section never being set to `utils`. (CMake)
+
+# 2.72.0
+
+Changes:
+* DragonFly BSD support is deprecated and will be removed in a future release.
+    * DF BSD keeps introducing broken packages and breaks fastfetch CI, making it difficult to maintain reliable support. Considering its low usage and the maintenance burden, I have decided to deprecate it.
+
 Features:
 * Added a colored SunshineOS built-in logo, its PNG artwork and an image-logo example.
 * Added glob and environment variable expansion to logo sources on Windows. `%VAR%`, `$VAR` and `${VAR}` are supported, and a glob matching several files picks one randomly. (#2718, Logo, Windows)
@@ -7,14 +100,32 @@ Features:
     * Enable it with `"health": true`. The default output appends `Health <100 - percentage used>%` and any critical warnings.
     * New format args: `{health}`, `{percent-used}`, `{available-spare}` and `{critical-warning}`.
     * ATA disks report the SMART `failing` status as a critical warning (SAS and RAID disks stay unknown). On Windows and macOS, checking them may wake a sleeping HDD.
+* Added unprivileged detection of DMI physical memory slots on Linux using udev's DMI database (`/run/udev/data/+dmi:id`, systemd 248+). (PhysicalMemory, Linux)
+    * Falls back to reading SMBIOS directly when the udev DMI database is unavailable (requires root).
+* Added version detection and a `PowerShell Preview` display name for `pwsh-preview`. (Shell, Windows)
+* Added CPU temperature detection via PawnIO on Windows. (CPU, Windows)
+    * Previously CPU temperature was read from the `\_TZ.CPUZ` thermal zone via perflib, which can be unavailable or inaccurate on some systems. The new method reads Intel MSRs directly through the PawnIO driver.
+    * Requires an x86_64 Intel CPU, the PawnIO driver installed, and administrator privileges; otherwise fastfetch falls back to the thermal zone method. Maximum frequency detection is also improved when PawnIO is available.
+    * Disclaimer: installing an 3rd-party kernel driver is generally not recommended and may pose security risks. Use it at your own risk.
 
 Changes:
 * Improved PCI GPU name resolution by checking udev's hardware database and the NVIDIA driver's procfs before falling back to pci.ids. (GPU, Linux)
+* Redhat Virtio GPUs are now reported as integrated instead of discrete. (GPU, Linux)
 
 Bugfixes:
 * Fixed libc version detection on FreeBSD without binutils installed, and on DragonFly BSD. (Libc, FreeBSD / DragonFly)
 * Fixed CPU cache detection failing entirely when any CPU is offline. (#2736, CPUCache, Linux)
 * Fixed the scale factor of rotated monitors on Wayland, e.g. a 1920x1200 monitor rotated by 90 degrees at scale 1 being reported as `@ 1.59x`. (Display, Linux)
+* Fixed Linux DRM display detection reading connector information from the wrong sysfs path after the EDID path was appended, and appending the EDID display name to the connector name instead of replacing it. (Display, Linux)
+* Fixed the sysfs modes buffer not being NUL-terminated before parsing on Linux. (Display, Linux)
+* Fixed out-of-bounds reads when parsing malformed CTA-861 EDID extensions. (General)
+* Fixed the init system executable path being truncated on platforms where POSIX `basename()` modifies its argument. (InitSystem, Linux)
+* Fixed undefined behavior from passing negative `char` values to ctype functions. (General)
+* Fixed OS detection failed when `TARGET_DIR_ETC` is set on FreeBSD. (OS, FreeBSD)
+
+Logos:
+* Updated the CuerdOS logo and colors (#2712)
+* Removed the Turkmen Linux (`Turkish`) logo
 
 Logos:
 * Added SunshineOS (#2746)

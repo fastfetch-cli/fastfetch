@@ -236,7 +236,7 @@ FFModuleBaseInfo ffBluetoothModuleInfo = {
         .he = "בלוטות'",
         .id = "Bluetooth",
         .it = "Bluetooth",
-        .ja = "ブルートゥース",
+        .ja = "Bluetooth",
         .ko = "블루투스",
         .pl = "Bluetooth",
         .pt = "Bluetooth",
@@ -264,5 +264,5 @@ FFModuleBaseInfo ffBluetoothModuleInfo = {
         { "Signal quality bar", "signal-quality-bar" },
         { "Is connected", "connected" },
     })),
-    .defaultOrder = 59,
+    .defaultOrder = 590,
 };

@@ -33,6 +33,31 @@ const char* ffDetectCPU(const FFCPUOptions* options, FFCPUResult* cpu) {
 const char* ffCPUAppleCodeToName(uint32_t code) {
     // https://github.com/AsahiLinux/docs/blob/main/docs/hw/soc/soc-codenames.md
     switch (code) {
+        case 8960:
+            return "Apple A7";
+        case 7000:
+            return "Apple A8";
+        case 7001:
+            return "Apple A8X";
+        case 8000:
+        case 8003:
+            return "Apple A9";
+        case 8001:
+            return "Apple A9X";
+        case 8010:
+            return "Apple A10 Fusion";
+        case 8011:
+            return "Apple A10X Fusion";
+        case 8015:
+            return "Apple A11 Bionic";
+        case 8020:
+            return "Apple A12 Bionic";
+        case 8027:
+            return "Apple A12X / A12Z Bionic";
+        case 8030:
+            return "Apple A13 Bionic";
+        case 8101:
+            return "Apple A14 Bionic";
         case 8103:
             return "Apple M1";
         case 6000:
@@ -41,6 +66,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M1 Max";
         case 6002:
             return "Apple M1 Ultra";
+        case 8110:
+            return "Apple A15 Bionic";
         case 8112:
             return "Apple M2";
         case 6020:
@@ -49,6 +76,10 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M2 Max";
         case 6022:
             return "Apple M2 Ultra";
+        case 8120:
+            return "Apple A16 Bionic";
+        case 8130:
+            return "Apple A17 Pro";
         case 8122:
             return "Apple M3";
         case 6030:
@@ -64,6 +95,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M4 Max";
         case 8140:
             return "Apple A18 Pro";
+        case 8150:
+            return "Apple A19 / A19 Pro";
         case 8142:
             return "Apple M5";
         case 6050:
@@ -71,6 +104,24 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
         default:
             return nullptr;
     }
+}
+
+const char* ffCPUAppleChipIdToName(uint32_t chipId) {
+    // The chip id iBoot and MobileGestalt report is the SoC number in hexadecimal digits,
+    // e.g. 0x8011 for the T8011
+    if (chipId > 0xFFFF) {
+        return nullptr;
+    }
+
+    uint32_t code = 0;
+    for (int shift = 12; shift >= 0; shift -= 4) {
+        uint32_t digit = (chipId >> shift) & 0xF;
+        if (digit > 9) {
+            return nullptr;
+        }
+        code = code * 10 + digit;
+    }
+    return ffCPUAppleCodeToName(code);
 }
 
 const char* ffCPUQualcommCodeToName(uint32_t code) {
@@ -107,8 +158,8 @@ void ffCPUDetectByCpuid(FFCPUResult* cpu) {
     }
 
     if (__get_cpuid(1, &eax, &ebx, &ecx, &edx)) {
-        // Feature tests (leaf1.ecx, leaf7.ebx)
-        bool sse2 = (ecx & bit_SSE2) != 0;
+        // SSE2 is bit 26 of leaf 1 EDX. The same bit in ECX indicates XSAVE.
+        bool sse2 = (edx & bit_SSE2) != 0;
         bool sse4_2 = (ecx & bit_SSE4_2) != 0;
         bool pclmul = (ecx & bit_PCLMUL) != 0;
         bool popcnt = (ecx & bit_POPCNT) != 0;

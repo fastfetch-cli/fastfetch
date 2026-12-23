@@ -34,6 +34,8 @@ static double parseTZDir(int dfd, FFstrbuf* buffer) {
         return FF_CPU_TEMP_UNSET;
     }
 
+    ffStrbufTrimRightSpace(buffer);
+
     if (!ffStrbufStartsWithS(buffer, "cpu") &&
         !ffStrbufStartsWithS(buffer, "soc") &&
 #if __x86_64__ || __i386__
@@ -89,7 +91,7 @@ static double detectCPUTemp(const FFCPUOptions* options) {
                 subfd = openat(dfd, options->tempSensor.chars, O_RDONLY | O_CLOEXEC);
             }
         } else if (ffStrbufStartsWithS(&options->tempSensor, "cputemp.") && ffCharIsDigit(options->tempSensor.chars[strlen("cputemp.")])) {
-            FF_AUTO_CLOSE_FD int dfd = open("/sys/class/platform/", O_PATH | O_CLOEXEC);
+            FF_AUTO_CLOSE_FD int dfd = open("/sys/devices/platform/", O_PATH | O_CLOEXEC);
             subfd = openat(dfd, options->tempSensor.chars, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             if (subfd >= 0) {
                 fileName = "temp1_input";
@@ -601,6 +603,9 @@ static const char* parseCpuInfo(
 #elif __powerpc__ || __powerpc
             (cpuMHz->length == 0 && ffParsePropLine(line, "clock :", cpuMHz)) ||
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu :", &cpu->name)) ||
+#elif __m68k__
+            (cpu->name.length == 0 && ffParsePropLine(line, "CPU :", &cpu->name)) ||
+            (cpuMHz->length == 0 && ffParsePropLine(line, "Clocking :", cpuMHz)) ||
 #elif __mips__ || __mips
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu model :", &cpu->name)) ||
 #elif __loongarch__
@@ -952,7 +957,7 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
     char* vendor = nullptr;
     char* model = nullptr;
 
-    for (char* p; length > 0; length = p ? (ssize_t) (p - content) - 1 : 0) {
+    for (char* p; length > 0; length = p ? (ssize_t) (p - content) : 0) {
         p = memrchr(content, '\0', (size_t) length);
 
         vendor = p /* first entry */ ? p + 1 : content;
@@ -978,8 +983,18 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
             continue;
         }
 
-        if ((modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) ||
-            (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc"))) {
+        if (modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) {
+            continue;
+        }
+        if (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc")) {
+            // OpenWrt ramips uses the suffix on chip IDs such as "mediatek,mt7621-soc".
+            const bool mediatek = ffStrStartsWith(vendor, "mediatek,mt");
+            if (ffCharIsDigit(model[2]) && (mediatek || ffStrStartsWith(vendor, "ralink,mt") || ffStrStartsWith(vendor, "ralink,rt"))) {
+                ffStrbufSetStatic(&cpu->vendor, mediatek ? "MediaTek" : "Ralink");
+                ffStrbufSetNS(&cpu->name, (uint32_t) (modelLen - strlen("-soc")), model);
+                ffStrbufUpperCase(&cpu->name);
+                return;
+            }
             continue;
         }
 

@@ -134,5 +134,5 @@ FFModuleBaseInfo ffFontModuleInfo = {
         { "Font 4", "font4" },
         { "Combined fonts for display", "combined" },
     })),
-    .defaultOrder = 26,
+    .defaultOrder = 260,
 };

@@ -17,13 +17,38 @@
     #include <spawn.h>
 #endif
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+    #if TARGET_OS_TV
+// tvOS keeps apps from spawning processes by marking the posix_spawn file actions unavailable in
+// its SDK, while posix_spawnp() itself is not and libSystem exports all of them exactly as on iOS.
+// A jailbroken Apple TV runs them just fine, so bind the same symbols under unmarked names.
+int ffPosixSpawnFileActionsInit(posix_spawn_file_actions_t* fileActions) __asm__("_posix_spawn_file_actions_init");
+int ffPosixSpawnFileActionsAdddup2(posix_spawn_file_actions_t* fileActions, int fd, int newFd) __asm__("_posix_spawn_file_actions_adddup2");
+int ffPosixSpawnFileActionsDestroy(posix_spawn_file_actions_t* fileActions) __asm__("_posix_spawn_file_actions_destroy");
+        #define posix_spawn_file_actions_init ffPosixSpawnFileActionsInit
+        #define posix_spawn_file_actions_adddup2 ffPosixSpawnFileActionsAdddup2
+        #define posix_spawn_file_actions_destroy ffPosixSpawnFileActionsDestroy
+    #endif
+#endif
+
 #if defined(__FreeBSD__) || defined(__APPLE__)
     #include <sys/types.h>
-    #include <sys/user.h>
+    #if __has_include(<sys/user.h>) // Not shipped in the iOS / tvOS SDKs; Darwin declares kinfo_proc in <sys/sysctl.h>
+        #include <sys/user.h>
+    #endif
     #include <sys/sysctl.h>
 #endif
 #if defined(__APPLE__)
-    #include <libproc.h>
+    #if __has_include(<libproc.h>)
+        #include <libproc.h>
+    #else
+        // The iOS and tvOS SDKs ship no <libproc.h>, although libsystem_kernel exports it on every
+        // Darwin platform and the macOS header marks proc_pidpath() as available since iPhoneOS 2.0
+        #include <sys/param.h>
+        #define PROC_PIDPATHINFO_MAXSIZE (4 * MAXPATHLEN)
+int proc_pidpath(int pid, void* buffer, uint32_t buffersize);
+    #endif
 #elif defined(__sun)
     #include <procfs.h>
 #elif defined(__OpenBSD__)
@@ -43,19 +68,30 @@ extern char** environ;
 
 enum { FF_PIPE_BUFSIZ = 8192 };
 
-static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
+static inline int pipeCloexec(int* readEnd, int* writeEnd) {
     int fds[2];
-#ifndef FF_HAVE_PIPE2
+#ifdef FF_HAVE_PIPE2
+    #ifdef __APPLE__
+    // pipe2() is only available on Apple platforms 27.0 or newer. When built against a newer
+    // SDK it is a weak import, so calling it on an older runtime jumps to NULL.
+    if (__builtin_available(macOS 27.0, iOS 27.0, tvOS 27.0, macCatalyst 27.0, *)) {
+    #endif
+        if (pipe2(fds, O_CLOEXEC) == -1) {
+            return -1;
+        }
+        *readEnd = fds[0];
+        *writeEnd = fds[1];
+        return 0;
+    #ifdef __APPLE__
+    }
+    #endif
+#endif
+
     if (pipe(fds) == -1) {
         return -1;
     }
-    fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | flags);
-    fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | flags);
-#else
-    if (pipe2(fds, flags) == -1) {
-        return -1;
-    }
-#endif
+    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    fcntl(fds[1], F_SETFD, FD_CLOEXEC);
     *readEnd = fds[0];
     *writeEnd = fds[1];
     return 0;
@@ -65,7 +101,7 @@ static inline int ffPipe2(int* readEnd, int* writeEnd, int flags) {
 const char* ffProcessSpawn(char* const argv[], FFProcessOutputType useOutput, FFNativeFD stdinFd, FFProcessHandle* outHandle) {
     FF_AUTO_CLOSE_FD int pipeRead = -1;
     FF_AUTO_CLOSE_FD int pipeWrite = -1;
-    if (ffPipe2(&pipeRead, &pipeWrite, O_CLOEXEC) == -1) {
+    if (pipeCloexec(&pipeRead, &pipeWrite) == -1) {
         FF_DEBUG("pipe() failed: %s", strerror(errno));
         return "pipe() failed";
     }
@@ -114,7 +150,7 @@ const char* ffProcessSpawn(char* const argv[], FFProcessOutputType useOutput, FF
                 langIndex = i;
                 const char* langValue = environ[i] + 5; // Skip "LANG="
                 if (ffStrEqualsIgnCase(langValue, "C") ||
-                    ffStrStartsWithIgnCase(environ[i], "C.") ||
+                    ffStrStartsWithIgnCase(langValue, "C.") ||
                     ffStrEqualsIgnCase(langValue, "en_US") ||
                     ffStrStartsWithIgnCase(langValue, "en_US.")) {
                     break; // No need to change LANG

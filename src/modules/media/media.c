@@ -298,5 +298,5 @@ FFModuleBaseInfo ffMediaModuleInfo = {
         { "Player ID", "player-id" },
         { "URL", "url" },
     })),
-    .defaultOrder = 48,
+    .defaultOrder = 480,
 };

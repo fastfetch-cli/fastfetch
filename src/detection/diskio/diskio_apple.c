@@ -3,11 +3,24 @@
 #include "common/apple/cf_helpers.h"
 
 #include <IOKit/IOKitLib.h>
-#include <IOKit/IOBSD.h>
-#include <IOKit/storage/IOMedia.h>
-#include <IOKit/storage/IOBlockStorageDriver.h>
-#include <IOKit/storage/IOStorageDeviceCharacteristics.h>
-#include <IOKit/storage/IOStorageProtocolCharacteristics.h>
+#if __has_include(<IOKit/storage/IOBlockStorageDriver.h>)
+    #include <IOKit/IOBSD.h>
+    #include <IOKit/storage/IOMedia.h>
+    #include <IOKit/storage/IOBlockStorageDriver.h>
+    #include <IOKit/storage/IOStorageDeviceCharacteristics.h>
+    #include <IOKit/storage/IOStorageProtocolCharacteristics.h>
+#else
+    // The iOS SDK only ships the base IOKit headers. The block storage driver class and its
+    // property keys are the same as on macOS.
+    #define kIOServicePlane "IOService"
+    #define kIOBSDNameKey "BSD Name"
+    #define kIOBlockStorageDriverClass "IOBlockStorageDriver"
+    #define kIOBlockStorageDriverStatisticsKey "Statistics"
+    #define kIOBlockStorageDriverStatisticsBytesReadKey "Bytes (Read)"
+    #define kIOBlockStorageDriverStatisticsBytesWrittenKey "Bytes (Write)"
+    #define kIOBlockStorageDriverStatisticsReadsKey "Operations (Read)"
+    #define kIOBlockStorageDriverStatisticsWritesKey "Operations (Write)"
+#endif
 
 const char* ffDiskIOGetIoCounters(FFlist* result, FFDiskIOOptions* options) {
     FF_IOOBJECT_AUTO_RELEASE io_iterator_t iterator = 0;

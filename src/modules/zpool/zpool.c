@@ -240,5 +240,5 @@ FFModuleBaseInfo ffZpoolModuleInfo = {
         { "Fragmentation percentage bar", "frag-percentage-bar" },
         { "Is read-only", "is-readonly" },
     })),
-    .defaultOrder = 44,
+    .defaultOrder = 440,
 };

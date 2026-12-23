@@ -159,5 +159,5 @@ FFModuleBaseInfo ffWMModuleInfo = {
         { "WM plugin name", "plugin-name" },
         { "WM version", "version" },
     })),
-    .defaultOrder = 22,
+    .defaultOrder = 220,
 };

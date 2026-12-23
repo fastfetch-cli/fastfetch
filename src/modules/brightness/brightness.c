@@ -232,5 +232,5 @@ FFModuleBaseInfo ffBrightnessModuleInfo = {
         { "Screen brightness (percentage bar)", "percentage-bar" },
         { "Is built-in screen", "is-builtin" },
     })),
-    .defaultOrder = 18,
+    .defaultOrder = 180,
 };

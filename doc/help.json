@@ -966,7 +966,7 @@
         {
             "long": "fraction-ndigits",
             "desc": "Set the number of decimal places to use when printing fractional values",
-            "remark": "If negative, the number of digits will be automatically determined based on the value",
+            "remark": "If -1, the number of digits will be automatically determined based on the value",
             "arg": {
                 "type": "num",
                 "default": -1

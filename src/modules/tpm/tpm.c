@@ -119,5 +119,5 @@ FFModuleBaseInfo ffTPMModuleInfo = {
         { "TPM device version", "version" },
         { "TPM general description", "description" },
     })),
-    .defaultOrder = 70,
+    .defaultOrder = 700,
 };

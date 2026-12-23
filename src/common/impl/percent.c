@@ -102,9 +102,11 @@ void ffPercentAppendBar(FFstrbuf* buffer, double percent, FFPercentageModuleConf
             if (!autoColorElapsed) {
                 color = options->barColorElapsed.chars;
             } else if (green <= yellow) {
-                if (percent < green) {
+                // Each threshold belongs to the lower band, the same as in `ffPercentAppendNum`, so
+                // that the bar and the number next to it never disagree
+                if (percent <= green) {
                     color = colorGreen;
-                } else if (percent < yellow) {
+                } else if (percent <= yellow) {
                     color = colorYellow;
                 } else {
                     color = colorRed;
@@ -263,9 +265,9 @@ bool ffPercentParseJsonObject(yyjson_val* key, yyjson_val* value, FFPercentageMo
 
     yyjson_val* greenVal = yyjson_obj_get(value, "green");
     if (greenVal) {
-        int num = yyjson_get_int(greenVal);
-        if (num < 0 || num > 100) {
-            fputs("Error: usage: percent.green must be between 0 and 100\n", stderr);
+        uint32_t num;
+        if (!ffJsonConfigParseUInt32(greenVal, &num, 100)) {
+            fputs("Error: usage: percent.green must be an integer between 0 and 100\n", stderr);
             exit(480);
         }
         config->green = (uint8_t) num;
@@ -273,9 +275,9 @@ bool ffPercentParseJsonObject(yyjson_val* key, yyjson_val* value, FFPercentageMo
 
     yyjson_val* yellowVal = yyjson_obj_get(value, "yellow");
     if (yellowVal) {
-        int num = yyjson_get_int(yellowVal);
-        if (num < 0 || num > 100) {
-            fputs("Error: usage: percent.yellow must be between 0 and 100\n", stderr);
+        uint32_t num;
+        if (!ffJsonConfigParseUInt32(yellowVal, &num, 100)) {
+            fputs("Error: usage: percent.yellow must be an integer between 0 and 100\n", stderr);
             exit(480);
         }
         config->yellow = (uint8_t) num;
@@ -285,7 +287,7 @@ bool ffPercentParseJsonObject(yyjson_val* key, yyjson_val* value, FFPercentageMo
     if (typeVal) {
         const char* error = ffPercentParseTypeJsonConfig(typeVal, &config->type);
         if (error) {
-            fputs(error, stderr);
+            fprintf(stderr, "%s\n", error);
             exit(480);
         }
     }

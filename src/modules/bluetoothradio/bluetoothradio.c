@@ -216,7 +216,7 @@ FFModuleBaseInfo ffBluetoothRadioModuleInfo = {
         .he = "רדיו בלוטות'",
         .id = "Radio Bluetooth",
         .it = "Adattatore Bluetooth",
-        .ja = "ブルートゥースアダプター",
+        .ja = "Bluetoothアダプター",
         .ko = "블루투스 어댑터",
         .pl = "Adapter Bluetooth",
         .pt = "Adaptador Bluetooth",
@@ -243,5 +243,5 @@ FFModuleBaseInfo ffBluetoothRadioModuleInfo = {
         { "Discoverable", "discoverable" },
         { "Connectable / Pairable", "connectable" },
     })),
-    .defaultOrder = 60,
+    .defaultOrder = 600,
 };
