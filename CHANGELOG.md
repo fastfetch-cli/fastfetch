@@ -1,5 +1,8 @@
 # Unreleased
 
+Features:
+* Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
+
 Bugfixes:
 * Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
 * Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)

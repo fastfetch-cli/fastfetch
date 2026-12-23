@@ -6,6 +6,7 @@
 #include "common/mallocHelper.h"
 #include "common/strutil.h"
 #include "common/path.h"
+#include "common/linux/macsmc.h"
 
 #include <sys/sysinfo.h>
 #include <stdlib.h>
@@ -68,7 +69,7 @@ static double parseHwmonDir(int dfd, FFstrbuf* buffer) {
     return readTempFile(dfd, "temp1_input", buffer);
 }
 
-static double detectCPUTemp(const FFCPUOptions* options) {
+static double detectCPUTemp(const FFCPUOptions* options, [[maybe_unused]] const FFstrbuf* vendor) {
     FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
 
     if (options->tempSensor.length > 0) {
@@ -112,6 +113,15 @@ static double detectCPUTemp(const FFCPUOptions* options) {
 
         return readTempFile(subfd, fileName, &buffer);
     }
+
+#if __aarch64__
+    if (ffStrbufEqualS(vendor, "Apple")) {
+        double macsmcTemp = ffMacsmcDetectTemperature("/sys/class/hwmon", false);
+        if (macsmcTemp != FF_CPU_TEMP_UNSET) {
+            return macsmcTemp;
+        }
+    }
+#endif
 
     {
         FF_AUTO_CLOSE_DIR DIR* dirp = opendir("/sys/class/hwmon/");
@@ -1169,11 +1179,14 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
 #endif
 
 const char* ffDetectCPUImpl(const FFCPUOptions* options, FFCPUResult* cpu) {
-    cpu->temperature = options->temp ? detectCPUTemp(options) : FF_CPU_TEMP_UNSET;
-
 #if __x86_64__ || __i386__
-    return detectCPUX86(options, cpu);
+    const char* error = detectCPUX86(options, cpu);
 #else
-    return detectCPUOthers(options, cpu);
+    const char* error = detectCPUOthers(options, cpu);
 #endif
+    if (error) {
+        return error;
+    }
+    cpu->temperature = options->temp ? detectCPUTemp(options, &cpu->vendor) : FF_CPU_TEMP_UNSET;
+    return nullptr;
 }
