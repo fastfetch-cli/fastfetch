@@ -1964,6 +1964,19 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
         pkg_search_module(${VARNAME} QUIET ${PKGCONFIG_NAMES})
         if(${VARNAME}_FOUND)
             set(${VARNAME}_FOUND "pkg-config")
+
+            # Loader packages may ship the .pc file without the headers, e.g. vulkan-icd-loader
+            # and ocl-icd on Arch Linux.
+            if(DEFINED FF_${VARNAME}_HEADER)
+                set(CMAKE_REQUIRED_INCLUDES ${${VARNAME}_INCLUDE_DIRS})
+                CHECK_INCLUDE_FILE("${FF_${VARNAME}_HEADER}" HAVE_${VARNAME}_HEADER)
+                if(NOT HAVE_${VARNAME}_HEADER)
+                    set(${VARNAME}_FOUND FALSE)
+                    set(${VARNAME}_INCLUDE_DIRS "") # Let find_package below fill it
+                    # Check again on the next run, in case the headers get installed
+                    unset(HAVE_${VARNAME}_HEADER CACHE)
+                endif()
+            endif()
         endif()
     endif()
 
@@ -2040,6 +2053,7 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
     endforeach()
 endfunction()
 
+set(FF_VULKAN_HEADER "vulkan/vulkan.h")
 ff_lib_enable(VULKAN
     "vulkan"
     "Vulkan"
@@ -2127,6 +2141,7 @@ else()
         "GL"
     )
 endif()
+set(FF_OPENCL_HEADER "CL/cl.h")
 ff_lib_enable(OPENCL
     "OpenCL"
     "OpenCL"
