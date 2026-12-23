@@ -1968,13 +1968,16 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
             # Loader packages may ship the .pc file without the headers, e.g. vulkan-icd-loader
             # and ocl-icd on Arch Linux.
             if(DEFINED FF_${VARNAME}_HEADER)
+                set(_FF_REQUIRED_INCLUDES_SAVED ${CMAKE_REQUIRED_INCLUDES})
                 set(CMAKE_REQUIRED_INCLUDES ${${VARNAME}_INCLUDE_DIRS})
+                # Always recheck, as headers may have been removed since the last configure
+                unset(HAVE_${VARNAME}_HEADER CACHE)
                 CHECK_INCLUDE_FILE("${FF_${VARNAME}_HEADER}" HAVE_${VARNAME}_HEADER)
+                set(CMAKE_REQUIRED_INCLUDES ${_FF_REQUIRED_INCLUDES_SAVED})
+                unset(_FF_REQUIRED_INCLUDES_SAVED)
                 if(NOT HAVE_${VARNAME}_HEADER)
                     set(${VARNAME}_FOUND FALSE)
                     set(${VARNAME}_INCLUDE_DIRS "") # Let find_package below fill it
-                    # Check again on the next run, in case the headers get installed
-                    unset(HAVE_${VARNAME}_HEADER CACHE)
                 endif()
             endif()
         endif()
