@@ -162,7 +162,7 @@ option(ENABLE_ASAN "Build fastfetch with ASAN (address sanitizer)" OFF)
 option(ENABLE_TRACER "Build fastfetch with function tracing" OFF)
 option(ENABLE_LTO "Enable link-time optimization in release mode if supported" ON)
 # fast-math assumes no NaN/Infinity: project code must not use or produce them
-option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" ON)
+option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" OFF)
 option(BUILD_FLASHFETCH "Build flashfetch" ON) # Also build the flashfetch binary
 option(BUILD_TESTS "Build tests" OFF) # Also create test executables
 option(SET_TWEAK "Add tweak to project version" ON) # This is set to off by github actions for release builds
@@ -2376,12 +2376,14 @@ elseif(ANDROID)
             target_link_libraries(libfastfetch
                 PRIVATE -l:libandroid-wordexp.a
             )
+            set(FF_WORDEXP_LIBRARY "-l:libandroid-wordexp.a")
         else()
             CHECK_LIBRARY_EXISTS(android-wordexp wordexp "" HAVE_LIBANDROID_WORDEXP)
             if(HAVE_LIBANDROID_WORDEXP)
                 target_link_libraries(libfastfetch
                     PRIVATE android-wordexp
                 )
+                set(FF_WORDEXP_LIBRARY "android-wordexp")
             endif()
         endif()
     endif()
@@ -2470,7 +2472,17 @@ if(NOT WIN32)
     if(ENABLE_WORDEXP)
         # The symbol rather than the header, for the same reason as glob() below: the iOS and tvOS
         # SDKs ship <wordexp.h> but mark wordexp() unavailable on both platforms.
+        #
+        # check_symbol_exists() links a test program. On Android wordexp() lives in a separate
+        # library (libandroid-wordexp), so the check has to link it as well. Without it the check
+        # fails even though the header exists and the final binary links the library, and a build
+        # targeting an API level without glob() (Termux uses API 24) ends up with neither backend.
+        set(_FF_WORDEXP_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES}")
+        if(FF_WORDEXP_LIBRARY)
+            set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_REQUIRED_LIBRARIES} ${FF_WORDEXP_LIBRARY})
+        endif()
         check_symbol_exists("wordexp" "wordexp.h" HAVE_WORDEXP)
+        set(CMAKE_REQUIRED_LIBRARIES "${_FF_WORDEXP_REQUIRED_LIBRARIES}")
         if(HAVE_WORDEXP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_WORDEXP=1)
             message(STATUS "wordexp.h found, wordexp support enabled")

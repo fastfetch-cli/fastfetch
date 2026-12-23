@@ -80,7 +80,7 @@ The default build type is `RelWithDebInfo`. LTO is enabled whenever `ENABLE_LTO=
 | `BINARY_LINK_TYPE` | `dlopen` | `dlopen` / `dynamic` / `static` |
 | `ENABLE_ASAN` | `OFF` | Address Sanitizer |
 | `ENABLE_LTO` | `ON` | Link-time optimization |
-| `ENABLE_FAST_MATH` | `ON` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
+| `ENABLE_FAST_MATH` | `OFF` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
 | `MODULE_DISABLE_<NAME>` | `OFF` | Disable a module, e.g. `MODULE_DISABLE_GPU=ON` |
 | `SET_TWEAK` | `ON` | Appends a tweak to the dev version; turned off for releases |
 
