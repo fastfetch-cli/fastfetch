@@ -30,8 +30,3 @@ typedef struct FFBatteryResult {
 } FFBatteryResult;
 
 const char* ffDetectBattery(FFBatteryOptions* options, FFlist* results);
-
-#ifdef __linux__
-// Time to empty in seconds of the battery in the power_supply directory `dfd`, -1 if unknown
-int32_t ffBatteryGetTimeRemainingLinux(int dfd);
-#endif
