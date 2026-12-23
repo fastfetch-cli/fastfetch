@@ -1,7 +1,9 @@
 #include "npu.h"
 #include "common/debug.h"
 #include "common/io.h"
+#include "common/properties.h"
 #include "common/strutil.h"
+#include "detection/cpu/cpu.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -23,37 +25,6 @@
     #endif
 #endif
 
-// Resolve the marketing name of an accel device from sysfs only (no PCI lookup at all).
-// Priority: device/vbnv (vendor marketing string) -> DeviceTree OF_COMPATIBLE_0/OF_NAME -> driver.
-static void parseUevent(FFstrbuf* uevent, FFstrbuf* driver, FFstrbuf* ofName, FFstrbuf* ofCompatible) {
-    uint32_t start = 0;
-    while (start < uevent->length) {
-        uint32_t lineEnd = start;
-        while (lineEnd < uevent->length && uevent->chars[lineEnd] != '\n') {
-            ++lineEnd;
-        }
-        uint32_t eq = start;
-        while (eq < lineEnd && uevent->chars[eq] != '=') {
-            ++eq;
-        }
-        if (eq < lineEnd) {
-            uint32_t valStart = eq + 1;
-            uint32_t keyLen = eq - start;
-            uint32_t valLen = lineEnd - valStart;
-#define KEY_IS(lit) (keyLen == strlen(lit) && strncmp(uevent->chars + start, lit, keyLen) == 0)
-            if (KEY_IS("DRIVER")) {
-                ffStrbufSetNS(driver, valLen, uevent->chars + valStart);
-            } else if (KEY_IS("OF_NAME")) {
-                ffStrbufSetNS(ofName, valLen, uevent->chars + valStart);
-            } else if (KEY_IS("OF_COMPATIBLE_0")) {
-                ffStrbufSetNS(ofCompatible, valLen, uevent->chars + valStart);
-            }
-#undef KEY_IS
-        }
-        start = lineEnd + 1;
-    }
-}
-
 static void driverFallbackName(const FFstrbuf* driver, FFstrbuf* name) {
     if (ffStrbufIgnCaseEqualS(driver, "amdxdna")) {
         ffStrbufSetS(name, "AMD XDNA NPU");
@@ -66,6 +37,43 @@ static void driverFallbackName(const FFstrbuf* driver, FFstrbuf* name) {
     } else {
         ffStrbufSet(name, driver); // raw sysfs driver name as last resort
     }
+}
+
+static bool detectAppleAneName(const FFstrbuf* compatible, FFstrbuf* name) {
+    if (!ffStrbufStartsWithS(compatible, "apple,t") || !ffCharIsDigit(compatible->chars[7])) {
+        return false;
+    }
+
+    char* end;
+    strtoul(compatible->chars + 7, &end, 10);
+    if (!ffStrEquals(end, "-ane")) {
+        return false;
+    }
+
+    FF_STRBUF_AUTO_DESTROY rootCompatible = ffStrbufCreate();
+    if (ffReadFileBuffer("/sys/firmware/devicetree/base/compatible", &rootCompatible)) {
+        for (uint32_t offset = 0; offset < rootCompatible.length;) {
+            const char* entry = rootCompatible.chars + offset;
+            uint32_t endOffset = ffStrbufNextIndexC(&rootCompatible, offset, '\0');
+            if (endOffset == rootCompatible.length) break;
+
+            if (ffStrStartsWith(entry, "apple,t") && ffCharIsDigit(entry[7])) {
+                unsigned long code = strtoul(entry + 7, &end, 10);
+                if (*end == '\0') {
+                    const char* socName = code <= UINT32_MAX ? ffCPUAppleCodeToName((uint32_t) code) : nullptr;
+                    if (socName) {
+                        ffStrbufSetF(name, "%s Neural Engine", socName);
+                        return true;
+                    }
+                    break;
+                }
+            }
+            offset = endOffset + 1;
+        }
+    }
+
+    ffStrbufSetS(name, "Apple Neural Engine");
+    return true;
 }
 
 #ifdef FF_NPU_HAS_AMDXDNA_IOCTL
@@ -225,7 +233,9 @@ const char* ffDetectNpu(FFlist* devices) {
         FF_STRBUF_AUTO_DESTROY driver = ffStrbufCreate();
         FF_STRBUF_AUTO_DESTROY ofName = ffStrbufCreate();
         FF_STRBUF_AUTO_DESTROY ofCompatible = ffStrbufCreate();
-        parseUevent(&uevent, &driver, &ofName, &ofCompatible);
+        ffParsePropLines(uevent.chars, "DRIVER=", &driver);
+        ffParsePropLines(uevent.chars, "OF_NAME=", &ofName);
+        ffParsePropLines(uevent.chars, "OF_COMPATIBLE_0=", &ofCompatible);
         FF_DEBUG("  uevent: driver=%s ofName=%s ofCompatible=%s",
             driver.length ? driver.chars : "<none>",
             ofName.length ? ofName.chars : "<none>",
@@ -250,7 +260,9 @@ const char* ffDetectNpu(FFlist* devices) {
 
         // 2. DeviceTree compatible / name, 3. driver-derived friendly name
         if (!device->name.length) {
-            if (ofCompatible.length) {
+            if (detectAppleAneName(&ofCompatible, &device->name)) {
+                FF_DEBUG("  name from Apple SoC: %s", device->name.chars);
+            } else if (ofCompatible.length) {
                 ffStrbufSet(&device->name, &ofCompatible);
                 FF_DEBUG("  name from DeviceTree compatible: %s", device->name.chars);
             } else if (ofName.length) {
