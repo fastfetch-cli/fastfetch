@@ -409,7 +409,7 @@ static uint32_t utf8WidthOffset(const FFstrbuf* str, uint32_t columnCount, uint3
     }
 
     // A combining mark after the last column still belongs to the visible prefix.
-    while (p < end && (width < columnCount || (uint8_t) *p >= 0x80)) {
+    while (p < end && (width < columnCount || (width > 0 && (uint8_t) *p >= 0x80))) {
         uint8_t charWidth = 0;
         uint8_t bytes = ffUtf8CharLenWidth(p, (uint32_t) (end - p), &charWidth);
         if (!bytes || width + charWidth > columnCount) {

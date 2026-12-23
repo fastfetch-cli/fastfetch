@@ -271,6 +271,10 @@ int main(void) {
         VERIFY("output({1<-2})", "e\u0301xy", "output(e\u0301…)");
         VERIFY("output({1:2})", "か\u3099次", "output(か\u3099)");
 
+        // With no columns left there is no base character for a mark to attach to.
+        VERIFY("A{1:0}B", "\u0301x", "AB");
+        VERIFY("A{1<-1}B", "\u0301xy", "A…B");
+
         // The two counters differ: a width that is not a whole number of CJK glyphs.
         VERIFY("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
         VERIFY("output({1~0,3})", "日本語テキスト", "output(日本語)"); // but 3 characters is three glyphs
