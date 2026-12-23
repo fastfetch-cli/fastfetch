@@ -15,6 +15,7 @@ Bugfixes:
 
 Logos:
 * Added Zinnia (#2472)
+* Added Finix and Finix_small
 
 # 2.73.1
 
