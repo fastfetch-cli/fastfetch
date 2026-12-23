@@ -80,7 +80,7 @@ The default build type is `RelWithDebInfo`. LTO is enabled whenever `ENABLE_LTO=
 | `BINARY_LINK_TYPE` | `dlopen` | `dlopen` / `dynamic` / `static` |
 | `ENABLE_ASAN` | `OFF` | Address Sanitizer |
 | `ENABLE_LTO` | `ON` | Link-time optimization |
-| `ENABLE_FAST_MATH` | `ON` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
+| `ENABLE_FAST_MATH` | `OFF` | Enable `-ffast-math` compiler optimizations; project code must not use or produce NaN/Infinity |
 | `MODULE_DISABLE_<NAME>` | `OFF` | Disable a module, e.g. `MODULE_DISABLE_GPU=ON` |
 | `SET_TWEAK` | `ON` | Appends a tweak to the dev version; turned off for releases |
 
@@ -685,7 +685,7 @@ cmake --build build
 cd build && ctest --output-on-failure
 ```
 
-Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, DragonFly, Solaris, OmniOS and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
+Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, Solaris, OpenIndiana and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
 
 **If you modify `common/FFstrbuf.h`, `common/format.h` or `common/color.h`, extend the corresponding test.**
 

@@ -1,28 +1,36 @@
 # Unreleased
 
 Bugfixes:
+* Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
+* Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)
 * Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
 * Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
 * Fixed sizes just below a prefix boundary being printed as `1024.00 KiB` instead of `1.00 MiB` after rounding, which with `display.size.ndigits: 0` affected everything from 1023.5 up. (#2842, General)
-* Fixed TrueNAS 27 showing the Debian logo, since its `/etc/os-release` now reports `ID=truenas`. (Logo)
+* Fixed TrueNAS 27 showing the Debian logo, since its `/etc/os-release` now reports `ID=truenas`. (#2847, Logo)
 * Fixed a monochrome percentage bar being colored one band higher than the number next to it when the value is exactly the `green` or `yellow` threshold, e.g. yellow instead of green at 50%. (#2841, General)
 * Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
 * Fixed missing CPU model and frequency on m68k. (#1529, CPU, Linux)
 * Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
-* Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (NetIO)
-* Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (Battery, Linux)
+* Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
+* Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
+* Fixed Nix user packages not being detected on macOS when the profile is at `$XDG_STATE_HOME/nix/profile` (`use-xdg-base-directories`), and fixed them being counted twice on Linux when `~/.nix-profile` points to the same profile. (Packages, macOS / Linux)
+* Fixed song length, progress and cover art missing for MPRIS players that send title, artist, album and url first, such as mpv with mpv-mpris. This also made `logo.source: "media-cover"` show no cover for them. (#2870, Media, Linux)
+* Fixed building on FreeBSD 15.2. (GPU, FreeBSD)
+* Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
+* Fixed negative values that round to zero being printed with a minus sign, e.g. `-0.00` instead of `0.00`. (General)
+* Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
 
 Logos:
 * Added Zinnia (#2472)
 * Added AvoryOS (#2836)
+* Updated the Oreon OS logo (#2632)
 
 # 2.73.1
 
 * Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)
 
 Bugfixes:
-* Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
 * Fixed building with kernel headers older than 6.19. (#2834, NPU, Linux)
 * Fixed the module printing a dangling ` - ` when the memory type is unavailable. (PhysicalMemory, iOS)
 * Fixed Linux brightness detection probing non-display I2C adapters such as AMDGPU SMU buses, which could freeze the system. (#2832, Brightness, Linux)

@@ -586,7 +586,7 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
     return true;
 }
 
-uint32_t ffPackagesGetPacman(FFstrbuf* baseDir) {
+static uint32_t getPacman(FFstrbuf* baseDir) {
     FF_STRBUF_AUTO_DESTROY dbPath = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY rootDir = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY filename = ffStrbufCreateF("%s/etc/pacman.conf", baseDir->chars);
@@ -661,7 +661,7 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->nixSystem += ffPackagesGetNix(baseDir, "/run/current-system");
     }
     if (FF_PACKAGES_IS_ENABLED(options, PACMAN)) {
-        packageCounts->pacman += ffPackagesGetPacman(baseDir);
+        packageCounts->pacman += getPacman(baseDir);
     }
     if (FF_PACKAGES_IS_ENABLED(options, LPKGBUILD)) {
         packageCounts->lpkgbuild += getNumElements(baseDir, "/opt/Loc-OS-LPKG/lpkgbuild/remove", false);
@@ -808,24 +808,7 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
 
     ffStrbufSet(&baseDir, &instance.state.platform.homeDir);
     if (FF_PACKAGES_IS_ENABLED(options, NIX)) {
-        // Count packages from $HOME/.nix-profile
-        result->nixUser += ffPackagesGetNix(&baseDir, ".nix-profile");
-
-        // Check in $XDG_STATE_HOME/nix/profile
-        FF_STRBUF_AUTO_DESTROY stateHome = ffStrbufCreate();
-        const char* stateHomeEnv = getenv("XDG_STATE_HOME");
-        if (ffStrSet(stateHomeEnv)) {
-            ffStrbufSetS(&stateHome, stateHomeEnv);
-            ffStrbufEnsureEndsWithC(&stateHome, '/');
-        } else {
-            ffStrbufSet(&stateHome, &instance.state.platform.homeDir);
-            ffStrbufAppendS(&stateHome, ".local/state/");
-        }
-        result->nixUser += ffPackagesGetNix(&stateHome, "nix/profile");
-
-        // Check in /etc/profiles/per-user/$USER
-        FF_STRBUF_AUTO_DESTROY userPkgsDir = ffStrbufCreateStatic("/etc/profiles/per-user/");
-        result->nixUser += ffPackagesGetNix(&userPkgsDir, instance.state.platform.userName.chars);
+        result->nixUser += ffPackagesGetNixUser();
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, GUIX)) {
