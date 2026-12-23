@@ -390,8 +390,11 @@ static uint32_t utf8CharOffset(const FFstrbuf* str, uint32_t charCount, uint32_t
 
 // Truncation (`:`) and padding (`<`, `>`, `|`) count display columns, so a CJK or emoji character
 // takes two and the value lines up with the rest of the terminal output. Multi-byte characters are
-// never cut in half: a character that would cross `columnCount` is left out, so the returned prefix
-// is never wider than requested. Invalid bytes count as one column each.
+// never cut in half: a character that would cross `columnCount` is left out. Invalid bytes count as
+// one column each. Zero-width code points are kept after the last column when a visible character
+// precedes them, so combining marks stay attached to their base character. Width is summed per code
+// point via `mk_wcwidth`, which does not model variation selectors or ZWJ sequences changing the
+// width of the preceding glyph.
 //
 // `walkedWidth` receives the combined width actually walked. A wide character that does not
 // fit in the last column can leave it below `columnCount` even for truncated strings.
@@ -408,7 +411,8 @@ static uint32_t utf8WidthOffset(const FFstrbuf* str, uint32_t columnCount, uint3
         ++width;
     }
 
-    // A combining mark after the last column still belongs to the visible prefix.
+    // Zero-width code points after the last column still belong to the visible prefix, but only
+    // when there is a preceding visible character for them to attach to.
     while (p < end && (width < columnCount || (width > 0 && (uint8_t) *p >= 0x80))) {
         uint8_t charWidth = 0;
         uint8_t bytes = ffUtf8CharLenWidth(p, (uint32_t) (end - p), &charWidth);

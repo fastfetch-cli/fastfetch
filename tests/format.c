@@ -275,6 +275,12 @@ int main(void) {
         VERIFY("A{1:0}B", "\u0301x", "AB");
         VERIFY("A{1<-1}B", "\u0301xy", "A…B");
 
+        VERIFY("output({1:1})", "e\u0301\u0327x", "output(e\u0301\u0327)"); // consecutive marks
+        VERIFY("output({1:1})", "a\xffz", "output(a)"); // invalid byte at the boundary is not swallowed
+        VERIFY("output({1>3})", "e\u0301", "output(  e\u0301)"); // padding counts visible columns
+        VERIFY("output({1|4})", "e\u0301", "output( e\u0301  )");
+        VERIFY("output({1~0,1})", "e\u0301x", "output(e)"); // character slices are unaffected
+
         // The two counters differ: a width that is not a whole number of CJK glyphs.
         VERIFY("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
         VERIFY("output({1~0,3})", "日本語テキスト", "output(日本語)"); // but 3 characters is three glyphs
