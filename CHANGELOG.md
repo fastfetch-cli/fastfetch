@@ -25,6 +25,7 @@ Bugfixes:
 * Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
 
 Logos:
+* Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
 
