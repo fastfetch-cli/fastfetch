@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
 * Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)
 * Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
 * Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
