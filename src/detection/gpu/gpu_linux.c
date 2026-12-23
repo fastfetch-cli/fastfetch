@@ -630,7 +630,7 @@ static const char* detectOf(FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, co
     detectDriverFromSysfs(&gpu->driver, drmDir, buffer, drmKey);
 
 #ifdef __aarch64__
-    if (ffStrbufEqualS(&gpu->driver, "asahi")) {
+    if (ffStrbufEqualS(&gpu->driver, "asahi") || ffStrbufEqualS(&gpu->driver, "aurora")) {
         drmDetectAsahiSpecific(gpu, name, buffer, drmKey);
     }
 #endif
