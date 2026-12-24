@@ -114,7 +114,7 @@ static double detectCPUTemp(const FFCPUOptions* options, [[maybe_unused]] const 
         return readTempFile(subfd, fileName, &buffer);
     }
 
-#if __aarch64__
+#if __aarch64__ && !__ANDROID__
     if (ffStrbufEqualS(vendor, "Apple")) {
         double macsmcTemp = ffMacsmcDetectTemperature("/sys/class/hwmon", false);
         if (macsmcTemp != FF_CPU_TEMP_UNSET) {
