@@ -393,8 +393,11 @@ static const char* detectMaxSpeedBySmbios(FFCPUResult* cpu) {
     }
 
     uint32_t speed = FF_READ_LE(data->MaxSpeed);
-    // Sometimes SMBIOS reports invalid value. We assume that max speed is small than 2x of base
-    if (speed < cpu->frequencyBase || speed > cpu->frequencyBase * 2) {
+    // By specification, this is the limit of the socket, not of the CPU. Some firmwares report a placeholder
+    // such as 7000, 8300 or 12000 MHz. Apart from that, firmwares since SMBIOS 3.0 report the boost clock
+    // of the CPU. For older ones, we assume that max speed is smaller than 2x of base
+    const bool isSmbios3 = data->Header.Length >= offsetof(FFSmbiosProcessorInfo, ThreadEnabled);
+    if (speed < cpu->frequencyBase || speed > 6500 || (!isSmbios3 && speed > cpu->frequencyBase * 2)) {
         FF_DEBUG("Possible invalid CPU max speed in SMBIOS data. See #800");
         return "Possible invalid CPU max speed in SMBIOS data. See #800";
     }
