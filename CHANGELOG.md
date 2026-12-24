@@ -26,6 +26,8 @@ Bugfixes:
 * Overall LocalIP detection fixes and improvements
     * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
     * Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (BSD / Apple / SunOS)
+    * Fixed `defaultRouteOnly` and `is-default-route` on Haiku by validating route flags, interface state and source addresses, and selecting the best default route. (Haiku)
+    * Fixed `defaultRouteOnly` and `is-default-route` on GNU/Hurd by parsing dotted-decimal `/proc/route` addresses, checking route flags, interface state and metric, and reporting the preferred IPv4 source address. (GNU/Hurd)
     * Fixed showing the interface index embedded in link-local IPv6 addresses on NetBSD and OpenBSD. (NetBSD / OpenBSD)
     * Fixed reporting invalid MAC addresses for interfaces whose link-layer address is missing or not a 6-byte Ethernet address.
     * Fixed prefix length detection when an interface has no netmask or a truncated one, and printing `/0` for zero netmasks instead of omitting the prefix.
