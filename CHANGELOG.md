@@ -34,6 +34,7 @@ Bugfixes:
     * Fixed reporting invalid MAC addresses for interfaces whose link-layer address is missing or not a 6-byte Ethernet address.
     * Fixed prefix length detection when an interface has no netmask or a truncated one, and printing `/0` for zero netmasks instead of omitting the prefix.
     * Fixed selecting tentative, duplicated, optimistic or detached IPv6 addresses over usable ones, and falling back to such addresses when no usable address exists. Deprecated and temporary addresses are now used only as a fallback, after preferred-source, global, unique-local and link-local addresses.
+    * Fixed Windows IPv6 address selection not following the same rules as other platforms: deprecated and random-suffix temporary addresses are now used only as a fallback, unusable addresses are skipped, and automatic mode picks the highest-ranked address instead of the first one returned by the system. (Windows)
     * Fixed IPv6 type detection on Linux ignoring interface names and the flags of non-global addresses from `/proc/net/if_inet6`. (Linux)
     * Fixed `{speed}` on BSD and macOS treating non-Ethernet media as Ethernet, and now using the system baudrate table where available instead of a hard-coded subtype switch. (BSD / macOS)
 
