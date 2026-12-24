@@ -143,6 +143,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/build-haiku-amd64.yml
 
+  hurd-amd64:
+    needs: no-features-test
+    name: GNU/Hurd-amd64
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-hurd-amd64.yml
+
   windows-hosts:
     needs: no-features-test
     name: Windows-${{ matrix.arch }}
@@ -203,6 +210,7 @@ jobs:
       - solaris-amd64
       - openindiana-amd64
       - haiku-amd64
+      - hurd-amd64
       - windows-hosts
     permissions:
       contents: write
