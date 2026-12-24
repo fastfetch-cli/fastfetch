@@ -25,7 +25,8 @@ typedef enum FFLocalIpIpv6Type: uint8_t {
     FF_LOCALIP_IPV6_TYPE_ULA_BIT = 0b00000010,
     FF_LOCALIP_IPV6_TYPE_LLA_BIT = 0b00000100,
     FF_LOCALIP_IPV6_TYPE_UNKNOWN_BIT = 0b00001000,   // IPv4-mapped, loopback, etc.
-    FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT = 0b01000000, // Temporary, duplicated, etc.
+    FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT = 0b00100000, // Tentative, duplicated, etc.
+    FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT = 0b01000000, // Temporary or deprecated.
     FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT = 0b10000000, // PREFER_SOURCE (manually set)
     FF_LOCALIP_IPV6_TYPE_TYPE_MASK = 0b00011111,
     FF_LOCALIP_IPV6_TYPE_AUTO = 0b11111111, // Used for detect option

@@ -3,6 +3,7 @@
 #include "common/io.h"
 #include "common/properties.h"
 #include "common/strutil.h"
+#include "common/linux/macsmc.h"
 
 #include <inttypes.h>
 
@@ -598,7 +599,7 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
 }
 #endif
 
-static const char* detectOf(FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, const char* drmKey) {
+static const char* detectOf([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, const char* drmKey) {
     char compatible[256]; // vendor,model-name
     if (sscanf(buffer->chars + strlen("of:"), "NgpuT%*[^C]C%255[^C]", compatible) != 1) {
         FF_DEBUG("Failed to parse of modalias or not a GPU device");
@@ -630,8 +631,9 @@ static const char* detectOf(FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, co
     detectDriverFromSysfs(&gpu->driver, drmDir, buffer, drmKey);
 
 #ifdef __aarch64__
-    if (ffStrbufEqualS(&gpu->driver, "asahi")) {
+    if (ffStrbufEqualS(&gpu->driver, "asahi") || ffStrbufEqualS(&gpu->driver, "aurora")) {
         drmDetectAsahiSpecific(gpu, name, buffer, drmKey);
+        gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
     }
 #endif
 
@@ -684,7 +686,7 @@ static const char* drmDetectGPUs(const FFGPUOptions* options, FFlist* gpus) {
         if (ffStrbufStartsWithS(&buffer, "pci:")) {
             detectPci(options, gpus, &buffer, &drmDir, entry->d_name);
         } else if (ffStrbufStartsWithS(&buffer, "of:")) { // Open Firmware
-            detectOf(gpus, &buffer, &drmDir, entry->d_name);
+            detectOf(options, gpus, &buffer, &drmDir, entry->d_name);
         }
 
         ffStrbufSubstrBefore(&drmDir, drmDirLength);

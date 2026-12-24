@@ -413,7 +413,7 @@
             "type": "string"
         },
         "localipFormat": {
-            "description": "Output format for the `LocalIp` module. See Wiki for formatting syntax\n    1. {ipv4}: IPv4 address\n    2. {ipv6}: IPv6 address\n    3. {mac}: MAC address *\n    4. {ifname}: Interface name *\n    5. {is-default-route}: Is default route\n    6. {mtu}: MTU size in bytes\n    7. {speed}: Link speed (formatted)\n    8. {flags}: Interface flags",
+            "description": "Output format for the `LocalIp` module. See Wiki for formatting syntax\n    1. {ipv4}: IPv4 address\n    2. {ipv6}: IPv6 address\n    3. {mac}: MAC address *\n    4. {ifname}: Interface name *\n    5. {is-default-route}: Default-route address families\n    6. {mtu}: MTU size in bytes\n    7. {speed}: Link speed (formatted)\n    8. {flags}: Interface flags",
             "type": "string"
         },
         "mediaFormat": {
@@ -3409,7 +3409,7 @@
                                         "default": true
                                     },
                                     "showAllIps": {
-                                        "description": "Show all IPs bound to the same interface\nBy default, only the first detected IP is shown",
+                                        "description": "Show all IPs bound to the same interface\nBy default, at most one IPv4 and one IPv6 address are shown",
                                         "type": "boolean",
                                         "default": false
                                     },
@@ -3428,7 +3428,7 @@
                                         "type": "string"
                                     },
                                     "defaultRouteOnly": {
-                                        "description": "Show only IPs used for the default route\nDoes not work on Android",
+                                        "description": "Show only IPs on interfaces that carry the system's default route for an enabled address family (the main routing table on Linux; policy routing tables are not considered)\nDoes not work on Android",
                                         "type": "boolean",
                                         "default": true
                                     },
@@ -3737,7 +3737,7 @@
                                         "type": "string"
                                     },
                                     "defaultRouteOnly": {
-                                        "description": "Show only interfaces used for the default route\nDoes not work on Android",
+                                        "description": "Show only interfaces that carry the system's default route (the main routing table on Linux; policy routing tables are not considered)\nDoes not work on Android",
                                         "type": "boolean",
                                         "default": true
                                     },
