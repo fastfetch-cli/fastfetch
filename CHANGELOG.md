@@ -23,8 +23,15 @@ Bugfixes:
 * Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
 * Fixed negative values that round to zero being printed with a minus sign, e.g. `-0.00` instead of `0.00`. (General)
 * Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
-* Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (LocalIP, Linux)
-* Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (LocalIP, BSD / Apple / SunOS)
+* Overall LocalIP detection fixes and improvements
+    * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
+    * Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (BSD / Apple / SunOS)
+    * Fixed showing the interface index embedded in link-local IPv6 addresses on NetBSD and OpenBSD. (NetBSD / OpenBSD)
+    * Fixed reporting invalid MAC addresses for interfaces whose link-layer address is missing or not a 6-byte Ethernet address.
+    * Fixed prefix length detection when an interface has no netmask or a truncated one, and printing `/0` for zero netmasks instead of omitting the prefix.
+    * Fixed selecting tentative, duplicated, optimistic or detached IPv6 addresses over usable ones, and falling back to such addresses when no usable address exists. Deprecated and temporary addresses are now used only as a fallback, after preferred-source, global, unique-local and link-local addresses.
+    * Fixed IPv6 type detection on Linux ignoring interface names and the flags of non-global addresses from `/proc/net/if_inet6`. (Linux)
+    * Fixed `{speed}` on BSD and macOS treating non-Ethernet media as Ethernet, and now using the system baudrate table where available instead of a hard-coded subtype switch. (BSD / macOS)
 
 Logos:
 * Added Fedora Aurora

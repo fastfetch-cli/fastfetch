@@ -3409,7 +3409,7 @@
                                         "default": true
                                     },
                                     "showAllIps": {
-                                        "description": "Show all IPs bound to the same interface\nBy default, only the first detected IP is shown",
+                                        "description": "Show all IPs bound to the same interface\nBy default, at most one IPv4 and one IPv6 address are shown",
                                         "type": "boolean",
                                         "default": false
                                     },
