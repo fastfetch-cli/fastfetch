@@ -37,6 +37,47 @@ static void convertIfStateToString(WLAN_INTERFACE_STATE state, FFstrbuf* result)
     }
 }
 
+static void convertPhyTypeToString(DOT11_PHY_TYPE type, FFstrbuf* result) {
+    switch (type) {
+        case dot11_phy_type_fhss:
+            ffStrbufSetStatic(result, "802.11 (FHSS)");
+            break;
+        case dot11_phy_type_dsss:
+            ffStrbufSetStatic(result, "802.11 (DSSS)");
+            break;
+        case dot11_phy_type_irbaseband:
+            ffStrbufSetStatic(result, "802.11 (IR)");
+            break;
+        case dot11_phy_type_ofdm:
+            ffStrbufSetStatic(result, "802.11a");
+            break;
+        case dot11_phy_type_hrdsss:
+            ffStrbufSetStatic(result, "802.11b");
+            break;
+        case dot11_phy_type_erp:
+            ffStrbufSetStatic(result, "802.11g");
+            break;
+        case dot11_phy_type_ht:
+            ffStrbufSetStatic(result, "802.11n (Wi-Fi 4)");
+            break;
+        case dot11_phy_type_vht:
+            ffStrbufSetStatic(result, "802.11ac (Wi-Fi 5)");
+            break;
+        case dot11_phy_type_dmg:
+            ffStrbufSetStatic(result, "802.11ad (WiGig)");
+            break;
+        case dot11_phy_type_he:
+            ffStrbufSetStatic(result, "802.11ax (Wi-Fi 6)");
+            break;
+        case dot11_phy_type_eht:
+            ffStrbufSetStatic(result, "802.11be (Wi-Fi 7)");
+            break;
+        default:
+            ffStrbufSetF(result, "Unknown (%u)", (unsigned) type);
+            break;
+    }
+}
+
 typedef struct _WLAN_REALTIME_CONNECTION_QUALITY_LINK_INFO {
     UCHAR ucLinkID;
     ULONG ulChannelCenterFrequencyMhz;
@@ -106,17 +147,67 @@ const char* ffDetectWifi(FFlist* result) {
             continue;
         }
 
-        WLAN_CONNECTION_ATTRIBUTES* connInfo = nullptr;
-        DWORD bufSize = sizeof(*connInfo);
+        WLAN_REALTIME_CONNECTION_QUALITY* connectionQuality = nullptr;
+        DWORD bufSize = 0;
         WLAN_OPCODE_VALUE_TYPE opCode = wlan_opcode_value_type_query_only;
-
         if (ffWlanQueryInterface(hClient,
                 &ifInfo->InterfaceGuid,
-                wlan_intf_opcode_current_connection,
+                wlan_intf_opcode_realtime_connection_quality,
                 nullptr,
                 &bufSize,
-                (PVOID*) &connInfo,
-                &opCode) != ERROR_SUCCESS) {
+                (PVOID*) &connectionQuality,
+                &opCode) == ERROR_SUCCESS) {
+            convertPhyTypeToString(connectionQuality->dot11PhyType, &item->conn.protocol);
+            item->conn.signalQuality = connectionQuality->ulLinkQuality;
+            item->conn.rxRate = connectionQuality->ulRxRate / 1000.;
+            item->conn.txRate = connectionQuality->ulTxRate / 1000.;
+
+            const WLAN_REALTIME_CONNECTION_QUALITY_LINK_INFO* bestLink = nullptr;
+            for (ULONG linkIndex = 0; linkIndex < connectionQuality->ulNumLinks; ++linkIndex) {
+                const WLAN_REALTIME_CONNECTION_QUALITY_LINK_INFO* link = &connectionQuality->linksInfo[linkIndex];
+                if (!bestLink || link->lRssi > bestLink->lRssi) {
+                    bestLink = link;
+                }
+            }
+            if (bestLink) {
+                item->conn.channelWidth = (uint16_t) bestLink->ulBandwidth;
+                item->conn.frequency = (uint16_t) bestLink->ulChannelCenterFrequencyMhz;
+            }
+        }
+        if (connectionQuality) {
+            ffWlanFreeMemory(connectionQuality);
+        }
+
+        ULONG* channelNumber = 0;
+        bufSize = sizeof(*channelNumber);
+        if (ffWlanQueryInterface(hClient,
+                &ifInfo->InterfaceGuid,
+                wlan_intf_opcode_channel_number,
+                nullptr,
+                &bufSize,
+                (PVOID*) &channelNumber,
+                &opCode) == ERROR_SUCCESS) {
+            item->conn.channel = (uint16_t) *channelNumber;
+            ffWlanFreeMemory(channelNumber);
+        }
+
+        WLAN_CONNECTION_ATTRIBUTES* connInfo = nullptr;
+        bufSize = sizeof(*connInfo);
+        DWORD status = ffWlanQueryInterface(hClient,
+            &ifInfo->InterfaceGuid,
+            wlan_intf_opcode_current_connection,
+            nullptr,
+            &bufSize,
+            (PVOID*) &connInfo,
+            &opCode);
+        if (status == ERROR_ACCESS_DENIED) {
+            // Since Windows 11 24H2, this query needs the location permission, unlike the ones above
+            // https://learn.microsoft.com/en-us/windows/win32/nativewifi/wi-fi-access-location-changes
+            convertIfStateToString(ifInfo->isState, &item->conn.status);
+            ffStrbufSetStatic(&item->conn.ssid, "<redacted>");
+            ffStrbufSetStatic(&item->conn.bssid, "<redacted>");
+        }
+        if (status != ERROR_SUCCESS) {
             continue;
         }
 
@@ -130,44 +221,7 @@ const char* ffDetectWifi(FFlist* result) {
         }
         ffStrbufTrimRight(&item->conn.bssid, ':');
 
-        switch (connInfo->wlanAssociationAttributes.dot11PhyType) {
-            case dot11_phy_type_fhss:
-                ffStrbufAppendS(&item->conn.protocol, "802.11 (FHSS)");
-                break;
-            case dot11_phy_type_dsss:
-                ffStrbufAppendS(&item->conn.protocol, "802.11 (DSSS)");
-                break;
-            case dot11_phy_type_irbaseband:
-                ffStrbufAppendS(&item->conn.protocol, "802.11 (IR)");
-                break;
-            case dot11_phy_type_ofdm:
-                ffStrbufAppendS(&item->conn.protocol, "802.11a");
-                break;
-            case dot11_phy_type_hrdsss:
-                ffStrbufAppendS(&item->conn.protocol, "802.11b");
-                break;
-            case dot11_phy_type_erp:
-                ffStrbufAppendS(&item->conn.protocol, "802.11g");
-                break;
-            case dot11_phy_type_ht:
-                ffStrbufAppendS(&item->conn.protocol, "802.11n (Wi-Fi 4)");
-                break;
-            case dot11_phy_type_vht:
-                ffStrbufAppendS(&item->conn.protocol, "802.11ac (Wi-Fi 5)");
-                break;
-            case dot11_phy_type_dmg:
-                ffStrbufAppendS(&item->conn.protocol, "802.11ad (WiGig)");
-                break;
-            case dot11_phy_type_he:
-                ffStrbufAppendS(&item->conn.protocol, "802.11ax (Wi-Fi 6)");
-                break;
-            case dot11_phy_type_eht:
-                ffStrbufAppendS(&item->conn.protocol, "802.11be (Wi-Fi 7)");
-                break;
-            default:
-                ffStrbufAppendF(&item->conn.protocol, "Unknown (%u)", (unsigned) connInfo->wlanAssociationAttributes.dot11PhyType);
-                break;
-        }
+        convertPhyTypeToString(connInfo->wlanAssociationAttributes.dot11PhyType, &item->conn.protocol);
 
         item->conn.signalQuality = connInfo->wlanAssociationAttributes.wlanSignalQuality;
         item->conn.rxRate = connInfo->wlanAssociationAttributes.ulRxRate / 1000.;
@@ -219,31 +273,6 @@ const char* ffDetectWifi(FFlist* result) {
             ffStrbufAppendS(&item->conn.security, "Insecure");
         }
 
-        WLAN_REALTIME_CONNECTION_QUALITY* connectionQuality = nullptr;
-        bufSize = 0;
-        if (ffWlanQueryInterface(hClient,
-                &ifInfo->InterfaceGuid,
-                wlan_intf_opcode_realtime_connection_quality,
-                nullptr,
-                &bufSize,
-                (PVOID*) &connectionQuality,
-                &opCode) == ERROR_SUCCESS) {
-            const WLAN_REALTIME_CONNECTION_QUALITY_LINK_INFO* bestLink = nullptr;
-            for (ULONG linkIndex = 0; linkIndex < connectionQuality->ulNumLinks; ++linkIndex) {
-                const WLAN_REALTIME_CONNECTION_QUALITY_LINK_INFO* link = &connectionQuality->linksInfo[linkIndex];
-                if (!bestLink || link->lRssi > bestLink->lRssi) {
-                    bestLink = link;
-                }
-            }
-            if (bestLink) {
-                item->conn.channelWidth = (uint16_t) bestLink->ulBandwidth;
-                item->conn.frequency = (uint16_t) bestLink->ulChannelCenterFrequencyMhz;
-            }
-        }
-        if (connectionQuality) {
-            ffWlanFreeMemory(connectionQuality);
-        }
-
         if (item->conn.frequency == 0) {
             WLAN_BSS_LIST* bssList = nullptr;
             if (ffWlanGetNetworkBssList(hClient,
@@ -261,19 +290,6 @@ const char* ffDetectWifi(FFlist* result) {
         }
 
         ffWlanFreeMemory(connInfo);
-
-        ULONG* channelNumber = 0;
-        bufSize = sizeof(*channelNumber);
-        if (ffWlanQueryInterface(hClient,
-                &ifInfo->InterfaceGuid,
-                wlan_intf_opcode_channel_number,
-                nullptr,
-                &bufSize,
-                (PVOID*) &channelNumber,
-                &opCode) == ERROR_SUCCESS) {
-            item->conn.channel = (uint16_t) *channelNumber;
-            ffWlanFreeMemory(channelNumber);
-        }
     }
 
 exit:

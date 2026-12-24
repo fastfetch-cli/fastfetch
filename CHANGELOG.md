@@ -23,6 +23,7 @@ Bugfixes:
 * Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
 * Fixed negative values that round to zero being printed with a minus sign, e.g. `-0.00` instead of `0.00`. (General)
 * Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
+* Fixed missing protocol, band, channel, signal quality and rates on Windows 11 24H2 and later when location services are turned off. As on macOS, the SSID and BSSID are shown as `<redacted>` then. (Wifi, Windows)
 * Overall LocalIP detection fixes and improvements
     * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
     * Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (BSD / Apple / SunOS)
