@@ -42,9 +42,9 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
     struct ifreq* interface = (struct ifreq*) buffer;
     struct ifreq* end = (struct ifreq*) ((uint8_t*) buffer + size);
 
+    // TODO: Validate route/interface state and source address family, and select the lowest-metric default route.
     while (interface < end) {
         if (interface->ifr_route.flags & RTF_DEFAULT) {
-            // interface->ifr_metric?
             strlcpy(result->ifName, interface->ifr_name, IF_NAMESIZE);
             result->ifIndex = if_nametoindex(interface->ifr_name);
             if (interface->ifr_route.source) {
@@ -101,6 +101,7 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
     struct ifreq* interface = (struct ifreq*) buffer;
     struct ifreq* end = (struct ifreq*) ((uint8_t*) buffer + size);
 
+    // TODO: Validate route/interface state and select the lowest-metric default route.
     while (interface < end) {
         if (interface->ifr_route.flags & RTF_DEFAULT) {
             strlcpy(result->ifName, interface->ifr_name, IF_NAMESIZE);

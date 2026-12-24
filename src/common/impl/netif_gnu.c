@@ -12,6 +12,7 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
         return false;
     }
 
+    // TODO: Validate route flags/metric and interface state, and populate preferredSourceAddrV4.
     // skip first line
     FF_UNUSED(fscanf(netRoute, "%*[^\n]\n"));
     unsigned long long destination; //, gateway, flags, refCount, use, metric, mask, mtu, ...
@@ -20,7 +21,6 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
             continue;
         }
         result->ifIndex = if_nametoindex(result->ifName);
-        // TODO: Get the preferred source address
         return true;
     }
     result->ifName[0] = '\0';
@@ -28,7 +28,7 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
 }
 
 bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
-    // TODO: AF_INET6
+    // TODO: Implement IPv6 default route detection.
     FF_UNUSED(result);
     return false;
 }
