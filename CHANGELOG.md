@@ -4,6 +4,7 @@ Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 
 Bugfixes:
+* Fixed per-core CPU usage on Windows being listed in reverse core order with the perflib method, which also made `{max-index}` and `{min-index}` report the wrong core. (CPUUsage, Windows)
 * Fixed CPU usage on Windows systems with more than 64 logical processors only reporting the processors of the calling thread's processor group, by querying every processor group. (CPUUsage, Windows)
 * Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
 * Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)

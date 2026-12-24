@@ -53,6 +53,29 @@ static const char* getInfoByNqsi(FFlist* cpuTimes) {
     return nullptr;
 }
 
+typedef struct FFCpuUsagePerflibInfo {
+    uint32_t index;
+    FFCpuUsageInfo usage;
+} FFCpuUsagePerflibInfo;
+
+static int comparePerflibInfo(const void* a, const void* b) {
+    const FFCpuUsagePerflibInfo* x = (const FFCpuUsagePerflibInfo*) a;
+    const FFCpuUsagePerflibInfo* y = (const FFCpuUsagePerflibInfo*) b;
+    return (x->index > y->index) - (x->index < y->index);
+}
+
+// Perflib returns instances in reverse registration order (`_Total`, `0,_Total`, `0,23`, ..., `0,0`).
+// Parse `group,index` from the instance name to map each instance back to its logical core.
+static uint32_t parsePerflibInstanceIndex(const wchar_t* name) {
+    wchar_t* end = nullptr;
+    unsigned long group = wcstoul(name, &end, 10);
+    if (*end == L',') {
+        unsigned long core = wcstoul(end + 1, nullptr, 10);
+        return (uint32_t) (group * 64 + core);
+    }
+    return (uint32_t) group;
+}
+
 static const char* getInfoByPerflib(FFlist* cpuTimes) {
     static HANDLE hQuery = nullptr;
 
@@ -139,6 +162,7 @@ static const char* getInfoByPerflib(FFlist* cpuTimes) {
     }
 
     PERF_INSTANCE_HEADER* pInstanceHeader = (PERF_INSTANCE_HEADER*) (pMultiInstances + 1);
+    FF_LIST_AUTO_DESTROY cores = ffListCreate();
     for (DWORD iInstance = 0; iInstance < pMultiInstances->dwInstances; ++iInstance) {
         const wchar_t* instanceName = (const wchar_t*) ((BYTE*) pInstanceHeader + sizeof(*pInstanceHeader));
 
@@ -168,14 +192,23 @@ static const char* getInfoByPerflib(FFlist* cpuTimes) {
                 return "Counter \"% Processor Utility\" are not supported";
             }
 
-            FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
-            *info = (FFCpuUsageInfo) {
-                .inUseAll = processorUtility,
-                .totalAll = utilityBase,
+            FFCpuUsagePerflibInfo* info = FF_LIST_ADD(FFCpuUsagePerflibInfo, cores);
+            *info = (FFCpuUsagePerflibInfo) {
+                .index = parsePerflibInstanceIndex(instanceName),
+                .usage = {
+                    .inUseAll = processorUtility,
+                    .totalAll = utilityBase,
+                },
             };
         }
 
         pInstanceHeader = (PERF_INSTANCE_HEADER*) pCounterData;
+    }
+
+    ffListSort(&cores, sizeof(FFCpuUsagePerflibInfo), comparePerflibInfo);
+    FF_LIST_FOR_EACH (FFCpuUsagePerflibInfo, core, cores) {
+        FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
+        *info = core->usage;
     }
 
     return nullptr;
