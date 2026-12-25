@@ -597,6 +597,27 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
 
     return nullptr;
 }
+
+[[maybe_unused]] static const char* drmDetectAuroraSpecific(FFGPUResult* gpu, const char* name, [[maybe_unused]] FFstrbuf* buffer, [[maybe_unused]] const char* drmKey) {
+    if (sscanf(name, "agx-t%lu", &gpu->deviceId) == 1) {
+        const char* chipName = ffCPUAppleCodeToName((uint32_t) gpu->deviceId);
+        if (chipName) {
+            ffStrbufSetStatic(&gpu->name, chipName);
+        }
+    }
+    ffStrbufSetStatic(&gpu->vendor, FF_GPU_VENDOR_NAME_APPLE);
+
+    #ifdef FF_GPU_HAS_DRM
+    ffStrbufSetS(buffer, "/dev/dri/");
+    ffStrbufAppendS(buffer, drmKey);
+    FF_AUTO_CLOSE_FD int fd = open(buffer->chars, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        return ffDrmDetectAurora(gpu, fd);
+    }
+    #endif
+
+    return nullptr;
+}
 #endif
 
 static const char* detectOf([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, const char* drmKey) {
@@ -633,6 +654,9 @@ static const char* detectOf([[maybe_unused]] const FFGPUOptions* options, FFlist
 #ifdef __aarch64__
     if (ffStrbufEqualS(&gpu->driver, "asahi") || ffStrbufEqualS(&gpu->driver, "aurora")) {
         drmDetectAsahiSpecific(gpu, name, buffer, drmKey);
+        gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
+    } else if (ffStrbufEqualS(&gpu->driver, "drm_aurora")) {
+        drmDetectAuroraSpecific(gpu, name, buffer, drmKey);
         gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
     }
 #endif
