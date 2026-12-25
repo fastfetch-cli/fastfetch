@@ -135,6 +135,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
         FF_PRINT_PACKAGE(snap)
         FF_PRINT_PACKAGE(soar)
         FF_PRINT_PACKAGE(sorcery)
+        FF_PRINT_PACKAGE(tce)
         FF_PRINT_PACKAGE(winget)
         FF_PRINT_PACKAGE(xbps)
 
@@ -204,6 +205,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
                 FF_ARG(hpkgAll, "hpkg-all"),
                 FF_ARG(nixAll, "nix-all"),
                 FF_ARG(counts.all, "all"),
+                FF_ARG(counts.tce, "tce"),
             }));
     }
 
@@ -349,6 +351,11 @@ void ffParsePackagesJsonObject(FFPackagesOptions* options, yyjson_val* module) {
                             FF_TEST_PACKAGE_NAME(SOAR)
                             FF_TEST_PACKAGE_NAME(SORCERY)
                             break;
+                        case 'T':
+                            if (false)
+                                ;
+                            FF_TEST_PACKAGE_NAME(TCE)
+                            break;
                         case 'W':
                             if (false)
                                 ;
@@ -427,6 +434,7 @@ void ffGeneratePackagesJsonConfig(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_TEST_PACKAGE_NAME(SNAP)
     FF_TEST_PACKAGE_NAME(SOAR)
     FF_TEST_PACKAGE_NAME(SORCERY)
+    FF_TEST_PACKAGE_NAME(TCE)
     FF_TEST_PACKAGE_NAME(WINGET)
     FF_TEST_PACKAGE_NAME(XBPS)
     #undef FF_TEST_PACKAGE_NAME
@@ -498,6 +506,7 @@ bool ffGeneratePackagesJsonResult(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_APPEND_PACKAGE_COUNT(snap)
     FF_APPEND_PACKAGE_COUNT(soar)
     FF_APPEND_PACKAGE_COUNT(sorcery)
+    FF_APPEND_PACKAGE_COUNT(tce)
     FF_APPEND_PACKAGE_COUNT(winget)
     FF_APPEND_PACKAGE_COUNT(xbps)
     if (counts.pacmanBranch.length > 0) {
@@ -609,6 +618,7 @@ FFModuleBaseInfo ffPackagesModuleInfo = {
         { "Total number of all hpkg packages", "hpkg-all" },
         { "Total number of all nix packages", "nix-all" },
         { "Number of all packages", "all" },
+        { "Number of loaded Tiny Core extensions", "tce" },
     })),
     .defaultOrder = 140,
 };

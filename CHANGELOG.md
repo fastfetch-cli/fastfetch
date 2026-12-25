@@ -2,6 +2,7 @@
 
 Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
+* Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 
 Bugfixes:
 * Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
