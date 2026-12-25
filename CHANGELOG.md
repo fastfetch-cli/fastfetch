@@ -20,6 +20,7 @@ Bugfixes:
 * Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
 * Fixed a regression from 2.70.0 where FAT32, exFAT and UDF volumes, such as USB drives, SD cards and DVDs, were not shown. CDFS volumes are shown again as well. (Disk, Windows)
 * Fixed the total number of files being cut to 32 bits, e.g. `705032704` instead of `5000000000`. This affected APFS and ZFS volumes with a lot of free space. (Disk)
+* Fixed ZFS datasets being hidden as subvolumes when another pool whose name starts with the same text is mounted, e.g. `tank/home` next to `tank2`. (Disk, Linux / SunOS)
 * Fixed a regression from 2.62.0 where `namePrefix` hid the disks matching the prefix and showed all others. (PhysicalDisk, macOS)
 * Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
