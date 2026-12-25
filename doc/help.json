@@ -126,15 +126,6 @@
             }
         },
         {
-            "long": "wmi-timeout",
-            "desc": "Set the timeout (ms) for WMI queries",
-            "remark": "Windows only",
-            "arg": {
-                "type": "num",
-                "default": 5000
-            }
-        },
-        {
             "long": "processing-timeout",
             "desc": "Set the timeout (ms) when waiting for child processes",
             "arg": {
@@ -718,7 +709,7 @@
             "arg": {
                 "type": "bool",
                 "optional": true,
-                "default": true
+                "default": false
             }
         },
         {
@@ -969,7 +960,7 @@
             "remark": "If -1, the number of digits will be automatically determined based on the value",
             "arg": {
                 "type": "num",
-                "default": -1
+                "default": 2
             }
         },
         {
@@ -1003,7 +994,7 @@
             "desc": "Set the number of decimal places to use when printing temperatures",
             "arg": {
                 "type": "num",
-                "default": 2
+                "default": 1
             }
         },
         {
