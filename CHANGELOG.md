@@ -18,6 +18,7 @@ Bugfixes:
 * Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
 * Fixed missing CPU model and frequency on m68k. (#1529, CPU, Linux)
 * Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
+* Fixed a regression from 2.70.0 where FAT32, exFAT and UDF volumes, such as USB drives, SD cards and DVDs, were not shown. CDFS volumes are shown again as well. (Disk, Windows)
 * Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)

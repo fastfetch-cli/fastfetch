@@ -116,21 +116,25 @@ const char* ffDetectDisksImpl(FFDiskOptions* options, FFlist* disks) {
             }
         }
 
-        if (options->calcType == FF_DISK_CALC_TYPE_AVAILABLE || !ffIsFileFsFullSizeInformationExAvailable()) {
-            FILE_FS_FULL_SIZE_INFORMATION fsFullSize;
-            if (NT_SUCCESS(NtQueryVolumeInformationFile(handle, &iosb, &fsFullSize, sizeof(fsFullSize), FileFsFullSizeInformation))) {
-                uint64_t units = fsFullSize.BytesPerSector * fsFullSize.SectorsPerAllocationUnit;
-                disk->bytesTotal = (uint64_t) fsFullSize.TotalAllocationUnits.QuadPart * units;
-                disk->bytesFree = (uint64_t) fsFullSize.CallerAvailableAllocationUnits.QuadPart * units;
-            }
-        } else {
-            FILE_FS_FULL_SIZE_INFORMATION_EX fsFullSizeEx;
-            if (NT_SUCCESS(NtQueryVolumeInformationFile(handle, &iosb, &fsFullSizeEx, sizeof(fsFullSizeEx), FileFsFullSizeInformationEx))) {
-                // Space info without considering the quota setting
-                uint64_t units = fsFullSizeEx.BytesPerSector * fsFullSizeEx.SectorsPerAllocationUnit;
-                disk->bytesTotal = (uint64_t) fsFullSizeEx.ActualTotalAllocationUnits * units;
-                disk->bytesFree = (uint64_t) fsFullSizeEx.ActualAvailableAllocationUnits * units;
-            }
+        FILE_FS_FULL_SIZE_INFORMATION_EX fsFullSizeEx;
+        FILE_FS_FULL_SIZE_INFORMATION fsFullSize;
+        FILE_FS_SIZE_INFORMATION fsSize;
+        if (options->calcType == FF_DISK_CALC_TYPE_FREE && ffIsFileFsFullSizeInformationExAvailable() &&
+            NT_SUCCESS(NtQueryVolumeInformationFile(handle, &iosb, &fsFullSizeEx, sizeof(fsFullSizeEx), FileFsFullSizeInformationEx))) {
+            // Space info without considering the quota setting
+            uint64_t units = fsFullSizeEx.BytesPerSector * fsFullSizeEx.SectorsPerAllocationUnit;
+            disk->bytesTotal = (uint64_t) fsFullSizeEx.ActualTotalAllocationUnits * units;
+            disk->bytesFree = (uint64_t) fsFullSizeEx.ActualAvailableAllocationUnits * units;
+        } else if (NT_SUCCESS(NtQueryVolumeInformationFile(handle, &iosb, &fsFullSize, sizeof(fsFullSize), FileFsFullSizeInformation))) {
+            // The drivers for FAT32, exFAT and UDF don't support the class above
+            uint64_t units = fsFullSize.BytesPerSector * fsFullSize.SectorsPerAllocationUnit;
+            disk->bytesTotal = (uint64_t) fsFullSize.TotalAllocationUnits.QuadPart * units;
+            disk->bytesFree = (uint64_t) fsFullSize.CallerAvailableAllocationUnits.QuadPart * units;
+        } else if (NT_SUCCESS(NtQueryVolumeInformationFile(handle, &iosb, &fsSize, sizeof(fsSize), FileFsSizeInformation))) {
+            // The driver for CDFS only supports this one
+            uint64_t units = fsSize.BytesPerSector * fsSize.SectorsPerAllocationUnit;
+            disk->bytesTotal = (uint64_t) fsSize.TotalAllocationUnits.QuadPart * units;
+            disk->bytesFree = (uint64_t) fsSize.AvailableAllocationUnits.QuadPart * units;
         }
     }
 
