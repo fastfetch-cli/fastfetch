@@ -227,14 +227,19 @@ static bool isRemovable(FFDisk* currentDisk) {
     if (realpath(sysBlockPartition, sysBlockVolume) == nullptr) {
         return false;
     }
-    char* lastSlash = strrchr(sysBlockVolume, '/');
-    if (lastSlash == nullptr) {
-        return false;
-    }
-    strcpy(lastSlash + 1, "removable");
 
+    char removablePath[PATH_MAX + 16];
     char removableChar = '0';
-    return ffReadFileData(sysBlockVolume, 1, &removableChar) > 0 && removableChar == '1';
+
+    // The file system may be on the whole disk, e.g. DVDs and USB drives without a partition table
+    snprintf(removablePath, ARRAY_SIZE(removablePath), "%s/removable", sysBlockVolume);
+    if (ffReadFileData(removablePath, 1, &removableChar) > 0) {
+        return removableChar == '1';
+    }
+
+    // Partitions don't have the attribute, their parent does
+    snprintf(removablePath, ARRAY_SIZE(removablePath), "%s/../removable", sysBlockVolume);
+    return ffReadFileData(removablePath, 1, &removableChar) > 0 && removableChar == '1';
 }
 
 static void detectType(const FFlist* disks, FFDisk* currentDisk, struct mntent* device) {
