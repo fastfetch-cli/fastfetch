@@ -158,7 +158,7 @@ const char* ffDetectPhysicalDisk(FFlist* result, FFPhysicalDiskOptions* options)
             }
         }
 
-        if (options->namePrefix.length && ffStrbufStartsWith(&deviceName, &options->namePrefix) != 0) {
+        if (options->namePrefix.length && !ffStrbufStartsWith(&deviceName, &options->namePrefix)) {
             continue;
         }
 
