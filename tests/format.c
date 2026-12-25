@@ -17,6 +17,13 @@ static void verify(const char* format, const char* arg, const char* expected, in
 
 #define VERIFY(format, argument, expected) verify((format), (argument), (expected), __LINE__)
 
+// Without wcwidth every code point counts as one column, so wide and zero-width characters can't be checked
+#if FF_ENABLE_WCWIDTH
+    #define VERIFY_WIDTH(format, argument, expected) VERIFY(format, argument, expected)
+#else
+    #define VERIFY_WIDTH(format, argument, expected) ((void) 0)
+#endif
+
 static void verify2(const char* format, const char* arg1, const char* arg2, const char* expected, int lineNo) {
     FF_STRBUF_AUTO_DESTROY result = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY formatter = ffStrbufCreateStatic(format);
@@ -249,10 +256,10 @@ int main(void) {
         // a CJK glyph takes two columns and is skipped whole if it would not fit.
         // Slice indices (~) count UTF-8 characters (utf8CharOffset), whatever their width.
         VERIFY("output({1:2})", "héllo", "output(hé)"); // é is 1 column
-        VERIFY("output({1:-4})", "日本語テキスト", "output(日本…)"); // 2 CJK = 4 columns, then ellipsis
-        VERIFY("output({1<-4})", "日本語テキスト", "output(日…)"); // 1 CJK = 2 columns, then ellipsis
-        VERIFY("output({1:7})", "日本語テキスト", "output(日本語)"); // 7 columns = 3 CJK
-        VERIFY("output({1:-7})", "日本語テキスト", "output(日本語…)"); // 3 CJK, then ellipsis
+        VERIFY_WIDTH("output({1:-4})", "日本語テキスト", "output(日本…)"); // 2 CJK = 4 columns, then ellipsis
+        VERIFY_WIDTH("output({1<-4})", "日本語テキスト", "output(日…)"); // 1 CJK = 2 columns, then ellipsis
+        VERIFY_WIDTH("output({1:7})", "日本語テキスト", "output(日本語)"); // 7 columns = 3 CJK
+        VERIFY_WIDTH("output({1:-7})", "日本語テキスト", "output(日本語…)"); // 3 CJK, then ellipsis
         VERIFY("output({1<8})", "héllo", "output(héllo   )"); // width 5, pad 3
         VERIFY("output({1>8})", "héllo", "output(   héllo)");
         VERIFY("output({1|8})", "héllo", "output( héllo  )");
@@ -262,31 +269,35 @@ int main(void) {
         VERIFY("output({1~-2})", "日本語テキスト", "output(スト)");
         VERIFY("output({1~1,-1})", "日本語テキスト", "output(本語テキス)");
         VERIFY("output({1~7})", "日本語テキスト", "output()");
-        VERIFY("output({1:3})", "\e[1m日本語テキスト\e[m", "output(\e[1m日\e[m)"); // escapes not counted
+        VERIFY_WIDTH("output({1:3})", "\e[1m日本語テキスト\e[m", "output(\e[1m日\e[m)"); // escapes not counted
         VERIFY("output({1:2})", "a\xffz", "output(a\xff)"); // an invalid byte counts as one column
 
         // Combining marks belong to the last visible character, even at the column limit.
-        VERIFY("output({1:1})", "e\u0301x", "output(e\u0301)");
-        VERIFY("output({1:-1})", "e\u0301", "output(e\u0301)");
-        VERIFY("output({1<-2})", "e\u0301xy", "output(e\u0301…)");
+        VERIFY_WIDTH("output({1:1})", "e\u0301x", "output(e\u0301)");
+        VERIFY_WIDTH("output({1:-1})", "e\u0301", "output(e\u0301)");
+        VERIFY_WIDTH("output({1<-2})", "e\u0301xy", "output(e\u0301…)");
         VERIFY("output({1:2})", "か\u3099次", "output(か\u3099)");
 
         // With no columns left there is no base character for a mark to attach to.
         VERIFY("A{1:0}B", "\u0301x", "AB");
         VERIFY("A{1<-1}B", "\u0301xy", "A…B");
 
-        VERIFY("output({1:1})", "e\u0301\u0327x", "output(e\u0301\u0327)"); // consecutive marks
+        VERIFY_WIDTH("output({1:1})", "e\u0301\u0327x", "output(e\u0301\u0327)"); // consecutive marks
         VERIFY("output({1:1})", "a\xffz", "output(a)"); // invalid byte at the boundary is not swallowed
-        VERIFY("output({1>3})", "e\u0301", "output(  e\u0301)"); // padding counts visible columns
-        VERIFY("output({1|4})", "e\u0301", "output( e\u0301  )");
+        VERIFY_WIDTH("output({1>3})", "e\u0301", "output(  e\u0301)"); // padding counts visible columns
+        VERIFY_WIDTH("output({1|4})", "e\u0301", "output( e\u0301  )");
         VERIFY("output({1~0,1})", "e\u0301x", "output(e)"); // character slices are unaffected
 
         // The two counters differ: a width that is not a whole number of CJK glyphs.
-        VERIFY("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
+        VERIFY_WIDTH("output({1:3})", "日本語テキスト", "output(日)");     // width 3 fits only one 2-column glyph
         VERIFY("output({1~0,3})", "日本語テキスト", "output(日本語)"); // but 3 characters is three glyphs
-        VERIFY("output({1<5})", "日本語テキスト", "output(日本)"); // 3 CJK = 6 columns > 5, so cut to 2 glyphs
+        VERIFY_WIDTH("output({1<5})", "日本語テキスト", "output(日本)"); // 3 CJK = 6 columns > 5, so cut to 2 glyphs
         VERIFY("output({1~0,2})", "日本語テキスト", "output(日本)");   // 2 characters regardless of width
     }
+
+#if !FF_ENABLE_WCWIDTH
+    puts("\033[33mwcwidth tests skipped because wcwidth support is disabled." FASTFETCH_TEXT_MODIFIER_RESET);
+#endif
 
     // Success
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);

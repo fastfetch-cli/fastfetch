@@ -4,6 +4,10 @@ Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 
 Bugfixes:
+* Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
+* Fixed GPU temperature detection on Linux giving up after the first hwmon directory, and `gpu_busy_percent` reporting `0%` instead of an unknown value when unreadable or outside 0..100. (GPU, Linux)
+* Fixed per-core CPU usage on Windows being listed in reverse core order with the perflib method, which also made `{max-index}` and `{min-index}` report the wrong core. (CPUUsage, Windows)
+* Fixed CPU usage on Windows systems with more than 64 logical processors only reporting the processors of the calling thread's processor group, by querying every processor group. (CPUUsage, Windows)
 * Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
 * Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)
 * Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
@@ -14,6 +18,8 @@ Bugfixes:
 * Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
 * Fixed missing CPU model and frequency on m68k. (#1529, CPU, Linux)
 * Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
+* Fixed a regression from 2.70.0 where FAT32, exFAT and UDF volumes, such as USB drives, SD cards and DVDs, were not shown. CDFS volumes are shown again as well. (Disk, Windows)
+* Fixed a regression from 2.62.0 where `namePrefix` hid the disks matching the prefix and showed all others. (PhysicalDisk, macOS)
 * Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
@@ -32,9 +38,12 @@ Bugfixes:
     * Fixed reporting invalid MAC addresses for interfaces whose link-layer address is missing or not a 6-byte Ethernet address.
     * Fixed prefix length detection when an interface has no netmask or a truncated one, and printing `/0` for zero netmasks instead of omitting the prefix.
     * Fixed selecting tentative, duplicated, optimistic or detached IPv6 addresses over usable ones, and falling back to such addresses when no usable address exists. Deprecated and temporary addresses are now used only as a fallback, after preferred-source, global, unique-local and link-local addresses.
+    * Fixed Windows IPv6 address selection not following the same rules as other platforms: deprecated and random-suffix temporary addresses are now used only as a fallback, unusable addresses are skipped, and automatic mode picks the highest-ranked address instead of the first one returned by the system. (Windows)
     * Fixed IPv6 type detection on Linux ignoring interface names and the flags of non-global addresses from `/proc/net/if_inet6`. (Linux)
     * Fixed `{speed}` on BSD and macOS treating non-Ethernet media as Ethernet, and now using the system baudrate table where available instead of a hard-coded subtype switch. (BSD / macOS)
 * Fixed building when the Vulkan or OpenCL loader is installed without its headers, as with `vulkan-icd-loader` and `ocl-icd` on Arch Linux. The library is now treated as missing. (Vulkan / OpenCL, Linux)
+* Fixed the JSON schema offering `general.escapeBedrock`, which was removed and makes fastfetch reject the config, and the help listing the removed `--wmi-timeout` option. (General)
+* Fixed outdated defaults of `display.disableLinewrap`, `display.hideCursor` and `disk.showReadOnly` in the JSON schema, and of `--disable-linewrap`, `--fraction-ndigits` and `--temp-ndigits` in the help. (General / Disk)
 
 Logos:
 * Added Fedora Aurora

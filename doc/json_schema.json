@@ -953,11 +953,6 @@
                     "description": "Use separate threads for HTTP requests",
                     "default": true
                 },
-                "escapeBedrock": {
-                    "type": "boolean",
-                    "description": "On Bedrock Linux, whether to escape the bedrock jail",
-                    "default": true
-                },
                 "playerName": {
                     "type": "string",
                     "description": "The name of the player to use for Media and Player modules. Linux only"
@@ -1037,12 +1032,12 @@
                 "disableLinewrap": {
                     "type": "boolean",
                     "description": "Whether to disable line wrap during execution",
-                    "default": true
+                    "default": false
                 },
                 "hideCursor": {
                     "type": "boolean",
                     "description": "Whether to hide the cursor during execution",
-                    "default": true
+                    "default": false
                 },
                 "separator": {
                     "type": "string",
@@ -2763,7 +2758,7 @@
                                     "showReadOnly": {
                                         "type": "boolean",
                                         "description": "Whether to show read-only volumes",
-                                        "default": false
+                                        "default": true
                                     },
                                     "showUnknown": {
                                         "type": "boolean",
