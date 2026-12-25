@@ -7,6 +7,38 @@
 
 #include <inttypes.h>
 
+// Scans <pciDir>/hwmon/hwmon*/<fileName> and returns the first plausible temperature in °C.
+// All hwmon directories are tried, so a suspended or broken chip does not mask a valid one.
+static double detectGpuTempFromHwmon(const FFstrbuf* pciDir, uint32_t pciDirLen, const char* fileName, FFstrbuf* buffer) {
+    FF_STRBUF_AUTO_DESTROY hwmonDir = ffStrbufCreateA(128);
+    ffStrbufSetNS(&hwmonDir, pciDirLen, pciDir->chars);
+    ffStrbufAppendS(&hwmonDir, "/hwmon/");
+    const uint32_t hwmonBaseLen = hwmonDir.length;
+
+    FF_AUTO_CLOSE_DIR DIR* dirp = opendir(hwmonDir.chars);
+    if (!dirp) {
+        FF_DEBUG("opendir(%s) failed: %s", hwmonDir.chars, strerror(errno));
+        return FF_GPU_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (entry->d_name[0] == '.') {
+            continue;
+        }
+        ffStrbufSubstrBefore(&hwmonDir, hwmonBaseLen);
+        ffStrbufAppendS(&hwmonDir, entry->d_name);
+        ffStrbufAppendC(&hwmonDir, '/');
+        ffStrbufAppendS(&hwmonDir, fileName);
+        uint64_t value;
+        if (ffReadFileBuffer(hwmonDir.chars, buffer) && (value = ffStrbufToUInt(buffer, 0)) > 0 && value <= 200000) {
+            return (double) value / 1000.0;
+        }
+    }
+
+    return FF_GPU_TEMP_UNSET;
+}
+
 static bool detectDriverFromSysfs(FFstrbuf* result, FFstrbuf* pciDir, FFstrbuf* buffer, [[maybe_unused]] const char* drmKey) {
     uint32_t pciDirLength = pciDir->length;
     ffStrbufAppendS(pciDir, "/driver");
@@ -115,9 +147,10 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
     const uint32_t hwmonLen = pciDir->length;
     uint64_t value = 0;
     if (options->temp) {
-        ffStrbufAppendS(pciDir, "temp1_input"); // The on die GPU temperature in millidegrees Celsius
-        if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
-            gpu->temperature = (double) value / 1000;
+        // The on die GPU temperature in millidegrees Celsius
+        double temp = detectGpuTempFromHwmon(pciDir, pciDirLen, "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
     }
 
@@ -154,8 +187,11 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
 
             ffStrbufSubstrBefore(pciDir, pciDirLen);
             ffStrbufAppendS(pciDir, "/gpu_busy_percent");
-            if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
-                gpu->coreUsage = (double) value;
+            if (ffReadFileBuffer(pciDir->chars, buffer)) {
+                uint64_t busy = ffStrbufToUInt(buffer, UINT64_MAX);
+                if (busy <= 100) {
+                    gpu->coreUsage = (double) busy;
+                }
             }
         }
     }
@@ -186,30 +222,11 @@ static void pciDetectIntelSpecific(const FFGPUOptions* options, FFGPUResult* gpu
     ffStrbufSubstrBefore(pciDir, pciDirLen);
 
     if (options->temp) {
-        ffStrbufAppendS(pciDir, "/hwmon/");
-        FF_AUTO_CLOSE_DIR DIR* dirp = opendir(pciDir->chars);
-        if (dirp) {
-            struct dirent* entry;
-            while ((entry = readdir(dirp)) != nullptr) {
-                if (entry->d_name[0] == '.') {
-                    continue;
-                }
-
-                ffStrbufSubstrBefore(pciDir, pciDirLen + strlen("/hwmon/"));
-                ffStrbufAppendS(pciDir, entry->d_name);
-                // https://github.com/Syllo/nvtop/blob/73291884d926445e499d6b9b71cb7a9bdbc7c393/src/extract_gpuinfo_intel.c#L279-L281
-                ffStrbufAppendS(pciDir, isXE ? "/temp2_input" : "/temp1_input");
-
-                if (ffReadFileBuffer(pciDir->chars, buffer)) {
-                    uint64_t value = ffStrbufToUInt(buffer, 0);
-                    if (value > 0) {
-                        gpu->temperature = (double) value / 1000;
-                        break;
-                    }
-                }
-            }
+        // https://github.com/Syllo/nvtop/blob/73291884d926445e499d6b9b71cb7a9bdbc7c393/src/extract_gpuinfo_intel.c#L279-L281
+        double temp = detectGpuTempFromHwmon(pciDir, pciDirLen, isXE ? "temp2_input" : "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
-        ffStrbufSubstrBefore(pciDir, pciDirLen);
     }
 }
 
@@ -235,27 +252,10 @@ static const char* drmDetectIntelSpecific(FFGPUResult* gpu, const char* drmKey, 
 
 static const char* pciDetectTempGeneral(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
     if (options->temp) {
-        const uint32_t pciDirLen = pciDir->length;
-        ffStrbufAppendS(pciDir, "/hwmon/");
-        FF_AUTO_CLOSE_DIR DIR* dirp = opendir(pciDir->chars);
-        if (dirp) {
-            struct dirent* entry;
-            while ((entry = readdir(dirp))) {
-                if (entry->d_name[0] == '.') {
-                    continue;
-                }
-                ffStrbufAppendS(pciDir, entry->d_name);
-                ffStrbufAppendS(pciDir, "/temp1_input");
-                if (ffReadFileBuffer(pciDir->chars, buffer)) {
-                    uint64_t value = ffStrbufToUInt(buffer, 0);
-                    if (value > 0) {
-                        gpu->temperature = (double) value / 1000.0;
-                    }
-                }
-                break;
-            }
+        double temp = detectGpuTempFromHwmon(pciDir, pciDir->length, "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
-        ffStrbufSubstrBefore(pciDir, pciDirLen);
     }
     return nullptr;
 }
