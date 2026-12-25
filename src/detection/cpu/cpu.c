@@ -101,6 +101,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M5";
         case 6050:
             return "Apple M5 Pro / Max";
+        case 8152:
+            return "Apple M6";
         default:
             return nullptr;
     }
