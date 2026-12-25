@@ -161,3 +161,22 @@ jobs:
         with:
           name: fastfetch-android-${{ inputs.abi }}
           path: ./fastfetch-*.*
+
+      # BlissOS is Android x86 (API 33), so it can actually load and run the x86_64 binary,
+      # unlike the arm64-v8a / armeabi-v7a ABI legs. This is the only step that executes
+      # fastfetch in an Android userland: all the checks above only inspect the ELF, so a
+      # missing system library or a broken detection call would otherwise go unnoticed.
+      # BlissOS is not Termux, so dlopen'd Termux libraries are absent and those modules
+      # degrade gracefully -- this is a smoke test of the binary and Android detection
+      # paths, not full feature coverage. The VM gets the workspace over scp, so copyback
+      # is off to avoid copying the whole build tree back to the runner.
+      - name: run in BlissOS
+        if: inputs.abi == 'x86_64'
+        uses: vmactions/blissos-vm@82636c0172e31a2427f353e234414bd7378201be # v1.0.3
+        with:
+          copyback: false
+          run: |
+            chmod +x ./fastfetch
+            ./fastfetch --version
+            ./fastfetch --list-features
+            ./fastfetch -c presets/ci.jsonc --format json
