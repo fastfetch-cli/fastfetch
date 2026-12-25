@@ -190,8 +190,8 @@ const char* ffDetectDisksImpl(FFDiskOptions* options, FFlist* disks) {
         disk->bytesTotal = (uint64_t) fs->f_blocks * (uint64_t) fs->f_bsize;
         disk->bytesFree = (uint64_t) (options->calcType == FF_DISK_CALC_TYPE_FREE ? fs->f_bfree : fs->f_bavail) * (uint64_t) fs->f_bsize;
 
-        disk->filesTotal = (uint32_t) fs->f_files;
-        disk->filesUsed = (uint32_t) fs->f_files - (uint32_t) fs->f_ffree;
+        disk->filesTotal = (uint64_t) fs->f_files;
+        disk->filesUsed = (uint64_t) fs->f_files - (uint64_t) fs->f_ffree;
 
         ffStrbufInitS(&disk->mountFrom, fs->f_mntfromname);
         ffStrbufInitS(&disk->mountpoint, fs->f_mntonname);

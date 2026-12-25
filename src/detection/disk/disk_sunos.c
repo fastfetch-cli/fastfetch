@@ -94,8 +94,8 @@ static void detectStats(FFDiskOptions* options, FFDisk* disk) {
     disk->bytesTotal = fs.f_blocks * fs.f_frsize;
     disk->bytesFree = (options->calcType == FF_DISK_CALC_TYPE_FREE ? fs.f_bfree : fs.f_bavail) * fs.f_frsize;
 
-    disk->filesTotal = (uint32_t) fs.f_files;
-    disk->filesUsed = (uint32_t) (disk->filesTotal - fs.f_ffree);
+    disk->filesTotal = fs.f_files;
+    disk->filesUsed = disk->filesTotal - fs.f_ffree;
 
     ffStrbufSetS(&disk->name, fs.f_fstr);
     ffStrbufTrimRightSpace(&disk->name);
