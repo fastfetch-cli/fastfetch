@@ -14,10 +14,12 @@ static void printDevice(FFBluetoothOptions* options, const FFBluetoothResult* de
 
         if (showBatteryLevel && (percentType & FF_PERCENTAGE_TYPE_BAR_BIT)) {
             ffPercentAppendBar(&buffer, device->battery, options->percent, &options->moduleArgs);
-            ffStrbufAppendC(&buffer, ' ');
         }
 
         if (!(percentType & FF_PERCENTAGE_TYPE_HIDE_OTHERS_BIT)) {
+            if (buffer.length) {
+                ffStrbufAppendC(&buffer, ' ');
+            }
             ffStrbufAppend(&buffer, &device->name);
         }
 
@@ -29,7 +31,10 @@ static void printDevice(FFBluetoothOptions* options, const FFBluetoothResult* de
         }
 
         if (!device->connected) {
-            ffStrbufAppendS(&buffer, " [disconnected]");
+            if (buffer.length) {
+                ffStrbufAppendC(&buffer, ' ');
+            }
+            ffStrbufAppendS(&buffer, "[disconnected]");
         }
 
         ffStrbufPutTo(&buffer, stdout);
