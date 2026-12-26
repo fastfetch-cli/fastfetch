@@ -882,7 +882,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
     } else if (ffStrStartsWithIgnCase(key, "--percent-")) {
         const char* subkey = key + strlen("--percent-");
         if (ffStrEqualsIgnCase(subkey, "type")) {
-            options->percentType = (uint8_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > UINT8_MAX) {
+                fprintf(stderr, "Error: %s must be between 0 and 255\n", key);
+                exit(479);
+            }
+            options->percentType = (FFPercentageTypeFlags) num;
         } else if (ffStrEqualsIgnCase(subkey, "ndigits")) {
             uint32_t num = ffOptionParseUInt32(key, value);
             if (num > 9) {
