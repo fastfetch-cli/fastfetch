@@ -4,7 +4,7 @@
 
 #include <stdlib.h>
 
-// POSIX TZ rules work on every platform without tzdata, so DST checks are deterministic
+// POSIX TZ rules don't need tzdata, so the DST checks are deterministic. Haiku ignores the DST part.
 static void setPosixTz(const char* tz) {
 #ifdef _WIN32
     _putenv_s("TZ", tz);
@@ -59,9 +59,14 @@ int main(void) {
     VERIFY(localMs(2024, 2, 29, 12), localMs(2028, 2, 29, 13), 4, 0);
 
     // DST start date shifts between years: the anniversary's DST status must not be inherited from birth
-    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 11), 0, 365);
-    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 12), 1, 0);
-    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 19, 12), 1, 8);
+    // Noon is 16:00 UTC with DST in 2020, and 17:00 UTC without DST in 2021
+    if (localMs(2020, 3, 10, 12) == 1583856000000 && localMs(2021, 3, 10, 12) == 1615395600000) {
+        VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 11), 0, 365);
+        VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 12), 1, 0);
+        VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 19, 12), 1, 8);
+    } else {
+        puts("The DST rule of TZ isn't supported on this platform. Skipping DST tests");
+    }
 
     // Success
     puts("\e[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
