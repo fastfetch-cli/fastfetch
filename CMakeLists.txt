@@ -2762,6 +2762,13 @@ if (BUILD_TESTS)
         PRIVATE libfastfetch
     )
 
+    add_executable(fastfetch-test-font
+        tests/font.c
+    )
+    target_link_libraries(fastfetch-test-font
+        PRIVATE libfastfetch
+    )
+
     add_executable(fastfetch-test-frequency
         tests/frequency.c
     )
@@ -2830,6 +2837,7 @@ if (BUILD_TESTS)
     add_test(NAME test-parsing COMMAND fastfetch-test-parsing)
     add_test(NAME test-properties COMMAND fastfetch-test-properties)
     add_test(NAME test-size COMMAND fastfetch-test-size)
+    add_test(NAME test-font COMMAND fastfetch-test-font)
     add_test(NAME test-frequency COMMAND fastfetch-test-frequency)
     add_test(NAME test-percent COMMAND fastfetch-test-percent)
     add_test(NAME test-temps COMMAND fastfetch-test-temps)
