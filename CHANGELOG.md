@@ -63,6 +63,7 @@ Bugfixes:
 * Fixed `{days-of-year}` and `{years-fraction}` showing values such as `49710` days and `136.82` years shortly before an anniversary, and `{years}` being one too high or too low around it. (Disk / Uptime / Users)
 
 Logos:
+* Added a built-in logo for NicoOS. (#2794, Logo)
 * Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
