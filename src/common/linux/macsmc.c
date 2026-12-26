@@ -30,12 +30,14 @@ double ffMacsmcDetectTemperature(const char* hwmonPath, bool gpu) {
             continue;
         }
 
-        FF_AUTO_CLOSE_FD int fd = openat(dirfd(hwmons), hwmon->d_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        // Ownership of fd transfers to sensors once fdopendir succeeds
+        int fd = openat(dirfd(hwmons), hwmon->d_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
         if (fd < 0) {
             continue;
         }
         FF_AUTO_CLOSE_DIR DIR* sensors = fdopendir(fd);
         if (!sensors) {
+            close(fd);
             continue;
         }
         if (!ffReadFileBufferRelative(fd, "name", &buffer)) {
