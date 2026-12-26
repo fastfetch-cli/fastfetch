@@ -60,4 +60,8 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
         result->nixSystem += ffPackagesGetNix(&baseDir, "/run/current-system");
         result->nixUser += ffPackagesGetNixUser();
     }
+    if (FF_PACKAGES_IS_ENABLED(options, PKGSRC)) {
+        ffStrbufSetS(&baseDir, FASTFETCH_TARGET_DIR_ROOT);
+        result->pkgsrc = ffPackagesGetPkgsrc(&baseDir);
+    }
 }
