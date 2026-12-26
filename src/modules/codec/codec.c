@@ -180,8 +180,10 @@ void ffParseCodecJsonObject(FFCodecOptions* options, yyjson_val* module) {
         }
 
         if (unsafe_yyjson_equals_str(key, "useVulkan")) {
-            ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, nullptr, FF_PRINT_TYPE_NO_CUSTOM_KEY, "useVulkan is not deprecated, please use 'api: vulkan' instead");
-            options->api = FF_CODEC_API_VULKAN;
+            if (yyjson_get_bool(val)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, nullptr, FF_PRINT_TYPE_NO_CUSTOM_KEY, "useVulkan is deprecated, please use 'api: vulkan' instead");
+                options->api = FF_CODEC_API_VULKAN;
+            }
             continue;
         }
 
