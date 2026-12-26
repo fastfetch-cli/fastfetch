@@ -60,8 +60,11 @@ static void setMonitorName(uint8_t* desc, const char* name) {
     desc[3] = 0xFC;
     memset(desc + 5, ' ', 13);
     size_t length = strlen(name);
+    VERIFY(length <= 13);
     memcpy(desc + 5, name, length);
-    desc[5 + length] = 0x0A;
+    if (length < 13) {
+        desc[5 + length] = 0x0A;
+    }
 }
 
 static void testNoExtension(void) {
@@ -213,6 +216,28 @@ static void testNameIgnoresDetailedTiming(void) {
     free(edid);
 }
 
+static void testFullLengthMonitorName(void) {
+    uint8_t* edid = newEdid(128);
+    edid[72 + 3] = 0xFC; // An empty descriptor must not hide a later name.
+    setMonitorName(edid + 108, "Alienware2310");
+
+    FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
+    VERIFY(ffEdidGetName(edid, &name));
+    VERIFY(ffStrbufEqualS(&name, "Alienware2310"));
+    free(edid);
+}
+
+static void testNulPaddedMonitorName(void) {
+    uint8_t* edid = newEdid(128);
+    edid[72 + 3] = 0xFC;
+    memcpy(edid + 72 + 5, "Monitor", 7);
+
+    FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
+    VERIFY(ffEdidGetName(edid, &name));
+    VERIFY(ffStrbufEqualS(&name, "Monitor"));
+    free(edid);
+}
+
 int main(void) {
     testNoExtension();
     testPartialBlocks();
@@ -224,6 +249,8 @@ int main(void) {
     testNoCounterWrap();
     testPreferredTimingPixelClockLowByteZero();
     testNameIgnoresDetailedTiming();
+    testFullLengthMonitorName();
+    testNulPaddedMonitorName();
 
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
     return 0;
