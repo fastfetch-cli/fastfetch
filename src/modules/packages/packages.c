@@ -196,6 +196,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
                 FF_ARG(counts.snap, "snap"),
                 FF_ARG(counts.soar, "soar"),
                 FF_ARG(counts.sorcery, "sorcery"),
+                FF_ARG(counts.tce, "tce"),
                 FF_ARG(counts.winget, "winget"),
                 FF_ARG(counts.xbps, "xbps"),
 
@@ -205,7 +206,6 @@ bool ffPrintPackages(FFPackagesOptions* options) {
                 FF_ARG(hpkgAll, "hpkg-all"),
                 FF_ARG(nixAll, "nix-all"),
                 FF_ARG(counts.all, "all"),
-                FF_ARG(counts.tce, "tce"),
             }));
     }
 
@@ -609,6 +609,7 @@ FFModuleBaseInfo ffPackagesModuleInfo = {
         { "Number of snap packages", "snap" },
         { "Number of soar packages", "soar" },
         { "Number of sorcery packages", "sorcery" },
+        { "Number of loaded Tiny Core extensions", "tce" },
         { "Number of winget packages", "winget" },
         { "Number of xbps packages", "xbps" },
 
@@ -618,7 +619,6 @@ FFModuleBaseInfo ffPackagesModuleInfo = {
         { "Total number of all hpkg packages", "hpkg-all" },
         { "Total number of all nix packages", "nix-all" },
         { "Number of all packages", "all" },
-        { "Number of loaded Tiny Core extensions", "tce" },
     })),
     .defaultOrder = 140,
 };
