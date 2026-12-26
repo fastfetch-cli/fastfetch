@@ -31,6 +31,7 @@ Bugfixes:
 * Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
+* Fixed wrong values of `display.bar.width`, `display.percent.width`, `display.key.width` and `display.key.paddingLeft` being accepted silently, e.g. an empty bar with `"width": "20"` or `--bar-width 256`. They now stop with an error, and so do integers above `INT32_MAX` in `temp.green` and `temp.yellow`. (General)
 * Fixed Nix user packages not being detected on macOS when the profile is at `$XDG_STATE_HOME/nix/profile` (`use-xdg-base-directories`), and fixed them being counted twice on Linux when `~/.nix-profile` points to the same profile. (Packages, macOS / Linux)
 * Fixed building on Windows when DXCore headers are not installed. (GPU, Windows)
 * Fixed song length, progress and cover art missing for MPRIS players that send title, artist, album and url first, such as mpv with mpv-mpris. This also made `logo.source: "media-cover"` show no cover for them. (#2870, Media, Linux)
