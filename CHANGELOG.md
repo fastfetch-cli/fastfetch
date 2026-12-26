@@ -11,6 +11,7 @@ Features:
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
 
 Bugfixes:
+* Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)
 * Fixed Alacritty font detection ignoring TOML tables, so that `[font.bold]`, `[font.italic]` or `[colors]` could replace the font, and `style` in `[font.normal]` was ignored. (TerminalFont)
 * Fixed Terminator font detection reporting `Mono (10pt)` if the system font is used, since Terminator doesn't save default values. (TerminalFont, Linux)
 * Fixed invalid UTF-8 sequences (overlong encodings, surrogates and code points above U+10FFFF) consuming multiple bytes during truncation and width calculation instead of falling back to one byte per invalid byte. (#2892, Format)
