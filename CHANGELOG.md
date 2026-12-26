@@ -33,7 +33,7 @@ Bugfixes:
 * Fixed removable drives without a partition table, such as DVDs and some USB drives, not being reported as external. (Disk, Linux)
 * Fixed building on FreeBSD 15.2. (GPU, FreeBSD)
 * Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
-* Fixed negative values that round to zero being printed with a minus sign, e.g. `-0.00` instead of `0.00`. (General)
+* Fixed negative zero being printed with a minus sign, e.g. `-0` or `-0.00` instead of `0` or `0.00`. (General)
 * Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
 * Overall LocalIP detection fixes and improvements
     * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
