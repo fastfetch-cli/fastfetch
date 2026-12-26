@@ -182,18 +182,23 @@ uint32_t ffPackagesGetNixUser(void) {
     // ~/.nix-profile may be a symlink to the XDG profile; don't count it twice
     const FFstrbuf* profiles[] = { &homeProfile, &stateProfile, &perUserProfile };
     char resolved[sizeof(profiles) / sizeof(profiles[0])][PATH_MAX];
+    uint32_t resolvedCount = 0;
     uint32_t count = 0;
     for (uint32_t i = 0; i < ARRAY_SIZE(profiles); i++) {
-        if (!realpath(profiles[i]->chars, resolved[i])) {
+        if (!realpath(profiles[i]->chars, resolved[resolvedCount])) {
             continue;
         }
 
         bool counted = false;
-        for (uint32_t j = 0; j < i && !counted; j++) {
-            counted = strcmp(resolved[i], resolved[j]) == 0;
+        for (uint32_t j = 0; j < resolvedCount; j++) {
+            if (strcmp(resolved[resolvedCount], resolved[j]) == 0) {
+                counted = true;
+                break;
+            }
         }
         if (!counted) {
-            count += getNixPackagesImpl(resolved[i]);
+            count += getNixPackagesImpl(resolved[resolvedCount]);
+            ++resolvedCount;
         }
     }
     return count;

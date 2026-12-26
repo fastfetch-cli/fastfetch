@@ -29,6 +29,7 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
 
                 uint32_t realMetric = row->Metric /* Metric offset */;
 
+                // TODO: Do not select by route metric alone if the interface metric lookup fails.
                 if (NETIO_SUCCESS(GetIpInterfaceEntry(&ipInterfaceRow))) {
                     realMetric += ipInterfaceRow.Metric /* Interface metric */;
                 }
@@ -73,6 +74,7 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
 
                 uint32_t realMetric = row->Metric /* Metric offset */;
 
+                // TODO: Do not select by route metric alone if the interface metric lookup fails.
                 if (NETIO_SUCCESS(GetIpInterfaceEntry(&ipInterfaceRow))) {
                     realMetric += ipInterfaceRow.Metric /* Interface metric */;
                 }

@@ -682,6 +682,10 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
     if (FF_PACKAGES_IS_ENABLED(options, SNAP)) {
         packageCounts->snap += getSnap(baseDir);
     }
+    if (FF_PACKAGES_IS_ENABLED(options, TCE)) {
+        // tce-status -i lists the startup scripts and marker files for loaded extensions.
+        packageCounts->tce += getNumElements(baseDir, "/usr/local/tce.installed", false);
+    }
     if (FF_PACKAGES_IS_ENABLED(options, XBPS)) {
         packageCounts->xbps += getXBPS(baseDir, "/var/db/xbps");
     }

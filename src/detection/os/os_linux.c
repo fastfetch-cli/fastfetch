@@ -318,7 +318,11 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
 }
 
 [[maybe_unused]] static bool detectFedoraVariant(FFOSResult* result) {
-    if (ffStrbufEqualS(&result->variantID, "coreos") || ffStrbufEqualS(&result->variantID, "kinoite") || ffStrbufEqualS(&result->variantID, "sericea") || ffStrbufEqualS(&result->variantID, "silverblue")) {
+    if (ffStrbufEqualS(&result->variantID, "coreos") ||
+        ffStrbufEqualS(&result->variantID, "kinoite") ||
+        ffStrbufEqualS(&result->variantID, "sericea") ||
+        ffStrbufEqualS(&result->variantID, "silverblue") ||
+        ffStrbufEqualS(&result->variantID, "aurora")) {
         ffStrbufAppendC(&result->id, '-');
         ffStrbufAppend(&result->id, &result->variantID);
         ffStrbufSetStatic(&result->idLike, "fedora");

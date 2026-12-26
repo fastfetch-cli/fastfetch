@@ -195,7 +195,9 @@ static bool isSubvolume(const FFlist* disks, FFDisk* currentDisk) {
         FF_STRBUF_AUTO_DESTROY zpoolName = ffStrbufCreateNS(index, currentDisk->mountFrom.chars);
         for (uint32_t i = 0; i < disks->length - 1; i++) {
             const FFDisk* otherDevice = FF_LIST_GET(FFDisk, *disks, i);
-            if (ffStrbufEqualS(&otherDevice->filesystem, "zfs") && ffStrbufStartsWith(&otherDevice->mountFrom, &zpoolName)) {
+            // Match the whole pool name, so that `tank/home` isn't treated as a subvolume of `tank2`
+            if (ffStrbufEqualS(&otherDevice->filesystem, "zfs") && ffStrbufStartsWith(&otherDevice->mountFrom, &zpoolName) &&
+                (otherDevice->mountFrom.length == index || otherDevice->mountFrom.chars[index] == '/')) {
                 return true;
             }
         }
@@ -223,17 +225,27 @@ static bool isRemovable(FFDisk* currentDisk) {
     char sysBlockPartition[64];
     snprintf(sysBlockPartition, ARRAY_SIZE(sysBlockPartition), "/sys/class/block/%s", currentDisk->mountFrom.chars + strlen("/dev/"));
 
-    char sysBlockVolume[PATH_MAX]; // /sys/devices/pci0000:00/0000:00:14.0/usb4/4-3/4-3:1.0/host0/target0:0:0/0:0:0:0/block/sda/sda1
+    // +10 for "/removable" appended to the resolved path (realpath writes at most PATH_MAX bytes)
+    char sysBlockVolume[PATH_MAX + 10]; // /sys/devices/pci0000:00/0000:00:14.0/usb4/4-3/4-3:1.0/host0/target0:0:0/0:0:0:0/block/sda/sda1
     if (realpath(sysBlockPartition, sysBlockVolume) == nullptr) {
         return false;
     }
+
+    char removableChar = '0';
+    size_t length = strlen(sysBlockVolume);
+    // The file system may be on the whole disk, e.g. DVDs and USB drives without a partition table
+    strcpy(sysBlockVolume + length, "/removable");
+    if (ffReadFileData(sysBlockVolume, 1, &removableChar) > 0) {
+        return removableChar == '1';
+    }
+
+    // Partitions don't have the attribute, their parent does
+    sysBlockVolume[length] = '\0';
     char* lastSlash = strrchr(sysBlockVolume, '/');
     if (lastSlash == nullptr) {
         return false;
     }
     strcpy(lastSlash + 1, "removable");
-
-    char removableChar = '0';
     return ffReadFileData(sysBlockVolume, 1, &removableChar) > 0 && removableChar == '1';
 }
 
@@ -264,8 +276,8 @@ static void detectStats(FFDiskOptions* options, FFDisk* disk) {
     disk->bytesFree = (options->calcType == FF_DISK_CALC_TYPE_FREE ? fs.f_bfree : fs.f_bavail) * (uint64_t) fs.f_frsize;
 
     if (fs.f_files >= fs.f_ffree) {
-        disk->filesTotal = (uint32_t) fs.f_files;
-        disk->filesUsed = (uint32_t) (disk->filesTotal - fs.f_ffree);
+        disk->filesTotal = (uint64_t) fs.f_files;
+        disk->filesUsed = (uint64_t) fs.f_files - (uint64_t) fs.f_ffree;
     } else {
         // Windows filesystem in WSL
         disk->filesTotal = disk->filesUsed = 0;

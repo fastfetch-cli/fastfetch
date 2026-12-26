@@ -77,3 +77,28 @@ typedef enum FFNetworkingTransferEncoding {
 // client cannot decode. Only a lone `chunked` is accepted; everything else is reported
 // as unsupported so that the caller fails the response instead of returning garbage.
 [[gnu::nonnull(1), gnu::pure, nodiscard]] FFNetworkingTransferEncoding ffNetworkingParseTransferEncoding(const char* value, uint32_t valueLen);
+
+// Buffer sizes including the terminating NUL; Windows defines larger INET(6)_ADDRSTRLEN values
+typedef enum FFNetworkingIpStringSize {
+    FF_NETWORKING_IPV4_STRLEN = 22,
+    FF_NETWORKING_IPV6_STRLEN = 65,
+} FFNetworkingIpStringSize;
+
+#ifdef _WIN32
+    #include <ws2tcpip.h>
+#else
+    #include <netinet/in.h>
+
+    typedef struct in6_addr IN6_ADDR;
+    typedef struct in_addr IN_ADDR;
+#endif
+
+// Formats an IPv4 address in network byte order into `buffer` (at least
+// FF_NETWORKING_IPV4_STRLEN bytes) and returns the number of characters written, excluding the
+// terminating NUL (0 on failure).
+[[gnu::nonnull(1, 2), nodiscard]] uint32_t ffNetworkingFormatIpv4(const IN_ADDR* addr, char* buffer);
+
+// Formats an IPv6 address (16 bytes in network byte order) into `buffer` (at least
+// FF_NETWORKING_IPV6_STRLEN bytes) and returns the number of characters written, excluding the
+// terminating NUL (0 on failure).
+[[gnu::nonnull(1, 2), nodiscard]] uint32_t ffNetworkingFormatIpv6(const IN6_ADDR* addr, char* buffer);

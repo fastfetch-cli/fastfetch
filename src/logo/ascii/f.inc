@@ -91,6 +91,18 @@ static const FFlogo F[] = {
         .colorTitle = FF_COLOR_FG_DEFAULT,
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_FEDORA_AURORA
+    // FedoraAurora
+    {
+        .names = { "Fedora-Aurora" },
+        .lines = FASTFETCH_DATATEXT_LOGO_FEDORA_AURORA,
+        .colors = {
+            FF_COLOR_FG_256 "214",
+            FF_COLOR_FG_256 "223",
+            FF_COLOR_FG_256 "62",
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_FEDORA_SILVERBLUE
     // FedoraSilverblue
     {

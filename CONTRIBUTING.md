@@ -548,7 +548,7 @@ Current distribution of platform files in `detection/`:
 
 **Do not accumulate `#ifdef __linux__` blocks in a single file.** When adding platform support, copy the closest existing implementation and change the suffix.
 
-`common/` follows the same convention: `common/impl/` contains `io_unix.c` / `io_windows.c`, `netif_linux.c` / `netif_apple.c` / `netif_bsd.c` and similar files, with `common/apple/`, `common/windows/` and `common/haiku/` holding platform-specific helpers.
+`common/` follows the same convention: `common/impl/` contains `io_unix.c` / `io_windows.c`, `netif_linux.c` / `netif_bsd.c` and similar files, with `common/apple/`, `common/windows/` and `common/haiku/` holding platform-specific helpers.
 
 When several platform suffixes could apply, use the most specific implementation supported by the build system (for example, `_nbsd.c` instead of the generic `_bsd.c` on NetBSD). Keep the generic file as the fallback for platforms that share its conventions.
 
@@ -685,7 +685,7 @@ cmake --build build
 cd build && ctest --output-on-failure
 ```
 
-Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, loong64, armv7l, i686), Android, macOS, Windows, FreeBSD, NetBSD, OpenBSD, Solaris, OpenIndiana and Haiku, plus a benchmark job. The Android job is the one that does not run what it builds: it cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects the result instead, because CI has no device or emulator. Its dynamic-symbol checks are what keep the weak references the platform branch depends on from turning into load failures on older devices.
+Coverage focuses on the core data structures and the formatting engine in `common/`. The `detection/` layer has no automated tests, because it depends on the state of a running system; it is instead covered by the CI matrix — 20 workflows under `.github/workflows/` spanning Linux (including musl, riscv64, ppc64le, s390x, armv7l and i686), Android, macOS, iOS / tvOS, Windows, FreeBSD, NetBSD, OpenBSD, Solaris, OpenIndiana, Haiku and GNU/Hurd, plus a benchmark job. The Android job cross-compiles for arm64-v8a, armeabi-v7a and x86_64 with the NDK at API 24 and inspects each binary and its dynamic symbols, which keeps weak references the platform branch depends on from turning into load failures on older devices. In addition, the `x86_64` build runs in a BlissOS VM (Android on x86_64) as a smoke test of `--version`, `--list-features` and `presets/ci.jsonc`; that userland has no Termux libraries, so dlopen'd Termux-dependent detection paths are not covered there.
 
 **If you modify `common/FFstrbuf.h`, `common/format.h` or `common/color.h`, extend the corresponding test.**
 

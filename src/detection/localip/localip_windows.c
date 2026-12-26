@@ -2,22 +2,20 @@
 #include <iphlpapi.h>
 
 #include "common/netif.h"
+#include "common/networking.h"
 #include "common/windows/unicode.h"
 #include "common/debug.h"
 #include "localip.h"
 
-static inline void appendFlag(FFstrbuf* flags, bool enabled, const char* name) {
+static inline void appendFlag(FFlist* flags, bool enabled, const char* name) {
     if (!enabled) {
         return;
     }
 
-    if (flags->length) {
-        ffStrbufAppendC(flags, ',');
-    }
-    ffStrbufAppendS(flags, name);
+    ffStrbufInitStatic(FF_LIST_ADD(FFstrbuf, *flags), name);
 }
 
-static void fillInterfaceFlags(FFstrbuf* flags, const MIB_IF_ROW2* row) {
+static void fillInterfaceFlags(FFlist* flags, const MIB_IF_ROW2* row) {
     appendFlag(flags, row->InterfaceAndOperStatusFlags.HardwareInterface, "HARDWARE");
     appendFlag(flags, row->InterfaceAndOperStatusFlags.FilterInterface, "FILTER");
     appendFlag(flags, row->InterfaceAndOperStatusFlags.ConnectorPresent, "CONNECTOR_PRESENT");
@@ -266,6 +264,64 @@ static bool isDefaultRouteInterface(const FFLocalIpOptions* options, NET_IFINDEX
         ((options->showType & FF_LOCALIP_TYPE_IPV6_BIT) && ffNetifGetDefaultRouteV6()->ifIndex == ifIndex);
 }
 
+static FFLocalIpIpv6Type getIpv6Type(const MIB_UNICASTIPADDRESS_ROW* ifa) {
+    const IN6_ADDR* addr = &ifa->Address.Ipv6.sin6_addr;
+
+    FFLocalIpIpv6Type result = FF_LOCALIP_IPV6_TYPE_NONE;
+    if (IN6_IS_ADDR_GLOBAL(addr)) {
+        result = FF_LOCALIP_IPV6_TYPE_GUA_BIT;
+    } else if (IN6_IS_ADDR_UNIQUE_LOCAL(addr)) {
+        result = FF_LOCALIP_IPV6_TYPE_ULA_BIT;
+    } else if (IN6_IS_ADDR_LINKLOCAL(addr)) {
+        result = FF_LOCALIP_IPV6_TYPE_LLA_BIT;
+    } else {
+        result = FF_LOCALIP_IPV6_TYPE_UNKNOWN_BIT;
+    }
+
+    // Map the Windows address state onto the POSIX flags so that address selection matches
+    // localip_linux.c. Windows reports no equivalent of IN6_IFF_PREFER_SOURCE.
+    if (ifa->DadState == IpDadStateInvalid || ifa->DadState == IpDadStateTentative || ifa->DadState == IpDadStateDuplicate) {
+        result |= FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT;
+    }
+    if (ifa->DadState == IpDadStateDeprecated) {
+        result |= FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT;
+    }
+    if (ifa->SuffixOrigin == IpSuffixOriginRandom) {
+        result |= FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT;
+    }
+    return result;
+}
+
+// Ranks usable (non-UNUSABLE) addresses; higher is preferred. All non-fallback addresses
+// rank above fallback ones so deprecated/temporary addresses stay a fallback.
+static int ipv6Rank(FFLocalIpIpv6Type type) {
+    if (type & FF_LOCALIP_IPV6_TYPE_FALLBACK_MASK) {
+        return type & FF_LOCALIP_IPV6_TYPE_GUA_BIT ? 4
+            : type & FF_LOCALIP_IPV6_TYPE_ULA_BIT  ? 3
+            : type & FF_LOCALIP_IPV6_TYPE_LLA_BIT  ? 2
+                                                 : 1;
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT) {
+        return 9;
+    }
+    return type & FF_LOCALIP_IPV6_TYPE_GUA_BIT ? 8
+        : type & FF_LOCALIP_IPV6_TYPE_ULA_BIT  ? 7
+        : type & FF_LOCALIP_IPV6_TYPE_LLA_BIT  ? 6
+                                             : 5;
+}
+
+static void appendIpv6(FFLocalIpResult* item, const MIB_UNICASTIPADDRESS_ROW* ifa, FFLocalIpIpv6Type type) {
+    const SOCKADDR_IN6* ipv6 = &ifa->Address.Ipv6;
+
+    [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV6_STRLEN];
+    FF_DEBUG("Adding IPv6 address: %.*s for interface %s", (int) ffNetworkingFormatIpv6(&ipv6->sin6_addr, addressBuffer), addressBuffer, item->name.chars);
+
+    FFLocalIpIpv6Addr* addr = FF_LIST_ADD(FFLocalIpIpv6Addr, item->ipv6);
+    addr->in = ipv6->sin6_addr;
+    addr->prefixLen = ifa->OnLinkPrefixLength ? (int16_t) ifa->OnLinkPrefixLength : -1;
+    addr->type = type;
+}
+
 const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
     FF_DEBUG("Starting local IP detection with showType=0x%X, namePrefix='%.*s'",
         options->showType,
@@ -369,25 +425,40 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
         processedCount++;
         FF_DEBUG("Creating result item for adapter %u ('%s')", (unsigned) ifIndex, name.chars);
 
+        bool isDefaultRouteV4 = ((options->showType & FF_LOCALIP_TYPE_IPV4_BIT) && ffNetifGetDefaultRouteV4()->ifIndex == ifIndex);
+        bool isDefaultRouteV6 = ((options->showType & FF_LOCALIP_TYPE_IPV6_BIT) && ffNetifGetDefaultRouteV6()->ifIndex == ifIndex);
+
         FFLocalIpResult* item = FF_LIST_ADD(FFLocalIpResult, *results);
         ffStrbufInitMove(&item->name, &name);
-        ffStrbufInit(&item->ipv4);
-        ffStrbufInit(&item->ipv6);
+        item->ipv4 = ffListCreate();
+        item->ipv6 = ffListCreate();
         ffStrbufInit(&item->mac);
-        ffStrbufInit(&item->flags);
+        item->flags = ffListCreate();
         item->defaultRoute = FF_LOCALIP_TYPE_NONE;
+        if (isDefaultRouteV4) {
+            item->defaultRoute |= FF_LOCALIP_TYPE_IPV4_BIT;
+        }
+        if (isDefaultRouteV6) {
+            item->defaultRoute |= FF_LOCALIP_TYPE_IPV6_BIT;
+        }
         item->speed = -1;
         item->mtu = -1;
 
         if (options->showType & FF_LOCALIP_TYPE_FLAGS_BIT) {
             fillInterfaceFlags(&item->flags, &ifRow);
-            FF_DEBUG("Adapter %u flags: '%s'", (unsigned) ifIndex, item->flags.chars);
+            FF_DEBUG("Adapter %u flags: %u", (unsigned) ifIndex, item->flags.length);
         }
 
         uint32_t typesToAdd = options->showType & (FF_LOCALIP_TYPE_IPV4_BIT | FF_LOCALIP_TYPE_IPV6_BIT | FF_LOCALIP_TYPE_ALL_IPS_BIT);
         FF_DEBUG("Types to add for adapter %u: 0x%X", (unsigned) ifIndex, typesToAdd);
 
         [[maybe_unused]] int ipv4Count = 0, ipv6Count = 0;
+
+        // IPv6 candidate selection mirrors localip_linux.c: pick the highest-ranked non-unusable
+        // address of the requested type, or all matching addresses when showAllIps is set.
+        MIB_UNICASTIPADDRESS_ROW* bestIpv6 = nullptr;
+        FFLocalIpIpv6Type bestIpv6Type = FF_LOCALIP_IPV6_TYPE_NONE;
+        int bestIpv6Rank = -1;
 
         for (ULONG j = i; j < table->NumEntries; ++j) {
             MIB_UNICASTIPADDRESS_ROW* ifa = &table->Table[j];
@@ -401,49 +472,39 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
                 ifa->Address.si_family,
                 ifa->DadState);
 
-            if (!(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT)) {
-                if (ifa->DadState != IpDadStatePreferred) {
-                    FF_DEBUG("Skipping address (not preferred)");
-                    continue;
-                }
-
-                if (ifa->SuffixOrigin == IpSuffixOriginRandom) {
-                    FF_DEBUG("Skipping temporary address (random suffix)");
-                    continue;
-                }
-
-                // MIB_UNICASTIPADDRESS_ROW::SkipAsSource
-            }
-
             if (ifa->Address.si_family == AF_INET) {
                 if (!(typesToAdd & (FF_LOCALIP_TYPE_IPV4_BIT | FF_LOCALIP_TYPE_ALL_IPS_BIT))) {
                     FF_DEBUG("Skipping IPv4 address (not requested in typesToAdd=0x%X)", typesToAdd);
                     continue;
                 }
 
-                bool isDefaultRoute = ((options->showType & FF_LOCALIP_TYPE_IPV4_BIT) && ffNetifGetDefaultRouteV4()->ifIndex == ifIndex);
-                if (defaultRouteOnly && !isDefaultRoute) {
+                if (!(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT)) {
+                    if (ifa->DadState != IpDadStatePreferred) {
+                        FF_DEBUG("Skipping IPv4 address (not preferred)");
+                        continue;
+                    }
+
+                    if (ifa->SuffixOrigin == IpSuffixOriginRandom) {
+                        FF_DEBUG("Skipping IPv4 address (temporary, random suffix)");
+                        continue;
+                    }
+
+                    // MIB_UNICASTIPADDRESS_ROW::SkipAsSource
+                }
+
+                if (defaultRouteOnly && !isDefaultRouteV4) {
                     FF_DEBUG("Skipping IPv4 address (not on default route interface)");
                     continue;
                 }
 
                 SOCKADDR_IN* ipv4 = &ifa->Address.Ipv4;
-                char addressBuffer[INET_ADDRSTRLEN + 10];
-                char* end = RtlIpv4AddressToStringA(&ipv4->sin_addr, addressBuffer);
+                [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV4_STRLEN];
+                FF_DEBUG("Adding IPv4 address: %.*s (isDefaultRoute=%s)", (int) ffNetworkingFormatIpv4(&ipv4->sin_addr, addressBuffer), addressBuffer, isDefaultRouteV4 ? "true" : "false");
 
-                if ((options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) && ifa->OnLinkPrefixLength) {
-                    end += snprintf(end, 10, "/%u", (unsigned) ifa->OnLinkPrefixLength);
-                }
-
-                FF_DEBUG("Adding IPv4 address: %s (isDefaultRoute=%s)", addressBuffer, isDefaultRoute ? "true" : "false");
-
-                if (item->ipv4.length) {
-                    ffStrbufAppendC(&item->ipv4, ',');
-                }
-                ffStrbufAppendNS(&item->ipv4, (uint32_t) (end - addressBuffer), addressBuffer);
-                if (isDefaultRoute) {
-                    item->defaultRoute |= FF_LOCALIP_TYPE_IPV4_BIT;
-                }
+                FFLocalIpIpv4Addr* addr = FF_LIST_ADD(FFLocalIpIpv4Addr, item->ipv4);
+                addr->in = ipv4->sin_addr;
+                addr->prefixLen = ifa->OnLinkPrefixLength ? (int16_t) ifa->OnLinkPrefixLength : -1;
+                addr->type = ffLocalIpClassifyIpv4((const uint8_t*) &addr->in);
 
                 ipv4Count++;
                 typesToAdd &= ~(unsigned) FF_LOCALIP_TYPE_IPV4_BIT;
@@ -456,52 +517,38 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
                     continue;
                 }
 
-                SOCKADDR_IN6* ipv6 = &ifa->Address.Ipv6;
-
-                FFLocalIpIpv6Type ipv6Type = FF_LOCALIP_IPV6_TYPE_NONE;
-                if (IN6_IS_ADDR_GLOBAL(&ipv6->sin6_addr)) {
-                    ipv6Type |= FF_LOCALIP_IPV6_TYPE_GUA_BIT;
-                } else if (IN6_IS_ADDR_UNIQUE_LOCAL(&ipv6->sin6_addr)) {
-                    ipv6Type |= FF_LOCALIP_IPV6_TYPE_ULA_BIT;
-                } else if (IN6_IS_ADDR_LINKLOCAL(&ipv6->sin6_addr)) {
-                    ipv6Type |= FF_LOCALIP_IPV6_TYPE_LLA_BIT;
-                } else {
-                    ipv6Type |= FF_LOCALIP_IPV6_TYPE_UNKNOWN_BIT;
-                }
-
-                if (!(options->ipv6Type & ipv6Type)) {
-                    FF_DEBUG("Skipping IPv6 address (doesn't match requested type 0x%X)", options->ipv6Type);
+                FFLocalIpIpv6Type type = getIpv6Type(ifa);
+                if (!(options->ipv6Type & type)) {
+                    FF_DEBUG("Skipping IPv6 address (doesn't match requested type 0x%X, got 0x%X)", options->ipv6Type, type);
                     continue;
                 }
 
-                bool isDefaultRoute = ((options->showType & FF_LOCALIP_TYPE_IPV6_BIT) && ffNetifGetDefaultRouteV6()->ifIndex == ifIndex);
-                if (defaultRouteOnly && !isDefaultRoute) {
+                if (defaultRouteOnly && !isDefaultRouteV6) {
                     FF_DEBUG("Skipping IPv6 address (not on default route interface)");
                     continue;
                 }
 
-                char addressBuffer[INET6_ADDRSTRLEN + 10];
-                char* end = RtlIpv6AddressToStringA(&ipv6->sin6_addr, addressBuffer);
-
-                if ((options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) && ifa->OnLinkPrefixLength) {
-                    end += snprintf(end, 10, "/%u", (unsigned) ifa->OnLinkPrefixLength);
+                bool allIps = (options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) != 0;
+                if (allIps) {
+                    appendIpv6(item, ifa, type);
+                    ipv6Count++;
+                } else if (!(type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT)) {
+                    int rank = ipv6Rank(type);
+                    if (rank > bestIpv6Rank) {
+                        bestIpv6Rank = rank;
+                        bestIpv6 = ifa;
+                        bestIpv6Type = type;
+                    }
                 }
+            }
+        }
 
-                FF_DEBUG("Adding IPv6 address: %s (isDefaultRoute=%s)", addressBuffer, isDefaultRoute ? "true" : "false");
-
-                if (item->ipv6.length) {
-                    ffStrbufAppendC(&item->ipv6, ',');
-                }
-                ffStrbufAppendNS(&item->ipv6, (uint32_t) (end - addressBuffer), addressBuffer);
-                if (isDefaultRoute) {
-                    item->defaultRoute |= FF_LOCALIP_TYPE_IPV6_BIT;
-                }
-
+        if (!(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) && (options->showType & FF_LOCALIP_TYPE_IPV6_BIT)) {
+            if (bestIpv6) {
+                appendIpv6(item, bestIpv6, bestIpv6Type);
                 ipv6Count++;
-                typesToAdd &= ~(unsigned) FF_LOCALIP_TYPE_IPV6_BIT;
-                if (typesToAdd == 0) {
-                    break;
-                }
+            } else {
+                FF_DEBUG("No usable IPv6 address for adapter %u", (unsigned) ifIndex);
             }
         }
 

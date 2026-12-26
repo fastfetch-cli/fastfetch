@@ -686,6 +686,7 @@ if(LINUX)
         src/common/impl/FFPlatform_unix.c
         src/common/impl/binary_linux.c
         src/common/impl/kmod_linux.c
+        src/common/linux/macsmc.c
         src/detection/battery/battery_linux.c
         src/detection/bios/bios_linux.c
         src/detection/board/board_linux.c
@@ -1140,7 +1141,7 @@ elseif(OpenBSD)
 elseif(iOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1249,7 +1250,7 @@ elseif(iOS)
 elseif(APPLE)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1430,7 +1431,7 @@ elseif(SunOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/dbus.c
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/FFPlatform_unix.c
@@ -1964,6 +1965,22 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
         pkg_search_module(${VARNAME} QUIET ${PKGCONFIG_NAMES})
         if(${VARNAME}_FOUND)
             set(${VARNAME}_FOUND "pkg-config")
+
+            # Loader packages may ship the .pc file without the headers, e.g. vulkan-icd-loader
+            # and ocl-icd on Arch Linux.
+            if(DEFINED FF_${VARNAME}_HEADER)
+                set(_FF_REQUIRED_INCLUDES_SAVED ${CMAKE_REQUIRED_INCLUDES})
+                set(CMAKE_REQUIRED_INCLUDES ${${VARNAME}_INCLUDE_DIRS})
+                # Always recheck, as headers may have been removed since the last configure
+                unset(HAVE_${VARNAME}_HEADER CACHE)
+                CHECK_INCLUDE_FILE("${FF_${VARNAME}_HEADER}" HAVE_${VARNAME}_HEADER)
+                set(CMAKE_REQUIRED_INCLUDES ${_FF_REQUIRED_INCLUDES_SAVED})
+                unset(_FF_REQUIRED_INCLUDES_SAVED)
+                if(NOT HAVE_${VARNAME}_HEADER)
+                    set(${VARNAME}_FOUND FALSE)
+                    set(${VARNAME}_INCLUDE_DIRS "") # Let find_package below fill it
+                endif()
+            endif()
         endif()
     endif()
 
@@ -2040,6 +2057,7 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
     endforeach()
 endfunction()
 
+set(FF_VULKAN_HEADER "vulkan/vulkan.h")
 ff_lib_enable(VULKAN
     "vulkan"
     "Vulkan"
@@ -2127,6 +2145,7 @@ else()
         "GL"
     )
 endif()
+set(FF_OPENCL_HEADER "CL/cl.h")
 ff_lib_enable(OPENCL
     "OpenCL"
     "OpenCL"

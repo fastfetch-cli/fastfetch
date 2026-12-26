@@ -6,6 +6,7 @@
 #include "common/mallocHelper.h"
 #include "common/strutil.h"
 #include "common/path.h"
+#include "common/linux/macsmc.h"
 
 #include <sys/sysinfo.h>
 #include <stdlib.h>
@@ -22,7 +23,8 @@ static double readTempFile(int dfd, const char* filename, FFstrbuf* buffer) {
     }
 
     double value = ffStrbufToDouble(buffer, FF_CPU_TEMP_UNSET); // millidegree Celsius
-    if (value == FF_CPU_TEMP_UNSET) {
+    // Reject NaN, infinities, and implausible readings (-100..200 °C)
+    if (!(value >= -100000.0 && value <= 200000.0)) {
         return FF_CPU_TEMP_UNSET;
     }
 
@@ -65,10 +67,44 @@ static double parseHwmonDir(int dfd, FFstrbuf* buffer) {
         true)
         return FF_CPU_TEMP_UNSET;
 
-    return readTempFile(dfd, "temp1_input", buffer);
+    double result = readTempFile(dfd, "temp1_input", buffer);
+    if (result != FF_CPU_TEMP_UNSET) {
+        return result;
+    }
+
+    // Fall back to another temp channel when temp1_input is absent or invalid
+    int subfd = openat(dfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC); // Ownership of subfd will be transformed to dir
+    if (subfd < 0) {
+        return FF_CPU_TEMP_UNSET;
+    }
+    FF_AUTO_CLOSE_DIR DIR* dirp = fdopendir(subfd);
+    if (dirp == nullptr) {
+        close(subfd);
+        return FF_CPU_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (!ffStrStartsWith(entry->d_name, "temp") || !ffCharIsDigit(entry->d_name[4])) {
+            continue;
+        }
+        const char* suffix = entry->d_name + 4;
+        while (ffCharIsDigit(*suffix)) {
+            ++suffix;
+        }
+        if (!ffStrEquals(suffix, "_input")) {
+            continue;
+        }
+        result = readTempFile(dfd, entry->d_name, buffer);
+        if (result != FF_CPU_TEMP_UNSET) {
+            return result;
+        }
+    }
+
+    return FF_CPU_TEMP_UNSET;
 }
 
-static double detectCPUTemp(const FFCPUOptions* options) {
+static double detectCPUTemp(const FFCPUOptions* options, [[maybe_unused]] const FFstrbuf* vendor) {
     FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
 
     if (options->tempSensor.length > 0) {
@@ -112,6 +148,15 @@ static double detectCPUTemp(const FFCPUOptions* options) {
 
         return readTempFile(subfd, fileName, &buffer);
     }
+
+#if __aarch64__ && !__ANDROID__
+    if (ffStrbufEqualS(vendor, "Apple")) {
+        double macsmcTemp = ffMacsmcDetectTemperature("/sys/class/hwmon", false);
+        if (macsmcTemp != FF_CPU_TEMP_UNSET) {
+            return macsmcTemp;
+        }
+    }
+#endif
 
     {
         FF_AUTO_CLOSE_DIR DIR* dirp = opendir("/sys/class/hwmon/");
@@ -1169,11 +1214,14 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
 #endif
 
 const char* ffDetectCPUImpl(const FFCPUOptions* options, FFCPUResult* cpu) {
-    cpu->temperature = options->temp ? detectCPUTemp(options) : FF_CPU_TEMP_UNSET;
-
 #if __x86_64__ || __i386__
-    return detectCPUX86(options, cpu);
+    const char* error = detectCPUX86(options, cpu);
 #else
-    return detectCPUOthers(options, cpu);
+    const char* error = detectCPUOthers(options, cpu);
 #endif
+    if (error) {
+        return error;
+    }
+    cpu->temperature = options->temp ? detectCPUTemp(options, &cpu->vendor) : FF_CPU_TEMP_UNSET;
+    return nullptr;
 }
