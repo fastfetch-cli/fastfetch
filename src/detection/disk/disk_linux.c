@@ -276,8 +276,8 @@ static void detectStats(FFDiskOptions* options, FFDisk* disk) {
     disk->bytesFree = (options->calcType == FF_DISK_CALC_TYPE_FREE ? fs.f_bfree : fs.f_bavail) * (uint64_t) fs.f_frsize;
 
     if (fs.f_files >= fs.f_ffree) {
-        disk->filesTotal = (uint32_t) fs.f_files;
-        disk->filesUsed = (uint32_t) (disk->filesTotal - fs.f_ffree);
+        disk->filesTotal = (uint64_t) fs.f_files;
+        disk->filesUsed = (uint64_t) fs.f_files - (uint64_t) fs.f_ffree;
     } else {
         // Windows filesystem in WSL
         disk->filesTotal = disk->filesUsed = 0;
