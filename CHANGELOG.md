@@ -73,6 +73,7 @@ Logos:
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
 * Added B1ackOS (#2773)
+* Added ZimaOS (#2904)
 
 # 2.73.1
 
