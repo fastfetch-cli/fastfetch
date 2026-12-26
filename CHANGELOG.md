@@ -69,6 +69,7 @@ Bugfixes:
 * Fixed font sizes set in pixels being shown as points (GTK, e.g. `12px`) or as `-1pt` (Qt), and font styles not being shown with Qt 6.11+. (Font / TerminalFont, Linux)
 
 Logos:
+* Added LankeOS (#1850)
 * Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
