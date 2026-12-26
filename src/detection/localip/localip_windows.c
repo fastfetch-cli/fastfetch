@@ -7,18 +7,15 @@
 #include "common/debug.h"
 #include "localip.h"
 
-static inline void appendFlag(FFstrbuf* flags, bool enabled, const char* name) {
+static inline void appendFlag(FFlist* flags, bool enabled, const char* name) {
     if (!enabled) {
         return;
     }
 
-    if (flags->length) {
-        ffStrbufAppendC(flags, ',');
-    }
-    ffStrbufAppendS(flags, name);
+    ffStrbufInitStatic(FF_LIST_ADD(FFstrbuf, *flags), name);
 }
 
-static void fillInterfaceFlags(FFstrbuf* flags, const MIB_IF_ROW2* row) {
+static void fillInterfaceFlags(FFlist* flags, const MIB_IF_ROW2* row) {
     appendFlag(flags, row->InterfaceAndOperStatusFlags.HardwareInterface, "HARDWARE");
     appendFlag(flags, row->InterfaceAndOperStatusFlags.FilterInterface, "FILTER");
     appendFlag(flags, row->InterfaceAndOperStatusFlags.ConnectorPresent, "CONNECTOR_PRESENT");
@@ -436,7 +433,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
         item->ipv4 = ffListCreate();
         item->ipv6 = ffListCreate();
         ffStrbufInit(&item->mac);
-        ffStrbufInit(&item->flags);
+        item->flags = ffListCreate();
         item->defaultRoute = FF_LOCALIP_TYPE_NONE;
         if (isDefaultRouteV4) {
             item->defaultRoute |= FF_LOCALIP_TYPE_IPV4_BIT;
@@ -449,7 +446,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
         if (options->showType & FF_LOCALIP_TYPE_FLAGS_BIT) {
             fillInterfaceFlags(&item->flags, &ifRow);
-            FF_DEBUG("Adapter %u flags: '%s'", (unsigned) ifIndex, item->flags.chars);
+            FF_DEBUG("Adapter %u flags: %u", (unsigned) ifIndex, item->flags.length);
         }
 
         uint32_t typesToAdd = options->showType & (FF_LOCALIP_TYPE_IPV4_BIT | FF_LOCALIP_TYPE_IPV6_BIT | FF_LOCALIP_TYPE_ALL_IPS_BIT);

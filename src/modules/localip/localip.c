@@ -41,6 +41,16 @@ static void joinIpv6(const FFLocalIpOptions* options, const FFlist* list, FFstrb
     }
 }
 
+static void joinFlags(const FFlist* list, FFstrbuf* buffer) {
+    ffStrbufClear(buffer);
+    FF_LIST_FOR_EACH (FFstrbuf, flag, *list) {
+        if (buffer->length) {
+            ffStrbufAppendC(buffer, ',');
+        }
+        ffStrbufAppend(buffer, flag);
+    }
+}
+
 static const char* ipv4TypeName(FFLocalIpIpv4Type type) {
     switch (type & FF_LOCALIP_IPV4_TYPE_TYPE_MASK) {
         case FF_LOCALIP_IPV4_TYPE_GLOBAL_BIT:
@@ -94,7 +104,7 @@ static void formatKey(const FFLocalIpOptions* options, FFLocalIpResult* ip, uint
         ffStrbufSetF(key, "%s (%s)", FF_MODULE_GET_DISPLAY_NAME(LocalIP), ip->name.chars);
     } else {
         ffStrbufClear(key);
-        FF_PARSE_FORMAT_STRING_CHECKED(key, &options->moduleArgs.key, ((FFformatarg[]) {
+        FF_PARSE_FORMAT_STRING_CHECKED(key, &options->moduleArgs.key, ((FFformatarg[]){
                                                                           FF_ARG(index, "index"),
                                                                           FF_ARG(ip->name, "ifname"),
                                                                           FF_ARG(ip->mac, "mac"),
@@ -160,11 +170,13 @@ static void printIp(const FFLocalIpOptions* options, FFLocalIpResult* ip, bool m
         }
     }
     if (ip->flags.length) {
+        FF_STRBUF_AUTO_DESTROY flags = ffStrbufCreate();
+        joinFlags(&ip->flags, &flags);
         bool flag = buffer->length > 0;
         if (flag) {
             ffStrbufAppendS(buffer, " <");
         }
-        ffStrbufAppend(buffer, &ip->flags);
+        ffStrbufAppend(buffer, &flags);
         if (flag) {
             ffStrbufAppendC(buffer, '>');
         }
@@ -197,6 +209,7 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
     FF_STRBUF_AUTO_DESTROY defaultRoute = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY ipv4Str = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY ipv6Str = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY flagsStr = ffStrbufCreate();
 
     if (options->showType & FF_LOCALIP_TYPE_COMPACT_BIT) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(LocalIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
@@ -225,6 +238,7 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                 }
                 joinIpv4(options, &ip->ipv4, &ipv4Str);
                 joinIpv6(options, &ip->ipv6, &ipv6Str);
+                joinFlags(&ip->flags, &flagsStr);
                 ffStrbufClear(&defaultRoute);
                 if (ip->defaultRoute & FF_LOCALIP_TYPE_IPV4_BIT) {
                     ffStrbufAppendS(&defaultRoute, "ipv4");
@@ -235,7 +249,7 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                     }
                     ffStrbufAppendS(&defaultRoute, "ipv6");
                 }
-                FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]) {
+                FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]){
                                                                                                              FF_ARG(ipv4Str, "ipv4"),
                                                                                                              FF_ARG(ipv6Str, "ipv6"),
                                                                                                              FF_ARG(ip->mac, "mac"),
@@ -243,7 +257,7 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                                                                                                              FF_ARG(defaultRoute, "is-default-route"),
                                                                                                              FF_ARG(ip->mtu, "mtu"),
                                                                                                              FF_ARG(buffer, "speed"),
-                                                                                                             FF_ARG(ip->flags, "flags"),
+                                                                                                             FF_ARG(flagsStr, "flags"),
                                                                                                          }));
             }
             ++index;
@@ -284,7 +298,7 @@ void ffParseLocalIpJsonObject(FFLocalIpOptions* options, yyjson_val* module) {
                 }
             } else if (yyjson_is_str(val)) {
                 int value;
-                const char* error = ffJsonConfigParseEnum(val, &value, (FFKeyValuePair[]) {
+                const char* error = ffJsonConfigParseEnum(val, &value, (FFKeyValuePair[]){
                                                                            { "auto", FF_LOCALIP_IPV6_TYPE_AUTO },
                                                                            { "gua", FF_LOCALIP_IPV6_TYPE_GUA_BIT },
                                                                            { "ula", FF_LOCALIP_IPV6_TYPE_ULA_BIT },
@@ -502,7 +516,10 @@ bool ffGenerateLocalIpJsonResult([[maybe_unused]] FFLocalIpOptions* options, yyj
             yyjson_mut_obj_add_int(doc, obj, "speed", ip->speed);
         }
         if (options->showType & FF_LOCALIP_TYPE_FLAGS_BIT) {
-            yyjson_mut_obj_add_strbuf(doc, obj, "flags", &ip->flags);
+            yyjson_mut_val* flags = yyjson_mut_obj_add_arr(doc, obj, "flags");
+            FF_LIST_FOR_EACH (FFstrbuf, flag, ip->flags) {
+                yyjson_mut_arr_add_strbuf(doc, flags, flag);
+            }
         }
     }
 
@@ -560,7 +577,7 @@ FFModuleBaseInfo ffLocalIPModuleInfo = {
     .printModule = (void*) ffPrintLocalIp,
     .generateJsonResult = (void*) ffGenerateLocalIpJsonResult,
     .generateJsonConfig = (void*) ffGenerateLocalIpJsonConfig,
-    .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
+    .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]){
         { "IPv4 address", "ipv4" },
         { "IPv6 address", "ipv6" },
         { "MAC address *", "mac" },

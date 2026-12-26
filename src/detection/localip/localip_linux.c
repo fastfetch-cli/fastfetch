@@ -468,14 +468,20 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
         item->ipv4 = ffListCreate();
         item->ipv6 = ffListCreate();
         ffStrbufInit(&item->mac);
-        ffStrbufInit(&item->flags);
+        item->flags = ffListCreate();
         item->defaultRoute = FF_LOCALIP_TYPE_NONE;
         item->mtu = -1;
         item->speed = -1;
 
         if (options->showType & FF_LOCALIP_TYPE_FLAGS_BIT) {
-            ffLocalIpFillNIFlags(&item->flags, adapter->mac->ifa_flags, niFlagOptions);
-            FF_DEBUG("Added flags for interface %s: %s", adapter->mac->ifa_name, item->flags.chars);
+            uint32_t flag = adapter->mac->ifa_flags;
+            for (const FFLocalIpNIFlag* nf = niFlagOptions; flag && nf->name; ++nf) {
+                if (adapter->mac->ifa_flags & nf->flag) {
+                    ffStrbufInitStatic(FF_LIST_ADD(FFstrbuf, item->flags), nf->name);
+                    flag &= ~nf->flag;
+                }
+            }
+            FF_DEBUG("Added %u flags for interface %s", item->flags.length, adapter->mac->ifa_name);
         }
 
         if ((options->showType & FF_LOCALIP_TYPE_IPV4_BIT)) {

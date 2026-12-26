@@ -40,7 +40,7 @@ typedef struct FFLocalIpResult {
     FFlist ipv4; // <FFLocalIpIpv4Addr>
     FFlist ipv6; // <FFLocalIpIpv6Addr>
     FFstrbuf mac;
-    FFstrbuf flags;
+    FFlist flags; // <FFstrbuf> static strings
     int32_t mtu;
     int32_t speed; // in Mbps
     FFLocalIpType defaultRoute;
@@ -68,21 +68,12 @@ static inline void ffLocalIpDestroyResults(FFlist* results) {
     FF_LIST_FOR_EACH (FFLocalIpResult, result, *results) {
         ffListDestroy(&result->ipv4);
         ffListDestroy(&result->ipv6);
+        FF_LIST_FOR_EACH (FFstrbuf, flag, result->flags) {
+            ffStrbufDestroy(flag);
+        }
+        ffListDestroy(&result->flags);
         ffStrbufDestroy(&result->name);
         ffStrbufDestroy(&result->mac);
-        ffStrbufDestroy(&result->flags);
-    }
-}
-
-static inline void ffLocalIpFillNIFlags(FFstrbuf* buf, uint64_t flag, const FFLocalIpNIFlag names[]) {
-    for (const FFLocalIpNIFlag* nf = names; flag && nf->name; ++nf) {
-        if (flag & nf->flag) {
-            if (buf->length > 0) {
-                ffStrbufAppendC(buf, ',');
-            }
-            ffStrbufAppendS(buf, nf->name);
-            flag &= ~nf->flag;
-        }
     }
 }
 
