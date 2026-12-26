@@ -11,6 +11,7 @@ Features:
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
 
 Bugfixes:
+* Fixed invalid UTF-8 sequences (overlong encodings, surrogates and code points above U+10FFFF) consuming multiple bytes during truncation and width calculation instead of falling back to one byte per invalid byte. (#2892, Format)
 * Fixed the Simplified and Traditional Chinese Disk labels to cover mounted filesystems such as SSHFS. (Disk)
 * Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
 * Fixed GPU temperature detection on Linux giving up after the first hwmon directory, and `gpu_busy_percent` reporting `0%` instead of an unknown value when unreadable or outside 0..100. (GPU, Linux)

@@ -181,6 +181,32 @@ int main(void) {
         VERIFY(ffStrEquals(FF_STR(123), "123"));
     }
 
+    // Invalid UTF-8 scalar encodings fall back to one byte of width 1.
+    // This check is independent of wcwidth, so it runs in every build.
+    {
+        const char* invalid[] = {
+            "\xC0\x80",          // overlong U+0000
+            "\xC1\xBF",          // overlong U+007F
+            "\xE0\x9F\xBF",      // overlong U+07FF
+            "\xF0\x8F\xBF\xBF",  // overlong U+FFFF
+            "\xED\xA0\x80",      // surrogate U+D800
+            "\xED\xBF\xBF",      // surrogate U+DFFF
+            "\xF4\x90\x80\x80",  // above U+10FFFF
+        };
+        for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+            uint8_t width = 0;
+            uint8_t bytes = ffUtf8CharLenWidth(invalid[i], (uint32_t) strlen(invalid[i]), &width);
+            VERIFY(bytes == 1);
+            VERIFY(width == 1);
+        }
+
+        VERIFY(ffUtf8StrWidth("A\xC0\x80", 3) == 3);
+
+        VERIFY(ffUtf8CharLenWidth("\xE0\xA0\x80", 3, nullptr) == 3); // U+0800
+        VERIFY(ffUtf8CharLenWidth("\xF0\x90\x80\x80", 4, nullptr) == 4); // U+10000
+        VERIFY(ffUtf8CharLenWidth("\xF4\x8F\xBF\xBF", 4, nullptr) == 4); // U+10FFFF
+    }
+
     #if FF_ENABLE_WCWIDTH
     {
         uint8_t width = 255;
