@@ -10,6 +10,70 @@ static int sortIps(const FFLocalIpResult* left, const FFLocalIpResult* right) {
     return ffStrbufComp(&left->name, &right->name);
 }
 
+static void joinIpv4(const FFlist* list, FFstrbuf* buffer) {
+    ffStrbufClear(buffer);
+    FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, *list) {
+        if (buffer->length) {
+            ffStrbufAppendC(buffer, ',');
+        }
+        ffStrbufAppend(buffer, &addr->addr);
+    }
+}
+
+static void joinIpv6(const FFlist* list, FFstrbuf* buffer) {
+    ffStrbufClear(buffer);
+    FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, *list) {
+        if (buffer->length) {
+            ffStrbufAppendC(buffer, ',');
+        }
+        ffStrbufAppend(buffer, &addr->addr);
+    }
+}
+
+static const char* ipv4TypeName(FFLocalIpIpv4Type type) {
+    switch (type & FF_LOCALIP_IPV4_TYPE_TYPE_MASK) {
+        case FF_LOCALIP_IPV4_TYPE_GLOBAL_BIT:
+            return "global";
+        case FF_LOCALIP_IPV4_TYPE_PRIVATE_BIT:
+            return "private";
+        case FF_LOCALIP_IPV4_TYPE_LLA_BIT:
+            return "lla";
+        default:
+            return "unknown";
+    }
+}
+
+static void addIpv6Types(yyjson_mut_doc* doc, yyjson_mut_val* types, FFLocalIpIpv6Type type) {
+    if (type & FF_LOCALIP_IPV6_TYPE_GUA_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "gua");
+    } else if (type & FF_LOCALIP_IPV6_TYPE_ULA_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "ula");
+    } else if (type & FF_LOCALIP_IPV6_TYPE_LLA_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "lla");
+    } else {
+        yyjson_mut_arr_add_str(doc, types, "unknown");
+    }
+
+    if (type & FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "preferred");
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "deprecated");
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "temporary");
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_OPTIMISTIC_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "optimistic");
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_DETACHED_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "detached");
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT) {
+        yyjson_mut_arr_add_str(doc, types, "unusable");
+    }
+}
+
 static void formatKey(const FFLocalIpOptions* options, FFLocalIpResult* ip, uint32_t index, FFstrbuf* key) {
     if (options->moduleArgs.key.length == 0) {
         if (!ip->name.length) {
@@ -42,14 +106,19 @@ static void appendSpeed(FFLocalIpResult* ip, FFstrbuf* strbuf) {
 }
 
 static void printIp(FFLocalIpResult* ip, bool markDefaultRoute, FFstrbuf* buffer) {
-    if (ip->ipv4.length) {
-        ffStrbufAppend(buffer, &ip->ipv4);
+    FF_STRBUF_AUTO_DESTROY ipv4 = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY ipv6 = ffStrbufCreate();
+    joinIpv4(&ip->ipv4, &ipv4);
+    joinIpv6(&ip->ipv6, &ipv6);
+
+    if (ipv4.length) {
+        ffStrbufAppend(buffer, &ipv4);
     }
-    if (ip->ipv6.length) {
+    if (ipv6.length) {
         if (buffer->length) {
             ffStrbufAppendC(buffer, ' ');
         }
-        ffStrbufAppend(buffer, &ip->ipv6);
+        ffStrbufAppend(buffer, &ipv6);
     }
     if (ip->mac.length) {
         if (buffer->length) {
@@ -115,6 +184,8 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
     // `{is-default-route}` reports the address families the interface carries the default route for
     // ("ipv4", "ipv6" or "ipv4,ipv6") instead of exposing the internal bit field as a number.
     FF_STRBUF_AUTO_DESTROY defaultRoute = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY ipv4Str = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY ipv6Str = ffStrbufCreate();
 
     if (options->showType & FF_LOCALIP_TYPE_COMPACT_BIT) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(LocalIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
@@ -141,6 +212,8 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                 if (ip->speed > 0) {
                     appendSpeed(ip, &buffer);
                 }
+                joinIpv4(&ip->ipv4, &ipv4Str);
+                joinIpv6(&ip->ipv6, &ipv6Str);
                 ffStrbufClear(&defaultRoute);
                 if (ip->defaultRoute & FF_LOCALIP_TYPE_IPV4_BIT) {
                     ffStrbufAppendS(&defaultRoute, "ipv4");
@@ -152,8 +225,8 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                     ffStrbufAppendS(&defaultRoute, "ipv6");
                 }
                 FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]) {
-                                                                                                             FF_ARG(ip->ipv4, "ipv4"),
-                                                                                                             FF_ARG(ip->ipv6, "ipv6"),
+                                                                                                             FF_ARG(ipv4Str, "ipv4"),
+                                                                                                             FF_ARG(ipv6Str, "ipv6"),
                                                                                                              FF_ARG(ip->mac, "mac"),
                                                                                                              FF_ARG(ip->name, "ifname"),
                                                                                                              FF_ARG(defaultRoute, "is-default-route"),
@@ -168,13 +241,7 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
         }
     }
 
-    FF_LIST_FOR_EACH (FFLocalIpResult, ip, results) {
-        ffStrbufDestroy(&ip->name);
-        ffStrbufDestroy(&ip->ipv4);
-        ffStrbufDestroy(&ip->ipv6);
-        ffStrbufDestroy(&ip->mac);
-        ffStrbufDestroy(&ip->flags);
-    }
+    ffLocalIpDestroyResults(&results);
 
     return true;
 }
@@ -389,10 +456,22 @@ bool ffGenerateLocalIpJsonResult([[maybe_unused]] FFLocalIpOptions* options, yyj
             }
         }
         if (options->showType & FF_LOCALIP_TYPE_IPV4_BIT) {
-            yyjson_mut_obj_add_strbuf(doc, obj, "ipv4", &ip->ipv4);
+            yyjson_mut_val* ipv4 = yyjson_mut_obj_add_arr(doc, obj, "ipv4");
+            FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, ip->ipv4) {
+                yyjson_mut_val* entry = yyjson_mut_arr_add_obj(doc, ipv4);
+                yyjson_mut_obj_add_strbuf(doc, entry, "addr", &addr->addr);
+                yyjson_mut_val* types = yyjson_mut_obj_add_arr(doc, entry, "type");
+                yyjson_mut_arr_add_str(doc, types, ipv4TypeName(addr->type));
+            }
         }
         if (options->showType & FF_LOCALIP_TYPE_IPV6_BIT) {
-            yyjson_mut_obj_add_strbuf(doc, obj, "ipv6", &ip->ipv6);
+            yyjson_mut_val* ipv6 = yyjson_mut_obj_add_arr(doc, obj, "ipv6");
+            FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, ip->ipv6) {
+                yyjson_mut_val* entry = yyjson_mut_arr_add_obj(doc, ipv6);
+                yyjson_mut_obj_add_strbuf(doc, entry, "addr", &addr->addr);
+                yyjson_mut_val* types = yyjson_mut_obj_add_arr(doc, entry, "type");
+                addIpv6Types(doc, types, addr->type);
+            }
         }
         if (options->showType & FF_LOCALIP_TYPE_MAC_BIT) {
             yyjson_mut_obj_add_strbuf(doc, obj, "mac", &ip->mac);
@@ -408,13 +487,7 @@ bool ffGenerateLocalIpJsonResult([[maybe_unused]] FFLocalIpOptions* options, yyj
         }
     }
 
-    FF_LIST_FOR_EACH (FFLocalIpResult, ip, results) {
-        ffStrbufDestroy(&ip->name);
-        ffStrbufDestroy(&ip->ipv4);
-        ffStrbufDestroy(&ip->ipv6);
-        ffStrbufDestroy(&ip->mac);
-        ffStrbufDestroy(&ip->flags);
-    }
+    ffLocalIpDestroyResults(&results);
 
     return true;
 }

@@ -312,7 +312,7 @@ static int ipv6Rank(FFLocalIpIpv6Type type) {
                                              : 5;
 }
 
-static void appendIpv6(const FFLocalIpOptions* options, FFLocalIpResult* item, const MIB_UNICASTIPADDRESS_ROW* ifa) {
+static void appendIpv6(const FFLocalIpOptions* options, FFLocalIpResult* item, const MIB_UNICASTIPADDRESS_ROW* ifa, FFLocalIpIpv6Type type) {
     const SOCKADDR_IN6* ipv6 = &ifa->Address.Ipv6;
 
     char addressBuffer[INET6_ADDRSTRLEN + 10];
@@ -324,10 +324,9 @@ static void appendIpv6(const FFLocalIpOptions* options, FFLocalIpResult* item, c
 
     FF_DEBUG("Adding IPv6 address: %s for interface %s", addressBuffer, item->name.chars);
 
-    if (item->ipv6.length) {
-        ffStrbufAppendC(&item->ipv6, ',');
-    }
-    ffStrbufAppendNS(&item->ipv6, (uint32_t) (end - addressBuffer), addressBuffer);
+    FFLocalIpIpv6Addr* addr = FF_LIST_ADD(FFLocalIpIpv6Addr, item->ipv6);
+    ffStrbufInitNS(&addr->addr, (uint32_t) (end - addressBuffer), addressBuffer);
+    addr->type = type;
 }
 
 const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
@@ -438,8 +437,8 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
         FFLocalIpResult* item = FF_LIST_ADD(FFLocalIpResult, *results);
         ffStrbufInitMove(&item->name, &name);
-        ffStrbufInit(&item->ipv4);
-        ffStrbufInit(&item->ipv6);
+        item->ipv4 = ffListCreate();
+        item->ipv6 = ffListCreate();
         ffStrbufInit(&item->mac);
         ffStrbufInit(&item->flags);
         item->defaultRoute = FF_LOCALIP_TYPE_NONE;
@@ -465,6 +464,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
         // IPv6 candidate selection mirrors localip_linux.c: pick the highest-ranked non-unusable
         // address of the requested type, or all matching addresses when showAllIps is set.
         MIB_UNICASTIPADDRESS_ROW* bestIpv6 = nullptr;
+        FFLocalIpIpv6Type bestIpv6Type = FF_LOCALIP_IPV6_TYPE_NONE;
         int bestIpv6Rank = -1;
 
         for (ULONG j = i; j < table->NumEntries; ++j) {
@@ -514,10 +514,9 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
                 FF_DEBUG("Adding IPv4 address: %s (isDefaultRoute=%s)", addressBuffer, isDefaultRouteV4 ? "true" : "false");
 
-                if (item->ipv4.length) {
-                    ffStrbufAppendC(&item->ipv4, ',');
-                }
-                ffStrbufAppendNS(&item->ipv4, (uint32_t) (end - addressBuffer), addressBuffer);
+                FFLocalIpIpv4Addr* addr = FF_LIST_ADD(FFLocalIpIpv4Addr, item->ipv4);
+                ffStrbufInitNS(&addr->addr, (uint32_t) (end - addressBuffer), addressBuffer);
+                addr->type = ffLocalIpClassifyIpv4((const uint8_t*) &ipv4->sin_addr);
 
                 ipv4Count++;
                 typesToAdd &= ~(unsigned) FF_LOCALIP_TYPE_IPV4_BIT;
@@ -543,13 +542,14 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
                 bool allIps = (options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) != 0;
                 if (allIps) {
-                    appendIpv6(options, item, ifa);
+                    appendIpv6(options, item, ifa, type);
                     ipv6Count++;
                 } else if (!(type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT)) {
                     int rank = ipv6Rank(type);
                     if (rank > bestIpv6Rank) {
                         bestIpv6Rank = rank;
                         bestIpv6 = ifa;
+                        bestIpv6Type = type;
                     }
                 }
             }
@@ -557,7 +557,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
         if (!(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) && (options->showType & FF_LOCALIP_TYPE_IPV6_BIT)) {
             if (bestIpv6) {
-                appendIpv6(options, item, bestIpv6);
+                appendIpv6(options, item, bestIpv6, bestIpv6Type);
                 ipv6Count++;
             } else {
                 FF_DEBUG("No usable IPv6 address for adapter %u", (unsigned) ifIndex);

@@ -1,5 +1,8 @@
 # Unreleased
 
+Changes:
+* Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "type" }` objects instead of comma-joined strings, with `type` exposing the address scope and, for IPv6, its state flags. (LocalIp)
+
 Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)

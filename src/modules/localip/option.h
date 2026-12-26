@@ -19,6 +19,17 @@ typedef enum FFLocalIpType: uint16_t {
 } FFLocalIpType;
 static_assert(sizeof(FFLocalIpType) == sizeof(uint16_t), "");
 
+typedef enum FFLocalIpIpv4Type: uint16_t {
+    // Address scope; exactly one bit is set for any address, TYPE_MASK is their union
+    FF_LOCALIP_IPV4_TYPE_NONE = 0,
+    FF_LOCALIP_IPV4_TYPE_GLOBAL_BIT = 1 << 0, // Globally routable unicast
+    FF_LOCALIP_IPV4_TYPE_PRIVATE_BIT = 1 << 1, // RFC 1918: 10/8, 172.16/12, 192.168/16
+    FF_LOCALIP_IPV4_TYPE_LLA_BIT = 1 << 2, // RFC 3927: 169.254/16
+    FF_LOCALIP_IPV4_TYPE_UNKNOWN_BIT = 1 << 3, // Loopback, CGNAT, multicast, reserved, etc.
+    FF_LOCALIP_IPV4_TYPE_TYPE_MASK = 0x000F,
+} FFLocalIpIpv4Type;
+static_assert(sizeof(FFLocalIpIpv4Type) == sizeof(uint16_t), "");
+
 typedef enum FFLocalIpIpv6Type: uint16_t {
     // Address scope; exactly one bit is set for any address, TYPE_MASK is their union
     FF_LOCALIP_IPV6_TYPE_NONE = 0,
