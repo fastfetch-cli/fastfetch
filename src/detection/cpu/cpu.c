@@ -101,6 +101,8 @@ const char* ffCPUAppleCodeToName(uint32_t code) {
             return "Apple M5";
         case 6050:
             return "Apple M5 Pro / Max";
+        case 8152:
+            return "Apple M6";
         default:
             return nullptr;
     }
@@ -158,8 +160,8 @@ void ffCPUDetectByCpuid(FFCPUResult* cpu) {
     }
 
     if (__get_cpuid(1, &eax, &ebx, &ecx, &edx)) {
-        // Feature tests (leaf1.ecx, leaf7.ebx)
-        bool sse2 = (ecx & bit_SSE2) != 0;
+        // SSE2 is bit 26 of leaf 1 EDX. The same bit in ECX indicates XSAVE.
+        bool sse2 = (edx & bit_SSE2) != 0;
         bool sse4_2 = (ecx & bit_SSE4_2) != 0;
         bool pclmul = (ecx & bit_PCLMUL) != 0;
         bool popcnt = (ecx & bit_POPCNT) != 0;

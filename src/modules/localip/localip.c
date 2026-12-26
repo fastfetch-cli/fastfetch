@@ -473,7 +473,7 @@ FFModuleBaseInfo ffLocalIPModuleInfo = {
         { "IPv6 address", "ipv6" },
         { "MAC address *", "mac" },
         { "Interface name *", "ifname" },
-        { "Is default route", "is-default-route" },
+        { "Default-route address families", "is-default-route" },
         { "MTU size in bytes", "mtu" },
         { "Link speed (formatted)", "speed" },
         { "Interface flags", "flags" },

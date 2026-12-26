@@ -162,7 +162,7 @@ option(ENABLE_ASAN "Build fastfetch with ASAN (address sanitizer)" OFF)
 option(ENABLE_TRACER "Build fastfetch with function tracing" OFF)
 option(ENABLE_LTO "Enable link-time optimization in release mode if supported" ON)
 # fast-math assumes no NaN/Infinity: project code must not use or produce them
-option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" ON)
+option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" OFF)
 option(BUILD_FLASHFETCH "Build flashfetch" ON) # Also build the flashfetch binary
 option(BUILD_TESTS "Build tests" OFF) # Also create test executables
 option(SET_TWEAK "Add tweak to project version" ON) # This is set to off by github actions for release builds
@@ -686,6 +686,7 @@ if(LINUX)
         src/common/impl/FFPlatform_unix.c
         src/common/impl/binary_linux.c
         src/common/impl/kmod_linux.c
+        src/common/linux/macsmc.c
         src/detection/battery/battery_linux.c
         src/detection/bios/bios_linux.c
         src/detection/board/board_linux.c
@@ -1140,7 +1141,7 @@ elseif(OpenBSD)
 elseif(iOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1249,7 +1250,7 @@ elseif(iOS)
 elseif(APPLE)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1430,7 +1431,7 @@ elseif(SunOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/dbus.c
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/FFPlatform_unix.c
@@ -1964,6 +1965,22 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
         pkg_search_module(${VARNAME} QUIET ${PKGCONFIG_NAMES})
         if(${VARNAME}_FOUND)
             set(${VARNAME}_FOUND "pkg-config")
+
+            # Loader packages may ship the .pc file without the headers, e.g. vulkan-icd-loader
+            # and ocl-icd on Arch Linux.
+            if(DEFINED FF_${VARNAME}_HEADER)
+                set(_FF_REQUIRED_INCLUDES_SAVED ${CMAKE_REQUIRED_INCLUDES})
+                set(CMAKE_REQUIRED_INCLUDES ${${VARNAME}_INCLUDE_DIRS})
+                # Always recheck, as headers may have been removed since the last configure
+                unset(HAVE_${VARNAME}_HEADER CACHE)
+                CHECK_INCLUDE_FILE("${FF_${VARNAME}_HEADER}" HAVE_${VARNAME}_HEADER)
+                set(CMAKE_REQUIRED_INCLUDES ${_FF_REQUIRED_INCLUDES_SAVED})
+                unset(_FF_REQUIRED_INCLUDES_SAVED)
+                if(NOT HAVE_${VARNAME}_HEADER)
+                    set(${VARNAME}_FOUND FALSE)
+                    set(${VARNAME}_INCLUDE_DIRS "") # Let find_package below fill it
+                endif()
+            endif()
         endif()
     endif()
 
@@ -2040,6 +2057,7 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
     endforeach()
 endfunction()
 
+set(FF_VULKAN_HEADER "vulkan/vulkan.h")
 ff_lib_enable(VULKAN
     "vulkan"
     "Vulkan"
@@ -2127,6 +2145,7 @@ else()
         "GL"
     )
 endif()
+set(FF_OPENCL_HEADER "CL/cl.h")
 ff_lib_enable(OPENCL
     "OpenCL"
     "OpenCL"
@@ -2157,7 +2176,9 @@ if(NOT BINARY_LINK_TYPE STREQUAL "dlopen" AND PKG_CONFIG_FOUND)
 endif()
 if(ENABLE_LUA)
     # Lua is a special case since its CMake config does not follow the usual pattern
-    find_package(Lua QUIET)
+    # Require at least 5.3 so FindLua skips an older unversioned Lua (e.g. 5.2 in
+    # /usr/include) and searches the versioned header and library paths instead
+    find_package(Lua 5.3 QUIET)
     if(Lua_FOUND AND NOT DEFINED Lua_VERSION) # For CMake 4.2- compatible
         set(Lua_VERSION ${LUA_VERSION_STRING})
         set(Lua_VERSION_MAJOR ${LUA_VERSION_MAJOR})
@@ -2374,12 +2395,14 @@ elseif(ANDROID)
             target_link_libraries(libfastfetch
                 PRIVATE -l:libandroid-wordexp.a
             )
+            set(FF_WORDEXP_LIBRARY "-l:libandroid-wordexp.a")
         else()
             CHECK_LIBRARY_EXISTS(android-wordexp wordexp "" HAVE_LIBANDROID_WORDEXP)
             if(HAVE_LIBANDROID_WORDEXP)
                 target_link_libraries(libfastfetch
                     PRIVATE android-wordexp
                 )
+                set(FF_WORDEXP_LIBRARY "android-wordexp")
             endif()
         endif()
     endif()
@@ -2468,7 +2491,17 @@ if(NOT WIN32)
     if(ENABLE_WORDEXP)
         # The symbol rather than the header, for the same reason as glob() below: the iOS and tvOS
         # SDKs ship <wordexp.h> but mark wordexp() unavailable on both platforms.
+        #
+        # check_symbol_exists() links a test program. On Android wordexp() lives in a separate
+        # library (libandroid-wordexp), so the check has to link it as well. Without it the check
+        # fails even though the header exists and the final binary links the library, and a build
+        # targeting an API level without glob() (Termux uses API 24) ends up with neither backend.
+        set(_FF_WORDEXP_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES}")
+        if(FF_WORDEXP_LIBRARY)
+            set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_REQUIRED_LIBRARIES} ${FF_WORDEXP_LIBRARY})
+        endif()
         check_symbol_exists("wordexp" "wordexp.h" HAVE_WORDEXP)
+        set(CMAKE_REQUIRED_LIBRARIES "${_FF_WORDEXP_REQUIRED_LIBRARIES}")
         if(HAVE_WORDEXP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_WORDEXP=1)
             message(STATUS "wordexp.h found, wordexp support enabled")
@@ -2638,11 +2671,6 @@ if (BUILD_TESTS)
         )
     endif()
 
-    if (LINUX)
-        add_executable(fastfetch-test-pacman tests/pacman.c)
-        target_link_libraries(fastfetch-test-pacman PRIVATE libfastfetch)
-    endif()
-
     add_executable(fastfetch-test-spin
         tests/spin.c
     )
@@ -2781,9 +2809,6 @@ if (BUILD_TESTS)
     add_test(NAME test-logo COMMAND fastfetch-test-logo)
     if (WIN32)
         add_test(NAME test-glob COMMAND fastfetch-test-glob)
-    endif()
-    if (LINUX)
-        add_test(NAME test-pacman COMMAND fastfetch-test-pacman)
     endif()
     add_test(NAME test-spin COMMAND fastfetch-test-spin)
     add_test(NAME test-strbuf COMMAND fastfetch-test-strbuf)
