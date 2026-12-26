@@ -1,5 +1,6 @@
 #include "common/time.h"
 
+#include <errno.h>
 #include <stdio.h>
 
 char ffTimeInternalBuffer[64]; // Reduce memory usage and prevent redundant allocations
@@ -48,6 +49,16 @@ const char* ffTimeToTimeStr(uint64_t msec) {
     #pragma GCC diagnostic pop
 #endif
 
+// `birth` is passed by value because `mktime` normalizes it, e.g. Feb 29 to Mar 1 in common years.
+// `tm_isdst` is reset so DST is determined for the anniversary year, not inherited from the birth year.
+static bool getAnniversary(struct tm birth, int years, time_t* result) {
+    birth.tm_year += years;
+    birth.tm_isdst = -1;
+    errno = 0;
+    *result = mktime(&birth);
+    return errno == 0;
+}
+
 FFTimeGetAgeResult ffTimeGetAge(uint64_t birthMs, uint64_t nowMs) {
     FFTimeGetAgeResult result = {};
     if (__builtin_expect(birthMs == 0 || nowMs < birthMs, 0)) {
@@ -57,32 +68,32 @@ FFTimeGetAgeResult ffTimeGetAge(uint64_t birthMs, uint64_t nowMs) {
     time_t birth_s = (time_t) (birthMs / 1000);
     struct tm birth_tm;
 #ifdef _WIN32
-    localtime_s(&birth_tm, &birth_s);
+    if (localtime_s(&birth_tm, &birth_s) != 0) return result;
 #else
-    localtime_r(&birth_s, &birth_tm);
+    if (!localtime_r(&birth_s, &birth_tm)) return result;
 #endif
 
     time_t now_s = (time_t) (nowMs / 1000);
     struct tm now_tm;
 #ifdef _WIN32
-    localtime_s(&now_tm, &now_s);
+    if (localtime_s(&now_tm, &now_s) != 0) return result;
 #else
-    localtime_r(&now_s, &now_tm);
+    if (!localtime_r(&now_s, &now_tm)) return result;
 #endif
 
-    result.years = (uint32_t) (now_tm.tm_year - birth_tm.tm_year);
-    if (now_tm.tm_yday < birth_tm.tm_yday) {
-        result.years--;
-    }
+    // Compare the real timestamps. `tm_yday` ignores the time of day and is shifted by one after February in leap years.
+    int years = now_tm.tm_year - birth_tm.tm_year;
+    time_t last_s;
+    if (!getAnniversary(birth_tm, years, &last_s)) return result;
+    if (last_s > now_s && !getAnniversary(birth_tm, --years, &last_s)) return result;
 
-    birth_tm.tm_year += (int) result.years;
-    birth_s = mktime(&birth_tm);
-    uint32_t diff_s = (uint32_t) (now_s - birth_s);
+    time_t next_s;
+    if (!getAnniversary(birth_tm, years + 1, &next_s) || next_s <= last_s) return result;
+
+    uint32_t diff_s = (uint32_t) (now_s - last_s);
+    result.years = (uint32_t) years;
     result.daysOfYear = diff_s / (24 * 60 * 60);
-
-    birth_tm.tm_year += 1;
-    result.yearsFraction = (double) diff_s / (double) (mktime(&birth_tm) - birth_s) + result.years;
-
+    result.yearsFraction = (double) diff_s / (double) (next_s - last_s) + years;
     return result;
 }
 
