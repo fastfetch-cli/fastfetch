@@ -928,6 +928,17 @@ static const FFlogo A[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_AVORYOS
+    // AvoryOS
+    {
+        .names = { "AvoryOS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_AVORYOS,
+        .colors = {
+            FF_COLOR_FG_RGB "240;240;240",
+            FF_COLOR_FG_RGB "112;91;245",
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_AXOS
     // AxOS
     {

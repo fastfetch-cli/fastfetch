@@ -62,6 +62,7 @@ Bugfixes:
 Logos:
 * Added Fedora Aurora
 * Added Zinnia (#2472)
+* Added AvoryOS (#2836)
 * Updated the Oreon OS logo (#2632)
 * Added B1ackOS (#2773)
 
