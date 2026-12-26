@@ -16,8 +16,12 @@ static void appendOutputColor(FFstrbuf* buffer, const FFModuleArgs* module) {
 }
 
 const char* ffPercentParseTypeJsonConfig(yyjson_val* jsonVal, FFPercentageTypeFlags* result) {
-    if (yyjson_is_uint(jsonVal)) {
-        *result = (FFPercentageTypeFlags) yyjson_get_uint(jsonVal);
+    if (yyjson_is_int(jsonVal)) {
+        uint32_t num;
+        if (!ffJsonConfigParseUInt32(jsonVal, &num, UINT8_MAX)) {
+            return "Error: usage: percent.type must be an integer between 0 and 255";
+        }
+        *result = (FFPercentageTypeFlags) num;
         return nullptr;
     }
     if (yyjson_is_arr(jsonVal)) {
@@ -244,7 +248,12 @@ bool ffPercentParseCommandOptions(const char* key, const char* subkey, const cha
     }
 
     if (ffStrEqualsIgnCase(subkey, "type")) {
-        config->type = (FFPercentageTypeFlags) ffOptionParseUInt32(key, value);
+        uint32_t num = ffOptionParseUInt32(key, value);
+        if (num > UINT8_MAX) {
+            fprintf(stderr, "Error: usage: %s must be between 0 and 255\n", key);
+            exit(480);
+        }
+        config->type = (FFPercentageTypeFlags) num;
         return true;
     }
 
