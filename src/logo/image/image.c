@@ -455,9 +455,149 @@ static bool printImageKittyDirect(bool printError) {
     return true;
 }
 
-#if defined(FF_HAVE_IMAGEMAGICK7) || defined(FF_HAVE_IMAGEMAGICK6) || defined(_WIN32) || defined(__APPLE__) || defined(__ANDROID__) || defined(FF_HAVE_SIXEL)
+#define FF_KITTY_MAX_CHUNK_SIZE 4096
 
-    #define FF_KITTY_MAX_CHUNK_SIZE 4096
+static void appendKittyStreamChunk(FFstrbuf* result, const char** blob, size_t* length, bool first, bool inTmux, const char* controlData) {
+    const uint32_t chunkSize = *length > FF_KITTY_MAX_CHUNK_SIZE ? FF_KITTY_MAX_CHUNK_SIZE : (uint32_t) *length;
+
+    if (inTmux) {
+        ffStrbufAppendS(result, "\ePtmux;\e");
+    }
+    if (first) {
+        ffStrbufAppendS(result, "\e_G");
+        ffStrbufAppendS(result, controlData);
+        ffStrbufAppendC(result, ',');
+    } else {
+        ffStrbufAppendS(result, "\e_G");
+    }
+    ffStrbufAppendS(result, chunkSize != *length ? "m=1" : "m=0");
+    ffStrbufAppendC(result, ';');
+    ffStrbufAppendNS(result, chunkSize, *blob);
+    ffStrbufAppendS(result, "\e\\");
+    if (inTmux) {
+        ffStrbufAppendS(result, "\e\\");
+    }
+
+    *length -= chunkSize;
+    *blob += chunkSize;
+}
+
+static bool printImageKittyStream(bool printError) {
+    const FFOptionsLogo* options = &instance.config.logo;
+
+    if (!ffPathExists(options->source.chars, FF_PATHTYPE_FILE)) {
+        if (printError) {
+            fputs("Logo (kitty-stream): Failed to load image file\n", stderr);
+        }
+        return false;
+    }
+
+    FF_STRBUF_AUTO_DESTROY buf = ffStrbufCreate();
+    if (!ffAppendFileBuffer(options->source.chars, &buf)) {
+        if (printError) {
+            fputs("Logo (kitty-stream): Failed to load image file\n", stderr);
+        }
+        return false;
+    }
+
+    fflush(stdout);
+
+    bool inTmux = false;
+    {
+        const char* term = getenv("TERM");
+        inTmux = term && (ffStrStartsWith(term, "screen") || ffStrStartsWith(term, "tmux"));
+    }
+
+    FF_STRBUF_AUTO_DESTROY base64 = ffBase64EncodeStrbuf(&buf);
+    ffStrbufClear(&buf);
+
+    FF_STRBUF_AUTO_DESTROY controlData = ffStrbufCreateS("a=T,f=100");
+    if (options->width) {
+        ffStrbufAppendF(&controlData, ",c=%u", (unsigned) options->width);
+    }
+    if (options->height) {
+        ffStrbufAppendF(&controlData, ",r=%u", (unsigned) options->height);
+    }
+
+    const char* blob = base64.chars;
+    size_t length = base64.length;
+
+    if (!options->width || !options->height) {
+        if (options->position == FF_LOGO_POSITION_LEFT) {
+            ffStrbufAppendF(&buf, "\e[2J\e[3J\e[%u;%uH", (unsigned) options->paddingTop + 1, (unsigned) options->paddingLeft + 1);
+        } else if (options->position == FF_LOGO_POSITION_TOP) {
+            ffStrbufAppendNC(&buf, options->paddingTop, '\n');
+            ffStrbufAppendNC(&buf, options->paddingLeft, ' ');
+        } else if (options->position == FF_LOGO_POSITION_RIGHT) {
+            if (!options->width) {
+                if (printError) {
+                    fputs("Logo (kitty-stream): Must set logo width when using position right\n", stderr);
+                }
+                return false;
+            }
+            ffStrbufAppendF(&buf, "\e[2J\e[3J\e[%u;9999999H\e[%uD", (unsigned) options->paddingTop + 1, (unsigned) options->paddingRight + options->width);
+        }
+
+        appendKittyStreamChunk(&buf, &blob, &length, true, inTmux, controlData.chars);
+        while (length > 0) {
+            appendKittyStreamChunk(&buf, &blob, &length, false, inTmux, nullptr);
+        }
+        ffWriteFDBuffer(FFUnixFD2NativeFD(STDOUT_FILENO), &buf);
+
+        if (options->position == FF_LOGO_POSITION_LEFT || options->position == FF_LOGO_POSITION_RIGHT) {
+            uint16_t X = 0, Y = 0;
+            const char* error = ffGetTerminalResponse("\e[6n", 2, "%*[^0-9]%hu;%huR", &Y, &X);
+            if (error) {
+                if (printError) {
+                    fprintf(stderr, "\nLogo (kitty-stream): fail to query cursor position: %s\n", error);
+                }
+                return true; // We already printed image logo, don't print ascii logo then
+            }
+            if (X < options->paddingLeft + options->width) {
+                X = (uint16_t) (options->paddingLeft + options->width);
+            }
+            if (options->position == FF_LOGO_POSITION_LEFT) {
+                instance.state.logoWidth = X + options->paddingRight - 1;
+            }
+            instance.state.logoHeight = Y;
+            fputs("\e[H", stdout);
+        } else if (options->position == FF_LOGO_POSITION_TOP) {
+            instance.state.logoWidth = instance.state.logoHeight = 0;
+            ffPrintCharTimes('\n', options->paddingRight);
+        }
+    } else {
+        ffStrbufAppendNC(&buf, options->paddingTop, '\n');
+
+        if (options->position == FF_LOGO_POSITION_RIGHT) {
+            ffStrbufAppendF(&buf, "\e[9999999C\e[%uD", (unsigned) options->paddingRight + options->width);
+        } else if (options->paddingLeft) {
+            ffStrbufAppendF(&buf, "\e[%uC", (unsigned) options->paddingLeft);
+        }
+
+        appendKittyStreamChunk(&buf, &blob, &length, true, inTmux, controlData.chars);
+        while (length > 0) {
+            appendKittyStreamChunk(&buf, &blob, &length, false, inTmux, nullptr);
+        }
+        ffStrbufAppendC(&buf, '\n');
+
+        if (options->position == FF_LOGO_POSITION_LEFT) {
+            instance.state.logoWidth = options->width + options->paddingLeft + options->paddingRight;
+            instance.state.logoHeight = options->paddingTop + options->height;
+            ffStrbufAppendF(&buf, "\e[%uA", (unsigned) instance.state.logoHeight);
+        } else if (options->position == FF_LOGO_POSITION_TOP) {
+            instance.state.logoWidth = instance.state.logoHeight = 0;
+            ffStrbufAppendNC(&buf, options->paddingRight, '\n');
+        } else if (options->position == FF_LOGO_POSITION_RIGHT) {
+            instance.state.logoWidth = instance.state.logoHeight = 0;
+            ffStrbufAppendF(&buf, "\e[1G\e[%uA", (unsigned) options->height);
+        }
+        ffWriteFDBuffer(FFUnixFD2NativeFD(STDOUT_FILENO), &buf);
+    }
+
+    return true;
+}
+
+#if defined(FF_HAVE_IMAGEMAGICK7) || defined(FF_HAVE_IMAGEMAGICK6) || defined(_WIN32) || defined(__APPLE__) || defined(__ANDROID__) || defined(FF_HAVE_SIXEL)
 
     #define FF_CACHE_FILE_HEIGHT "height"
     #define FF_CACHE_FILE_WIDTH "width"
@@ -1840,6 +1980,11 @@ bool ffLogoPrintImageIfExists(FFLogoType type, bool printError) {
     if (type == FF_LOGO_TYPE_IMAGE_KITTY_DIRECT) {
         resolveImageAutoPosition(instance.config.logo.width);
         return printImageKittyDirect(printError);
+    }
+
+    if (type == FF_LOGO_TYPE_IMAGE_KITTY_STREAM) {
+        resolveImageAutoPosition(instance.config.logo.width);
+        return printImageKittyStream(printError);
     }
 
     if (type == FF_LOGO_TYPE_IMAGE_KITTY_ICAT) {

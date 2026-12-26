@@ -17,6 +17,7 @@ typedef enum FFLogoType: uint8_t {
     FF_LOGO_TYPE_IMAGE_SIXEL,        // image file, printed as sixel codes
     FF_LOGO_TYPE_IMAGE_KITTY,        // image file, printed as kitty graphics protocol
     FF_LOGO_TYPE_IMAGE_KITTY_DIRECT, // image file, tell the terminal emulator to read image data from the specified file (Supported by kitty and wezterm)
+    FF_LOGO_TYPE_IMAGE_KITTY_STREAM, // image file, stream its raw bytes to the terminal using the kitty graphics protocol
     FF_LOGO_TYPE_IMAGE_KITTY_ICAT,   // image file, use `kitten icat` to display the image. Requires binary `kitten` to be installed"
     FF_LOGO_TYPE_IMAGE_ITERM,        // image file, printed as iterm graphics protocol
     FF_LOGO_TYPE_IMAGE_CHAFA,        // image file, printed as ascii art using libchafa

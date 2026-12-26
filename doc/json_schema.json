@@ -645,6 +645,10 @@
                                     "description": "Image file. Instructs the terminal emulator to read image data directly from the specified file"
                                 },
                                 {
+                                    "const": "kitty-stream",
+                                    "description": "Image file. Streams its raw bytes to the terminal using the Kitty graphics protocol"
+                                },
+                                {
                                     "const": "kitty-icat",
                                     "description": "Image file displayed using `kitten icat`. Requires the `kitten` binary to be installed"
                                 },

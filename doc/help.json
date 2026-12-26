@@ -190,6 +190,7 @@
                     "sixel": "Image file, rendered as sixel",
                     "kitty": "Image file, rendered using the Kitty graphics protocol",
                     "kitty-direct": "Image file, tells the terminal emulator to read image data from the specified file",
+                    "kitty-stream": "Image file, streams its raw bytes to the terminal using the Kitty graphics protocol",
                     "kitty-icat": "Image file, displayed using `kitten icat`. Requires the `kitten` binary",
                     "iterm": "Image file, rendered using the iTerm graphics protocol",
                     "chafa": "Image file, printed as ASCII art using libchafa",
@@ -417,6 +418,14 @@
         {
             "long": "kitty-direct",
             "desc": "Short for --logo-type kitty-direct --logo <path>",
+            "remark": "See \"--help logo-type\" for more info",
+            "arg": {
+                "type": "path"
+            }
+        },
+        {
+            "long": "kitty-stream",
+            "desc": "Short for --logo-type kitty-stream --logo <path>",
             "remark": "See \"--help logo-type\" for more info",
             "arg": {
                 "type": "path"

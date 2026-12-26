@@ -13,6 +13,7 @@ static bool logoTypeIsImage(FFLogoType type) {
         case FF_LOGO_TYPE_IMAGE_SIXEL:
         case FF_LOGO_TYPE_IMAGE_KITTY:
         case FF_LOGO_TYPE_IMAGE_KITTY_DIRECT:
+        case FF_LOGO_TYPE_IMAGE_KITTY_STREAM:
         case FF_LOGO_TYPE_IMAGE_KITTY_ICAT:
         case FF_LOGO_TYPE_IMAGE_ITERM:
         case FF_LOGO_TYPE_IMAGE_CHAFA:
@@ -39,7 +40,7 @@ static float logoParseFloat(const char* key, const char* value, float min, float
     return (float) parsed;
 }
 
-// --sixel, --kitty, --kitty-direct, --kitty-icat and --iterm. They keep a branch of their own in
+// --sixel, --kitty, --kitty-direct, --kitty-stream, --kitty-icat and --iterm. They keep a branch of their own in
 // every build so that the error a build without image logos gives names the flag that was used,
 // rather than it being rejected as an unknown option. --chafa is not among them: it is gated on
 // FF_HAVE_CHAFA, which a build without image logos turns off as well, and it keeps the message it
@@ -134,6 +135,7 @@ bool ffOptionsParseLogoCommandLine(FFOptionsLogo* options, const char* key, cons
                                                                            { "sixel", FF_LOGO_TYPE_IMAGE_SIXEL },
                                                                            { "kitty", FF_LOGO_TYPE_IMAGE_KITTY },
                                                                            { "kitty-direct", FF_LOGO_TYPE_IMAGE_KITTY_DIRECT },
+                                                                           { "kitty-stream", FF_LOGO_TYPE_IMAGE_KITTY_STREAM },
                                                                            { "kitty-icat", FF_LOGO_TYPE_IMAGE_KITTY_ICAT },
                                                                            { "iterm", FF_LOGO_TYPE_IMAGE_ITERM },
                                                                            { "chafa", FF_LOGO_TYPE_IMAGE_CHAFA },
@@ -242,6 +244,8 @@ bool ffOptionsParseLogoCommandLine(FFOptionsLogo* options, const char* key, cons
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY);
     } else if (ffStrEqualsIgnCase(key, "--kitty-direct")) {
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_DIRECT);
+    } else if (ffStrEqualsIgnCase(key, "--kitty-stream")) {
+        logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_STREAM);
     } else if (ffStrEqualsIgnCase(key, "--kitty-icat")) {
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_ICAT);
     } else if (ffStrEqualsIgnCase(key, "--iterm")) {
@@ -348,6 +352,7 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
                                                                        { "sixel", FF_LOGO_TYPE_IMAGE_SIXEL },
                                                                        { "kitty", FF_LOGO_TYPE_IMAGE_KITTY },
                                                                        { "kitty-direct", FF_LOGO_TYPE_IMAGE_KITTY_DIRECT },
+                                                                       { "kitty-stream", FF_LOGO_TYPE_IMAGE_KITTY_STREAM },
                                                                        { "kitty-icat", FF_LOGO_TYPE_IMAGE_KITTY_ICAT },
                                                                        { "iterm", FF_LOGO_TYPE_IMAGE_ITERM },
                                                                        { "chafa", FF_LOGO_TYPE_IMAGE_CHAFA },
@@ -628,6 +633,9 @@ void ffOptionsGenerateLogoJsonConfig(FFdata* data, FFOptionsLogo* options) {
             break;
         case FF_LOGO_TYPE_IMAGE_KITTY_DIRECT:
             yyjson_mut_obj_add_str(doc, obj, "type", "kitty-direct");
+            break;
+        case FF_LOGO_TYPE_IMAGE_KITTY_STREAM:
+            yyjson_mut_obj_add_str(doc, obj, "type", "kitty-stream");
             break;
         case FF_LOGO_TYPE_IMAGE_KITTY_ICAT:
             yyjson_mut_obj_add_str(doc, obj, "type", "kitty-icat");
