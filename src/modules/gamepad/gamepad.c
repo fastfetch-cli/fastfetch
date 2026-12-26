@@ -15,10 +15,12 @@ static void printDevice(FFGamepadOptions* options, const FFGamepadDevice* device
 
         if (showBatteryLevel && (percentType & FF_PERCENTAGE_TYPE_BAR_BIT)) {
             ffPercentAppendBar(&buffer, device->battery, options->percent, &options->moduleArgs);
-            ffStrbufAppendC(&buffer, ' ');
         }
 
         if (!(percentType & FF_PERCENTAGE_TYPE_HIDE_OTHERS_BIT)) {
+            if (buffer.length) {
+                ffStrbufAppendC(&buffer, ' ');
+            }
             ffStrbufAppend(&buffer, &device->name);
         }
 

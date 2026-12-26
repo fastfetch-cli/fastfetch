@@ -19,6 +19,7 @@ Bugfixes:
 * Fixed the Simplified and Traditional Chinese labels to identify the values as load averages. (#2526, Loadavg)
 * Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
 * Fixed GPU temperature detection on Linux giving up after the first hwmon directory, and `gpu_busy_percent` reporting `0%` instead of an unknown value when unreadable or outside 0..100. (GPU, Linux)
+* Fixed the GPU, Gamepad and Bluetooth modules printing stray separators with the `hide-others` percent style, such as `(, 50%)`, empty `()`, double spaces or a trailing space. (GPU / Gamepad / Bluetooth)
 * Fixed per-core CPU usage on Windows being listed in reverse core order with the perflib method, which also made `{max-index}` and `{min-index}` report the wrong core. (CPUUsage, Windows)
 * Fixed CPU usage on Windows systems with more than 64 logical processors only reporting the processors of the calling thread's processor group, by querying every processor group. (CPUUsage, Windows)
 * Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
