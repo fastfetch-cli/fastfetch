@@ -2125,10 +2125,44 @@
                                         "type": "boolean",
                                         "default": false
                                     },
-                                    "useVulkan": {
-                                        "description": "Whether to use Vulkan for codec detection instead of other platform-specific APIs",
-                                        "type": "boolean",
-                                        "default": false
+                                    "api": {
+                                        "description": "Force a specific video acceleration API for codec detection",
+                                        "type": "string",
+                                        "oneOf": [
+                                            {
+                                                "const": "auto",
+                                                "description": "Use the platform-specific fallback chain"
+                                            },
+                                            {
+                                                "const": "va-api",
+                                                "description": "Use VA-API over DRM or X11 (Linux, BSD, Solaris, Haiku and GNU/Hurd)"
+                                            },
+                                            {
+                                                "const": "vdpau",
+                                                "description": "Use VDPAU (Linux, BSD, Solaris, Haiku and GNU/Hurd; decoding only)"
+                                            },
+                                            {
+                                                "const": "d3d12va",
+                                                "description": "Use D3D12 Video (Windows)"
+                                            },
+                                            {
+                                                "const": "d3d11va",
+                                                "description": "Use D3D11VA and Media Foundation MFTs (Windows)"
+                                            },
+                                            {
+                                                "const": "videotoolbox",
+                                                "description": "Use VideoToolbox (macOS)"
+                                            },
+                                            {
+                                                "const": "mediacodec",
+                                                "description": "Use MediaCodec (Android)"
+                                            },
+                                            {
+                                                "const": "vulkan",
+                                                "description": "Use Vulkan video queues (all platforms)"
+                                            }
+                                        ],
+                                        "default": "auto"
                                     },
                                     "showType": {
                                         "description": "Which types of codecs to detect and show",

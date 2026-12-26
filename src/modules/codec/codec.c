@@ -3,6 +3,24 @@
 #include "detection/codec/codec.h"
 #include "modules/codec/codec.h"
 
+// Must match the platform dispatch in ffDetectCodecNative()
+static FFKeyValuePair FF_CODEC_API_NAMES[] = {
+    { "auto", FF_CODEC_API_AUTO },
+    #if __ANDROID__
+    { "mediacodec", FF_CODEC_API_MEDIACODEC },
+    #elif _WIN32
+    { "d3d12va", FF_CODEC_API_D3D12VA },
+    { "d3d11va", FF_CODEC_API_D3D11VA },
+    #elif __APPLE__
+    { "videotoolbox", FF_CODEC_API_VIDEOTOOLBOX },
+    #elif defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__HAIKU__) || defined(__GNU__)
+    { "va-api", FF_CODEC_API_VA_API },
+    { "vdpau", FF_CODEC_API_VDPAU },
+    #endif
+    { "vulkan", FF_CODEC_API_VULKAN },
+    {},
+};
+
 static const char* ffCodecTypeToString(FFCodecType type) {
     switch (type) {
         case FF_CODEC_TYPE_H261:
@@ -162,7 +180,19 @@ void ffParseCodecJsonObject(FFCodecOptions* options, yyjson_val* module) {
         }
 
         if (unsafe_yyjson_equals_str(key, "useVulkan")) {
-            options->useVulkan = yyjson_get_bool(val);
+            ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, nullptr, FF_PRINT_TYPE_NO_CUSTOM_KEY, "useVulkan is not deprecated, please use 'api: vulkan' instead");
+            options->api = FF_CODEC_API_VULKAN;
+            continue;
+        }
+
+        if (unsafe_yyjson_equals_str(key, "api")) {
+            int value;
+            const char* error = ffJsonConfigParseEnum(val, &value, FF_CODEC_API_NAMES);
+            if (error) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Codec), 0, nullptr, FF_PRINT_TYPE_NO_CUSTOM_KEY, "Invalid %s value: %s", unsafe_yyjson_get_str(key), error);
+            } else {
+                options->api = (FFCodecApi) value;
+            }
             continue;
         }
 
@@ -190,7 +220,12 @@ void ffParseCodecJsonObject(FFCodecOptions* options, yyjson_val* module) {
 void ffGenerateCodecJsonConfig(FFCodecOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
     ffJsonConfigGenerateModuleArgsConfig(doc, module, &options->moduleArgs);
     yyjson_mut_obj_add_bool(doc, module, "splitGPU", options->splitGPU);
-    yyjson_mut_obj_add_bool(doc, module, "useVulkan", options->useVulkan);
+    for (const FFKeyValuePair* pair = FF_CODEC_API_NAMES; pair->key; ++pair) {
+        if (pair->value == (int) options->api) {
+            yyjson_mut_obj_add_str(doc, module, "api", pair->key);
+            break;
+        }
+    }
     switch (options->showType) {
         case FF_CODEC_SHOW_TYPE_ENCODER:
             yyjson_mut_obj_add_str(doc, module, "showType", "encoder");
@@ -244,7 +279,7 @@ bool ffGenerateCodecJsonResult(FFCodecOptions* options, yyjson_mut_doc* doc, yyj
 void ffInitCodecOptions(FFCodecOptions* options) {
     ffOptionInitModuleArg(&options->moduleArgs, "󰈫");
     options->splitGPU = false;
-    options->useVulkan = false;
+    options->api = FF_CODEC_API_AUTO;
     options->showType = FF_CODEC_SHOW_TYPE_BOTH;
 }
 

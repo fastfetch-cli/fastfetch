@@ -575,6 +575,15 @@ const char* ffDetectCodecNative(FFCodecOptions* options, FFlist* result /*list o
         return "CreateDXGIFactory1() failed";
     }
 
+    switch (options->api) {
+        case FF_CODEC_API_D3D12VA:
+            return detectD3d12va(options, result, factory);
+        case FF_CODEC_API_D3D11VA:
+            return detectD3d11va(options, result, factory);
+        default:
+            break;
+    }
+
     if (ffIsWindows11OrGreater()) {
         // D3D12 video encoding is supported only on Windows 11
         if (detectD3d12va(options, result, factory) == nullptr) {
