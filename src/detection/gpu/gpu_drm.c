@@ -21,6 +21,7 @@
     #endif
     #include "intel_drm.h"
     #include "asahi_drm.h"
+    #include "aurora_drm.h"
 
 const char* ffDrmDetectRadeon(const FFGPUOptions* options, FFGPUResult* gpu, const char* renderPath) {
     FF_AUTO_CLOSE_FD int fd = open(renderPath, O_RDONLY | O_CLOEXEC);
@@ -338,6 +339,50 @@ const char* ffDrmDetectAsahi(FFGPUResult* gpu, int fd) {
     }
 
     return "Failed to query Asahi GPU information";
+}
+
+const char* ffDrmDetectAurora(FFGPUResult* gpu, int fd) {
+    struct drm_aurora_device_info info = {
+        .size = sizeof(struct drm_aurora_device_info),
+    };
+    if (ioctl(fd, DRM_IOCTL_AURORA_GET_INFO, &info) >= 0) {
+        if (info.num_clusters_total <= 64) {
+            gpu->coreCount = 0;
+            for (uint32_t i = 0; i < info.num_clusters_total; i++) {
+                gpu->coreCount += __builtin_popcountll(info.core_masks[i]);
+            }
+        }
+
+        gpu->deviceId = ffGPUGeneral2Id(info.chip_id);
+        gpu->frequency = (uint32_t) (info.timestamp_freq_hz / 1000'000);
+        gpu->shared.total = info.client_memory_limit;
+
+        if (!gpu->name.length) {
+            const char* variant = " Unknown";
+            switch (info.gpu_variant) {
+                case 'G':
+                    variant = "";
+                    break;
+                case 'P':
+                    variant = " Pro";
+                    break;
+                case 'S':
+                    variant = " Pro";
+                    break;
+                case 'C':
+                    variant = " Max";
+                    break;
+                case 'D':
+                    variant = " Ultra";
+                    break;
+            }
+            ffStrbufSetF(&gpu->name, "Apple M%d%s (G%d%c %02X)", info.gpu_generation - 12, variant, info.gpu_generation, info.gpu_variant, info.gpu_revision + 0xA0);
+        }
+
+        return nullptr;
+    }
+
+    return "Failed to query Aurora GPU information";
 }
 
     #ifndef DRM_IOCTL_NOUVEAU_GETPARAM
