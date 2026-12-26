@@ -2,6 +2,7 @@
 
 Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
+* Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
 
 Bugfixes:

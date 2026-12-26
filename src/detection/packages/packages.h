@@ -50,6 +50,7 @@ typedef struct FFPackagesResult {
     uint32_t snap;
     uint32_t soar;
     uint32_t sorcery;
+    uint32_t tce;
     uint32_t winget;
     uint32_t xbps;
 
