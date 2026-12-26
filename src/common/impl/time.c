@@ -1,6 +1,5 @@
 #include "common/time.h"
 
-#include <errno.h>
 #include <stdio.h>
 
 char ffTimeInternalBuffer[64]; // Reduce memory usage and prevent redundant allocations
@@ -54,9 +53,11 @@ const char* ffTimeToTimeStr(uint64_t msec) {
 static bool getAnniversary(struct tm birth, int years, time_t* result) {
     birth.tm_year += years;
     birth.tm_isdst = -1;
-    errno = 0;
+    // `mktime` sets `tm_wday` on success only. `errno` is not reliable: glibc sets it to ENOENT when
+    // /etc/localtime doesn't exist, although the call succeeds.
+    birth.tm_wday = -1;
     *result = mktime(&birth);
-    return errno == 0;
+    return birth.tm_wday != -1;
 }
 
 FFTimeGetAgeResult ffTimeGetAge(uint64_t birthMs, uint64_t nowMs) {
