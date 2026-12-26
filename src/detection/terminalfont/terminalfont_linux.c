@@ -342,6 +342,8 @@ static void detectTerminator(FFTerminalFontResult* result) {
                                                                  { "use_system_font =", &useSystemFont },
                                                                  { "font =", &fontName },
                                                              }) ||
+        // Terminator only saves values that differ from the defaults, and `use_system_font` is on by default
+        useSystemFont.length == 0 ||
         ffStrbufIgnCaseEqualS(&useSystemFont, "True")) {
         FF_AUTO_FREE const char* fontName = getSystemMonospaceFont();
         if (ffStrSet(fontName)) {

@@ -5,48 +5,76 @@
 #include "common/debug.h"
 #include "detection/terminalshell/terminalshell.h"
 
-static void detectAlacritty(FFTerminalFontResult* terminalFont) {
-    // Maybe using a toml parser to read the config file is better?
-    // https://github.com/cktan/tomlc17
+static void parseAlacrittyConfig(FFstrbuf* config, FFstrbuf* fontFamily, FFstrbuf* fontStyle, FFstrbuf* fontSize) {
+    FF_STRBUF_AUTO_DESTROY table = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
 
+    char* rawLine = nullptr;
+    size_t len = 0;
+    while (ffStrbufGetline(&rawLine, &len, config)) {
+        const char* line = rawLine + strspn(rawLine, " \t");
+
+        if (*line == '[') {
+            // [font.normal]
+            ffStrbufClear(&table);
+            ffStrbufAppendSUntilC(&table, line + 1, ']');
+            ffStrbufAppendC(&table, '.');
+            continue;
+        }
+
+        const char* value = strchr(line, '=');
+        if (*line == '#' || !value) {
+            continue;
+        }
+
+        // `normal.family` in `[font]` is the same as `family` in `[font.normal]`
+        ffStrbufSet(&key, &table);
+        ffStrbufAppendNS(&key, (uint32_t) (value - line), line);
+        ffStrbufRemoveStrings(&key, 2, (const char*[]) { " ", "\t" });
+        ++value;
+
+        if (ffStrbufEqualS(&key, "font.size")) {
+            ffStrbufClear(fontSize);
+            ffParsePropLine(value, "", fontSize);
+            ffStrbufSubstrBeforeFirstC(fontSize, '#'); // Trailing comment
+            ffStrbufTrimRightSpace(fontSize);
+        } else if (ffStrbufEqualS(&key, "font.normal.family")) {
+            ffStrbufClear(fontFamily);
+            ffParsePropLine(value, "", fontFamily);
+        } else if (ffStrbufEqualS(&key, "font.normal.style")) {
+            ffStrbufClear(fontStyle);
+            ffParsePropLine(value, "", fontStyle);
+        } else if (ffStrbufEqualS(&key, "font.normal")) {
+            // { family = "Fira Code", style = "Medium" }
+            FF_STRBUF_AUTO_DESTROY inlineTable = ffStrbufCreateS(value);
+            ffStrbufSubstrBeforeFirstC(&inlineTable, '}');
+            ffStrbufTrimSpace(&inlineTable);
+            ffStrbufTrimLeft(&inlineTable, '{');
+            ffStrbufReplaceAllC(&inlineTable, ',', '\n'); // Assume no commas in font names
+
+            ffStrbufClear(fontFamily);
+            ffStrbufClear(fontStyle);
+            ffParsePropLines(inlineTable.chars, "family =", fontFamily);
+            ffParsePropLines(inlineTable.chars, "style =", fontStyle);
+        }
+    }
+}
+
+static void detectAlacritty(FFTerminalFontResult* terminalFont) {
     // Doc: https://alacritty.org/config-alacritty.html#s26
-    FF_STRBUF_AUTO_DESTROY fontNormal = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontFamily = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontStyle = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontSize = ffStrbufCreate();
 
-    do {
-        FFpropquery fontQueryToml[] = {
-            { "normal =", &fontNormal },
-            { "family =", &fontFamily },
-            { "size =", &fontSize },
-        };
-
-        // alacritty parses config files in this order
-        if (ffParsePropFileConfigValues("alacritty/alacritty.toml", 3, fontQueryToml)) {
+    // Alacritty only reads the first config file it finds, in this order
+    const char* paths[] = { "alacritty/alacritty.toml", "alacritty.toml", ".alacritty.toml" };
+    for (uint32_t i = 0; i < ARRAY_SIZE(paths); ++i) {
+        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+        FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
+        if (ffSearchUserConfigFile(&instance.state.platform.configDirs, paths[i], &path) && ffAppendFileBuffer(path.chars, &config)) {
+            parseAlacrittyConfig(&config, &fontFamily, &fontStyle, &fontSize);
             break;
         }
-        if (ffParsePropFileConfigValues("alacritty.toml", 3, fontQueryToml)) {
-            break;
-        }
-        if (ffParsePropFileConfigValues(".alacritty.toml", 3, fontQueryToml)) {
-            break;
-        }
-    } while (false);
-
-    if (fontNormal.length > 0) {
-        ffStrbufClear(&fontFamily); // If both `normal` and `family` are specified, `normal` takes precedence
-
-        // { family = "Fira Code", style = "Medium" }
-        ffStrbufTrimSpace(&fontNormal);
-        ffStrbufTrimRight(&fontNormal, '}');
-        ffStrbufTrimLeft(&fontNormal, '{');
-        ffStrbufTrimSpace(&fontNormal);
-
-        // family = "Fira Code", style = "Medium"
-        ffStrbufReplaceAllC(&fontNormal, ',', '\n'); // Assume no commas in font names
-        ffParsePropLines(fontNormal.chars, "family =", &fontFamily);
-        ffParsePropLines(fontNormal.chars, "style =", &fontStyle);
     }
 
     if (fontFamily.length == 0) {
