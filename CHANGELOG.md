@@ -1,7 +1,7 @@
 # Unreleased
 
 Changes:
-* Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "type" }` objects instead of comma-joined strings, with `type` exposing the address scope and, for IPv6, its state flags. (LocalIp)
+* Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "prefixLen", "type" }` objects instead of comma-joined strings. `addr` no longer carries the `/N` suffix (it is reported separately in `prefixLen` when `showPrefixLen` is enabled), and `type` exposes the address scope and, for IPv6, its state flags. (LocalIp)
 
 Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)

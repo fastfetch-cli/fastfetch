@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fastfetch.h"
+#include "common/networking.h"
 #include "modules/localip/option.h"
 
 #ifndef IN6_IS_ADDR_GLOBAL
@@ -17,12 +18,20 @@
 #endif
 
 typedef struct FFLocalIpIpv4Addr {
-    FFstrbuf addr;
+    union {
+        uint32_t addr; // network byte order
+        IN_ADDR in;
+    };
+    int16_t prefixLen; // -1 if unknown
     FFLocalIpIpv4Type type;
 } FFLocalIpIpv4Addr;
 
 typedef struct FFLocalIpIpv6Addr {
-    FFstrbuf addr;
+    union {
+        uint8_t addr[16]; // network byte order
+        IN6_ADDR in;
+    };
+    int16_t prefixLen; // -1 if unknown
     FFLocalIpIpv6Type type;
 } FFLocalIpIpv6Addr;
 
@@ -57,13 +66,7 @@ static inline FFLocalIpIpv4Type ffLocalIpClassifyIpv4(const uint8_t* bytes) {
 
 static inline void ffLocalIpDestroyResults(FFlist* results) {
     FF_LIST_FOR_EACH (FFLocalIpResult, result, *results) {
-        FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, result->ipv4) {
-            ffStrbufDestroy(&addr->addr);
-        }
         ffListDestroy(&result->ipv4);
-        FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, result->ipv6) {
-            ffStrbufDestroy(&addr->addr);
-        }
         ffListDestroy(&result->ipv6);
         ffStrbufDestroy(&result->name);
         ffStrbufDestroy(&result->mac);
