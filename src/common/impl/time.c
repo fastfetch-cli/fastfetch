@@ -48,6 +48,12 @@ const char* ffTimeToTimeStr(uint64_t msec) {
     #pragma GCC diagnostic pop
 #endif
 
+// `birth` is passed by value because `mktime` normalizes it, e.g. Feb 29 to Mar 1 in common years
+static time_t getAnniversary(struct tm birth, int years) {
+    birth.tm_year += years;
+    return mktime(&birth);
+}
+
 FFTimeGetAgeResult ffTimeGetAge(uint64_t birthMs, uint64_t nowMs) {
     FFTimeGetAgeResult result = {};
     if (__builtin_expect(birthMs == 0 || nowMs < birthMs, 0)) {
@@ -70,18 +76,17 @@ FFTimeGetAgeResult ffTimeGetAge(uint64_t birthMs, uint64_t nowMs) {
     localtime_r(&now_s, &now_tm);
 #endif
 
-    result.years = (uint32_t) (now_tm.tm_year - birth_tm.tm_year);
-    if (now_tm.tm_yday < birth_tm.tm_yday) {
-        result.years--;
+    // Compare the real dates. `tm_yday` ignores the time of day and is shifted by one after February in leap years.
+    int years = now_tm.tm_year - birth_tm.tm_year;
+    time_t last_s = getAnniversary(birth_tm, years);
+    if (last_s > now_s) {
+        last_s = getAnniversary(birth_tm, --years);
     }
 
-    birth_tm.tm_year += (int) result.years;
-    birth_s = mktime(&birth_tm);
-    uint32_t diff_s = (uint32_t) (now_s - birth_s);
+    uint32_t diff_s = (uint32_t) (now_s - last_s);
+    result.years = (uint32_t) years;
     result.daysOfYear = diff_s / (24 * 60 * 60);
-
-    birth_tm.tm_year += 1;
-    result.yearsFraction = (double) diff_s / (double) (mktime(&birth_tm) - birth_s) + result.years;
+    result.yearsFraction = (double) diff_s / (double) (getAnniversary(birth_tm, years + 1) - last_s) + years;
 
     return result;
 }
