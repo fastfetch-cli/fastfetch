@@ -368,6 +368,14 @@ static FFCodecType ffDetectD3d11MftEncoders(const LUID& adapterLuid, typeof(&MFC
     return encoders;
 }
 
+static FFCodecType ffDetectMftEncoders(const LUID& adapterLuid) {
+    FF_LIBRARY_LOAD(mfplat, FF_CODEC_TYPE_NONE, "mfplat" FF_LIBRARY_EXTENSION, 1)
+    FF_LIBRARY_LOAD_SYMBOL(mfplat, MFCreateAttributes, FF_CODEC_TYPE_NONE)
+    FF_LIBRARY_LOAD_SYMBOL(mfplat, MFTEnum2, FF_CODEC_TYPE_NONE)
+
+    return ffDetectD3d11MftEncoders(adapterLuid, ffMFCreateAttributes, ffMFTEnum2);
+}
+
 static FFCodecType ffCodecEncoderToType(D3D12_VIDEO_ENCODER_CODEC codec) {
     switch (codec) {
         case D3D12_VIDEO_ENCODER_CODEC_H264:
@@ -540,6 +548,15 @@ const char* detectD3d12va(FFCodecOptions* options, FFlist* result /*list of FFCo
             }
         }
 
+        const char* platformApi = "D3D12VA";
+        if ((options->showType & FF_CODEC_SHOW_TYPE_ENCODER) && encoders == FF_CODEC_TYPE_NONE) {
+            // Many GPUs have hardware encoders whose drivers don't support D3D12 video encoding
+            encoders = ffDetectMftEncoders(desc.AdapterLuid);
+            if (encoders != FF_CODEC_TYPE_NONE) {
+                platformApi = "D3D12VA+MFT";
+            }
+        }
+
         if (decoders == FF_CODEC_TYPE_NONE && encoders == FF_CODEC_TYPE_NONE) {
             return;
         }
@@ -548,7 +565,7 @@ const char* detectD3d12va(FFCodecOptions* options, FFlist* result /*list of FFCo
         ffStrbufInitWS(&gpuResult->gpu, desc.Description);
         gpuResult->decoders = decoders;
         gpuResult->encoders = encoders;
-        gpuResult->platformApi = "D3D12VA";
+        gpuResult->platformApi = platformApi;
     });
 
     if (result->length == resultLengthBefore) {
