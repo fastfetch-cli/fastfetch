@@ -144,6 +144,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
         output.chars[output.length - 1] = '\n';
         ffStrbufWriteTo(&output, stdout);
     } else {
+        // Always insert new package counts in alphabetical order; numeric FF_ARG indices are not guaranteed stable across releases.
         FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(Packages),
             0,
             &options->moduleArgs,
