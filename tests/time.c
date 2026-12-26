@@ -4,6 +4,16 @@
 
 #include <stdlib.h>
 
+// POSIX TZ rules work on every platform without tzdata, so DST checks are deterministic
+static void setPosixTz(const char* tz) {
+#ifdef _WIN32
+    _putenv_s("TZ", tz);
+#else
+    setenv("TZ", tz, 1);
+#endif
+    tzset();
+}
+
 // Local time, so that the results don't depend on the time zone
 static uint64_t localMs(int year, int month, int day, int hour) {
     struct tm tm = { .tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_isdst = -1 };
@@ -21,6 +31,9 @@ static void verify(uint64_t birth, uint64_t now, uint32_t years, uint32_t daysOf
 #define VERIFY(birth, now, years, daysOfYear) verify((birth), (now), (years), (daysOfYear), __LINE__)
 
 int main(void) {
+    // Set a POSIX TZ rule before the first localtime/mktime call so all cases are deterministic
+    setPosixTz("EST5EDT,M3.2.0,M11.1.0");
+
     // Unknown birth time, or birth in the future
     VERIFY(0, localMs(2025, 1, 15, 12), 0, 0);
     VERIFY(localMs(2025, 1, 15, 12), localMs(2025, 1, 15, 11), 0, 0);
@@ -44,6 +57,11 @@ int main(void) {
     VERIFY(localMs(2024, 2, 29, 12), localMs(2025, 2, 28, 13), 0, 365);
     VERIFY(localMs(2024, 2, 29, 12), localMs(2025, 3, 1, 13), 1, 0);
     VERIFY(localMs(2024, 2, 29, 12), localMs(2028, 2, 29, 13), 4, 0);
+
+    // DST start date shifts between years: the anniversary's DST status must not be inherited from birth
+    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 11), 0, 365);
+    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 10, 12), 1, 0);
+    VERIFY(localMs(2020, 3, 10, 12), localMs(2021, 3, 19, 12), 1, 8);
 
     // Success
     puts("\e[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
