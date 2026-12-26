@@ -55,6 +55,7 @@ Bugfixes:
 * Fixed the JSON schema offering `general.escapeBedrock`, which was removed and makes fastfetch reject the config, and the help listing the removed `--wmi-timeout` option. (General)
 * Fixed outdated defaults of `display.disableLinewrap`, `display.hideCursor` and `disk.showReadOnly` in the JSON schema, and of `--disable-linewrap`, `--fraction-ndigits` and `--temp-ndigits` in the help. (General / Disk)
 * Fixed `showType: "ipv6"` finding no DNS servers when `/etc/resolv.conf` only lists the local stub of `systemd-resolved` or NetworkManager. (DNS, Linux)
+* Fixed GPUs being listed more than once when a virtual display is installed. (Codec, Windows)
 
 Logos:
 * Added Fedora Aurora

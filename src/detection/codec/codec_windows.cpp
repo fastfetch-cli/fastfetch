@@ -5,6 +5,7 @@ extern "C" {
 #include "common/windows/com.h"
 #include "common/windows/unicode.h"
 #include "common/windows/nt.h"
+#include "detection/gpu/d3dkmthk.h"
 }
 
 #include <d3d11.h>
@@ -380,6 +381,29 @@ static FFCodecType ffCodecEncoderToType(D3D12_VIDEO_ENCODER_CODEC codec) {
     }
 }
 
+// Virtual displays (IddCx drivers) are enumerated as separate DXGI adapters which report the name and the capabilities of the GPU that renders for them
+static bool ffIsIndirectDisplayAdapter(const LUID& adapterLuid) {
+    D3DKMT_OPENADAPTERFROMLUID openAdapter = {};
+    openAdapter.AdapterLuid = adapterLuid;
+    if (!NT_SUCCESS(D3DKMTOpenAdapterFromLuid(&openAdapter))) {
+        return false;
+    }
+
+    D3DKMT_ADAPTERTYPE adapterType = {};
+    D3DKMT_QUERYADAPTERINFO queryInfo = {
+        .hAdapter = openAdapter.hAdapter,
+        .Type = KMTQAITYPE_ADAPTERTYPE,
+        .pPrivateDriverData = &adapterType,
+        .PrivateDriverDataSize = sizeof(adapterType),
+    };
+    NTSTATUS status = D3DKMTQueryAdapterInfo(&queryInfo);
+
+    D3DKMT_CLOSEADAPTER closeAdapter = { .hAdapter = openAdapter.hAdapter };
+    (void) D3DKMTCloseAdapter(&closeAdapter);
+
+    return NT_SUCCESS(status) && adapterType.IndirectDisplayDevice;
+}
+
 template <typename Func>
 static void ffEnumHardwareAdapters(IDXGIFactory1* factory, Func&& onAdapter) {
     for (UINT adapterIndex = 0;; ++adapterIndex) {
@@ -397,6 +421,10 @@ static void ffEnumHardwareAdapters(IDXGIFactory1* factory, Func&& onAdapter) {
             continue;
         }
         if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) {
+            continue;
+        }
+        if (ffIsIndirectDisplayAdapter(desc.AdapterLuid)) {
+            FF_DEBUG("Skipping indirect display adapter #%u", adapterIndex);
             continue;
         }
 
