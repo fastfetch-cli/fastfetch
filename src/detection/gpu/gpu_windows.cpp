@@ -72,7 +72,7 @@ extern "C" const char* ffGPUDetectTypeWithDXCore(LUID adapterLuid, FFGPUResult* 
 
 #else
 
-    #include <windows.h>
+    #include <ntdef.h>
     #warning "DXCore headers not available, GPU type detection may be less accurate"
 
 extern "C" const char* ffGPUDetectTypeWithDXCore(LUID adapterLuid, FFGPUResult* gpu) {
