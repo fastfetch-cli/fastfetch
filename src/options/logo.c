@@ -390,8 +390,8 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             if (yyjson_is_null(val)) {
                 options->width = 0;
             } else {
-                uint32_t value = (uint32_t) yyjson_get_uint(val);
-                if (value == 0) {
+                uint32_t value;
+                if (!ffJsonConfigParseUInt32(val, &value, UINT32_MAX) || value == 0) {
                     return "Logo width must be a positive integer";
                 }
                 options->width = value;
@@ -401,8 +401,8 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             if (yyjson_is_null(val)) {
                 options->height = 0;
             } else {
-                uint32_t value = (uint32_t) yyjson_get_uint(val);
-                if (value == 0) {
+                uint32_t value;
+                if (!ffJsonConfigParseUInt32(val, &value, UINT32_MAX) || value == 0) {
                     return "Logo height must be a positive integer";
                 }
                 options->height = value;
@@ -413,12 +413,11 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
                 return "Logo padding must be an object";
             }
 
-#define FF_PARSE_PADDING_POSITON(pos, paddingPos)                   \
-    yyjson_val* pos = yyjson_obj_get(val, #pos);                    \
-    if (pos) {                                                      \
-        if (!yyjson_is_uint(pos))                                   \
-            return "Logo padding values must be positive integers"; \
-        options->paddingPos = (uint32_t) yyjson_get_uint(pos);      \
+#define FF_PARSE_PADDING_POSITON(pos, paddingPos)                            \
+    yyjson_val* pos = yyjson_obj_get(val, #pos);                             \
+    if (pos) {                                                               \
+        if (!ffJsonConfigParseUInt32(pos, &options->paddingPos, UINT32_MAX)) \
+            return "Logo padding values must be positive integers";          \
     }
             FF_PARSE_PADDING_POSITON(left, paddingLeft);
             FF_PARSE_PADDING_POSITON(top, paddingTop);
@@ -461,10 +460,9 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             options->position = (FFLogoPosition) value;
             continue;
         } else if (unsafe_yyjson_equals_str(key, "animationFrame")) {
-            if (!yyjson_is_int(val)) {
-                return "Property 'logo.animationFrame' must be an integer";
+            if (!ffJsonConfigParseInt32(val, &options->animationFrame)) {
+                return "Property 'logo.animationFrame' must be a 32-bit integer";
             }
-            options->animationFrame = (int32_t) yyjson_get_sint(val);
             continue;
         } else if (unsafe_yyjson_equals_str(key, "spin")) {
             if (!yyjson_is_obj(val)) {
