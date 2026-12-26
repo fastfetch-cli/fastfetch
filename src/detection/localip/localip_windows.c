@@ -314,7 +314,7 @@ static void appendIpv6(FFLocalIpResult* item, const MIB_UNICASTIPADDRESS_ROW* if
     const SOCKADDR_IN6* ipv6 = &ifa->Address.Ipv6;
 
     [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV6_STRLEN];
-    FF_DEBUG("Adding IPv6 address: %s for interface %s", ffNetworkingFormatIpv6(&ipv6->sin6_addr, addressBuffer), item->name.chars);
+    FF_DEBUG("Adding IPv6 address: %.*s for interface %s", (int) ffNetworkingFormatIpv6(&ipv6->sin6_addr, addressBuffer), addressBuffer, item->name.chars);
 
     FFLocalIpIpv6Addr* addr = FF_LIST_ADD(FFLocalIpIpv6Addr, item->ipv6);
     addr->in = ipv6->sin6_addr;
@@ -499,7 +499,7 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
 
                 SOCKADDR_IN* ipv4 = &ifa->Address.Ipv4;
                 [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV4_STRLEN];
-                FF_DEBUG("Adding IPv4 address: %s (isDefaultRoute=%s)", ffNetworkingFormatIpv4(&ipv4->sin_addr, addressBuffer), isDefaultRouteV4 ? "true" : "false");
+                FF_DEBUG("Adding IPv4 address: %.*s (isDefaultRoute=%s)", (int) ffNetworkingFormatIpv4(&ipv4->sin_addr, addressBuffer), addressBuffer, isDefaultRouteV4 ? "true" : "false");
 
                 FFLocalIpIpv4Addr* addr = FF_LIST_ADD(FFLocalIpIpv4Addr, item->ipv4);
                 addr->in = ipv4->sin_addr;

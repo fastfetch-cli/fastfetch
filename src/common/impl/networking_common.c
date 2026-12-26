@@ -227,24 +227,28 @@ bool ffNetworkingDecodeChunked(FFstrbuf* buffer, uint32_t* headerEnd) {
     return true;
 }
 
-const char* ffNetworkingFormatIpv4(const IN_ADDR* addr, char* buffer) {
+uint32_t ffNetworkingFormatIpv4(const IN_ADDR* addr, char* buffer) {
 #ifdef _WIN32
-    RtlIpv4AddressToStringA(addr, buffer);
+    char* end = RtlIpv4AddressToStringA(addr, buffer);
+    return end ? (uint32_t) (end - buffer) : 0;
 #else
     if (!inet_ntop(AF_INET, addr, buffer, FF_NETWORKING_IPV4_STRLEN)) {
         buffer[0] = '\0';
+        return 0;
     }
+    return (uint32_t) strlen(buffer);
 #endif
-    return buffer;
 }
 
-const char* ffNetworkingFormatIpv6(const IN6_ADDR* addr, char* buffer) {
+uint32_t ffNetworkingFormatIpv6(const IN6_ADDR* addr, char* buffer) {
 #ifdef _WIN32
-    RtlIpv6AddressToStringA(addr, buffer);
+    char* end = RtlIpv6AddressToStringA(addr, buffer);
+    return end ? (uint32_t) (end - buffer) : 0;
 #else
     if (!inet_ntop(AF_INET6, addr, buffer, FF_NETWORKING_IPV6_STRLEN)) {
         buffer[0] = '\0';
+        return 0;
     }
+    return (uint32_t) strlen(buffer);
 #endif
-    return buffer;
 }

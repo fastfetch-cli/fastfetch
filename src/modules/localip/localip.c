@@ -17,38 +17,11 @@ static void appendPrefixLen(const FFLocalIpOptions* options, FFstrbuf* buffer, i
     }
 }
 
-static void joinIpv4(const FFLocalIpOptions* options, const FFlist* list, FFstrbuf* buffer) {
-    ffStrbufClear(buffer);
-    FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, *list) {
-        if (buffer->length) {
-            ffStrbufAppendC(buffer, ',');
-        }
-        char str[FF_NETWORKING_IPV4_STRLEN];
-        ffStrbufAppendS(buffer, ffNetworkingFormatIpv4(&addr->in, str));
-        appendPrefixLen(options, buffer, addr->prefixLen);
+static void destroyStringList(FFlist* list) {
+    FF_LIST_FOR_EACH (FFstrbuf, str, *list) {
+        ffStrbufDestroy(str);
     }
-}
-
-static void joinIpv6(const FFLocalIpOptions* options, const FFlist* list, FFstrbuf* buffer) {
-    ffStrbufClear(buffer);
-    FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, *list) {
-        if (buffer->length) {
-            ffStrbufAppendC(buffer, ',');
-        }
-        char str[FF_NETWORKING_IPV6_STRLEN];
-        ffStrbufAppendS(buffer, ffNetworkingFormatIpv6(&addr->in, str));
-        appendPrefixLen(options, buffer, addr->prefixLen);
-    }
-}
-
-static void joinFlags(const FFlist* list, FFstrbuf* buffer) {
-    ffStrbufClear(buffer);
-    FF_LIST_FOR_EACH (FFstrbuf, flag, *list) {
-        if (buffer->length) {
-            ffStrbufAppendC(buffer, ',');
-        }
-        ffStrbufAppend(buffer, flag);
-    }
+    ffListDestroy(list);
 }
 
 static const char* ipv4TypeName(FFLocalIpIpv4Type type) {
@@ -128,9 +101,23 @@ static void appendSpeed(FFLocalIpResult* ip, FFstrbuf* strbuf) {
 
 static void printIp(const FFLocalIpOptions* options, FFLocalIpResult* ip, bool markDefaultRoute, FFstrbuf* buffer) {
     FF_STRBUF_AUTO_DESTROY ipv4 = ffStrbufCreate();
+    FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, ip->ipv4) {
+        if (ipv4.length) {
+            ffStrbufAppendC(&ipv4, ',');
+        }
+        char str[FF_NETWORKING_IPV4_STRLEN];
+        ffStrbufAppendNS(&ipv4, ffNetworkingFormatIpv4(&addr->in, str), str);
+        appendPrefixLen(options, &ipv4, addr->prefixLen);
+    }
     FF_STRBUF_AUTO_DESTROY ipv6 = ffStrbufCreate();
-    joinIpv4(options, &ip->ipv4, &ipv4);
-    joinIpv6(options, &ip->ipv6, &ipv6);
+    FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, ip->ipv6) {
+        if (ipv6.length) {
+            ffStrbufAppendC(&ipv6, ',');
+        }
+        char str[FF_NETWORKING_IPV6_STRLEN];
+        ffStrbufAppendNS(&ipv6, ffNetworkingFormatIpv6(&addr->in, str), str);
+        appendPrefixLen(options, &ipv6, addr->prefixLen);
+    }
 
     if (ipv4.length) {
         ffStrbufAppend(buffer, &ipv4);
@@ -171,7 +158,12 @@ static void printIp(const FFLocalIpOptions* options, FFLocalIpResult* ip, bool m
     }
     if (ip->flags.length) {
         FF_STRBUF_AUTO_DESTROY flags = ffStrbufCreate();
-        joinFlags(&ip->flags, &flags);
+        FF_LIST_FOR_EACH (FFstrbuf, entry, ip->flags) {
+            if (flags.length) {
+                ffStrbufAppendC(&flags, ',');
+            }
+            ffStrbufAppend(&flags, entry);
+        }
         bool flag = buffer->length > 0;
         if (flag) {
             ffStrbufAppendS(buffer, " <");
@@ -207,9 +199,6 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
     // `{is-default-route}` reports the address families the interface carries the default route for
     // ("ipv4", "ipv6" or "ipv4,ipv6") instead of exposing the internal bit field as a number.
     FF_STRBUF_AUTO_DESTROY defaultRoute = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY ipv4Str = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY ipv6Str = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY flagsStr = ffStrbufCreate();
 
     if (options->showType & FF_LOCALIP_TYPE_COMPACT_BIT) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(LocalIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
@@ -236,9 +225,20 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                 if (ip->speed > 0) {
                     appendSpeed(ip, &buffer);
                 }
-                joinIpv4(options, &ip->ipv4, &ipv4Str);
-                joinIpv6(options, &ip->ipv6, &ipv6Str);
-                joinFlags(&ip->flags, &flagsStr);
+                [[gnu::cleanup(destroyStringList)]] FFlist ipv4List = ffListCreate();
+                FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, ip->ipv4) {
+                    FFstrbuf* str = FF_LIST_ADD(FFstrbuf, ipv4List);
+                    ffStrbufInitA(str, FF_NETWORKING_IPV4_STRLEN);
+                    str->length = ffNetworkingFormatIpv4(&addr->in, str->chars);
+                    appendPrefixLen(options, str, addr->prefixLen);
+                }
+                [[gnu::cleanup(destroyStringList)]] FFlist ipv6List = ffListCreate();
+                FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, ip->ipv6) {
+                    FFstrbuf* str = FF_LIST_ADD(FFstrbuf, ipv6List);
+                    ffStrbufInitA(str, FF_NETWORKING_IPV6_STRLEN);
+                    str->length = ffNetworkingFormatIpv6(&addr->in, str->chars);
+                    appendPrefixLen(options, str, addr->prefixLen);
+                }
                 ffStrbufClear(&defaultRoute);
                 if (ip->defaultRoute & FF_LOCALIP_TYPE_IPV4_BIT) {
                     ffStrbufAppendS(&defaultRoute, "ipv4");
@@ -250,14 +250,14 @@ bool ffPrintLocalIp(FFLocalIpOptions* options) {
                     ffStrbufAppendS(&defaultRoute, "ipv6");
                 }
                 FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]){
-                                                                                                             FF_ARG(ipv4Str, "ipv4"),
-                                                                                                             FF_ARG(ipv6Str, "ipv6"),
+                                                                                                             FF_ARG(ipv4List, "ipv4"),
+                                                                                                             FF_ARG(ipv6List, "ipv6"),
                                                                                                              FF_ARG(ip->mac, "mac"),
                                                                                                              FF_ARG(ip->name, "ifname"),
                                                                                                              FF_ARG(defaultRoute, "is-default-route"),
                                                                                                              FF_ARG(ip->mtu, "mtu"),
                                                                                                              FF_ARG(buffer, "speed"),
-                                                                                                             FF_ARG(flagsStr, "flags"),
+                                                                                                             FF_ARG(ip->flags, "flags"),
                                                                                                          }));
             }
             ++index;
@@ -485,7 +485,7 @@ bool ffGenerateLocalIpJsonResult([[maybe_unused]] FFLocalIpOptions* options, yyj
             FF_LIST_FOR_EACH (FFLocalIpIpv4Addr, addr, ip->ipv4) {
                 yyjson_mut_val* entry = yyjson_mut_arr_add_obj(doc, ipv4);
                 char str[FF_NETWORKING_IPV4_STRLEN];
-                yyjson_mut_obj_add_strcpy(doc, entry, "addr", ffNetworkingFormatIpv4(&addr->in, str));
+                yyjson_mut_obj_add_strncpy(doc, entry, "addr", str, ffNetworkingFormatIpv4(&addr->in, str));
                 if (options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) {
                     yyjson_mut_obj_add_int(doc, entry, "prefixLen", addr->prefixLen);
                 }
@@ -498,7 +498,7 @@ bool ffGenerateLocalIpJsonResult([[maybe_unused]] FFLocalIpOptions* options, yyj
             FF_LIST_FOR_EACH (FFLocalIpIpv6Addr, addr, ip->ipv6) {
                 yyjson_mut_val* entry = yyjson_mut_arr_add_obj(doc, ipv6);
                 char str[FF_NETWORKING_IPV6_STRLEN];
-                yyjson_mut_obj_add_strcpy(doc, entry, "addr", ffNetworkingFormatIpv6(&addr->in, str));
+                yyjson_mut_obj_add_strncpy(doc, entry, "addr", str, ffNetworkingFormatIpv6(&addr->in, str));
                 if (options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) {
                     yyjson_mut_obj_add_int(doc, entry, "prefixLen", addr->prefixLen);
                 }

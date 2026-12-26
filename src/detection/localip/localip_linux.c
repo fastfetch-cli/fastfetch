@@ -314,7 +314,7 @@ static void appendIpv4(FFlist* list, const struct ifaddrs* ifa) {
     struct sockaddr_in* ipv4 = (struct sockaddr_in*) ifa->ifa_addr;
 
     [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV4_STRLEN];
-    FF_DEBUG("Adding IPv4 address %s for interface %s", ffNetworkingFormatIpv4(&ipv4->sin_addr, addressBuffer), ifa->ifa_name);
+    FF_DEBUG("Adding IPv4 address %.*s for interface %s", (int) ffNetworkingFormatIpv4(&ipv4->sin_addr, addressBuffer), addressBuffer, ifa->ifa_name);
 
     FFLocalIpIpv4Addr* addr = FF_LIST_ADD(FFLocalIpIpv4Addr, *list);
     addr->in = ipv4->sin_addr;
@@ -335,7 +335,7 @@ static void appendIpv6(FFlist* list, const struct ifaddrs* ifa, FFLocalIpIpv6Typ
 #endif
 
     [[maybe_unused]] char addressBuffer[FF_NETWORKING_IPV6_STRLEN];
-    FF_DEBUG("Adding IPv6 address %s for interface %s", ffNetworkingFormatIpv6(&address, addressBuffer), ifa->ifa_name);
+    FF_DEBUG("Adding IPv6 address %.*s for interface %s", (int) ffNetworkingFormatIpv6(&address, addressBuffer), addressBuffer, ifa->ifa_name);
 
     FFLocalIpIpv6Addr* addr = FF_LIST_ADD(FFLocalIpIpv6Addr, *list);
     addr->in = address;
