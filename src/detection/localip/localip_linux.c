@@ -162,20 +162,32 @@ static FFLocalIpIpv6Type getIpv6Type(struct ifaddrs* ifa) {
         result |= FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT;
     }
     #endif
-    if (ifr6.ifr_ifru.ifru_flags6 & (IN6_IFF_DEPRECATED | IN6_IFF_TEMPORARY)) {
-        result |= FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT;
+    if (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_DEPRECATED) {
+        result |= FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT;
     }
-    if (ifr6.ifr_ifru.ifru_flags6 & (IN6_IFF_TENTATIVE | IN6_IFF_DUPLICATED
-    #ifdef IN6_IFF_ANYCAST
-                                        | IN6_IFF_ANYCAST
+    if (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_TEMPORARY) {
+        result |= FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT;
+    }
+    #ifdef IN6_IFF_OPTIMISTIC
+    if (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_OPTIMISTIC) {
+        result |= FF_LOCALIP_IPV6_TYPE_OPTIMISTIC_BIT;
+    }
     #endif
     #ifdef IN6_IFF_DETACHED
-                                        | IN6_IFF_DETACHED
+    if (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_DETACHED) {
+        result |= FF_LOCALIP_IPV6_TYPE_DETACHED_BIT;
+    }
     #endif
+    if (((ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_TENTATIVE)
     #ifdef IN6_IFF_OPTIMISTIC
-                                        | IN6_IFF_OPTIMISTIC
+         && !(ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_OPTIMISTIC)
     #endif
-                                        )) {
+         )
+        || (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_DUPLICATED)
+    #ifdef IN6_IFF_ANYCAST
+        || (ifr6.ifr_ifru.ifru_flags6 & IN6_IFF_ANYCAST)
+    #endif
+    ) {
         result |= FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT;
     }
     return result;
@@ -211,10 +223,16 @@ static FFLocalIpIpv6Type getIpv6Type(struct ifaddrs* ifa) {
 
     FF_LIST_FOR_EACH (FFLocalIpLinuxIpv6, entry, addresses) {
         if (ffStrEquals(ifa->ifa_name, entry->name) && memcmp(&addr->sin6_addr, &entry->addr, sizeof(entry->addr)) == 0) {
-            if (entry->flags & (IFA_F_DEPRECATED | IFA_F_TEMPORARY)) {
-                result |= FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT;
+            if (entry->flags & IFA_F_DEPRECATED) {
+                result |= FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT;
             }
-            if (entry->flags & (IFA_F_TENTATIVE | IFA_F_DADFAILED | IFA_F_OPTIMISTIC)) {
+            if (entry->flags & IFA_F_TEMPORARY) {
+                result |= FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT;
+            }
+            if (entry->flags & IFA_F_OPTIMISTIC) {
+                result |= FF_LOCALIP_IPV6_TYPE_OPTIMISTIC_BIT;
+            }
+            if (((entry->flags & IFA_F_TENTATIVE) && !(entry->flags & IFA_F_OPTIMISTIC)) || (entry->flags & IFA_F_DADFAILED)) {
                 result |= FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT;
             }
             return result;
@@ -225,16 +243,45 @@ static FFLocalIpIpv6Type getIpv6Type(struct ifaddrs* ifa) {
     if (ifa->ifa_flags & IFF_PREFERRED) {
         result |= FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT;
     }
-    if (ifa->ifa_flags & (IFF_DEPRECATED | IFF_TEMPORARY)) {
-        result |= FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT;
+    if (ifa->ifa_flags & IFF_DEPRECATED) {
+        result |= FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT;
     }
-    if (ifa->ifa_flags & IFF_DUPLICATE) {
+    if (ifa->ifa_flags & IFF_TEMPORARY) {
+        result |= FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT;
+    }
+    if ((ifa->ifa_flags & IFF_DUPLICATE)
+    #ifdef IFF_TENTATIVE
+        || ((ifa->ifa_flags & IFF_TENTATIVE)
+    #ifdef IFF_OPTIMISTIC
+            && !(ifa->ifa_flags & IFF_OPTIMISTIC)
+    #endif
+        )
+    #endif
+    ) {
         result |= FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT;
     }
     return result;
 #else
     return result;
 #endif
+}
+
+// Ranks usable (non-UNUSABLE) addresses; higher is preferred. All non-fallback addresses
+// rank above fallback ones so deprecated/temporary addresses stay a fallback.
+static int ipv6Rank(FFLocalIpIpv6Type type) {
+    if (type & FF_LOCALIP_IPV6_TYPE_FALLBACK_MASK) {
+        return type & FF_LOCALIP_IPV6_TYPE_GUA_BIT ? 4
+            : type & FF_LOCALIP_IPV6_TYPE_ULA_BIT  ? 3
+            : type & FF_LOCALIP_IPV6_TYPE_LLA_BIT  ? 2
+                                                 : 1;
+    }
+    if (type & FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT) {
+        return 9;
+    }
+    return type & FF_LOCALIP_IPV6_TYPE_GUA_BIT ? 8
+        : type & FF_LOCALIP_IPV6_TYPE_ULA_BIT  ? 7
+        : type & FF_LOCALIP_IPV6_TYPE_LLA_BIT  ? 6
+                                             : 5;
 }
 
 typedef struct {
@@ -501,61 +548,32 @@ const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
                 }
             }
 
-            if (options->ipv6Type == FF_LOCALIP_IPV6_TYPE_AUTO) {
-                if (!(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT)) {
-                    struct ifaddrs* selected = nullptr;
-                    int bestRank = -1;
-
-                    FF_LIST_FOR_EACH (struct ifaddrs*, pifa, adapter->ipv6) {
-                        FFLocalIpIpv6Type type = getIpv6Type(*pifa);
-                        if (type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT) {
-                            continue;
-                        }
-                        bool secondary = (type & FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT) != 0;
-                        int rank = type & FF_LOCALIP_IPV6_TYPE_GUA_BIT ? (secondary ? 3 : 5)
-                            : type & FF_LOCALIP_IPV6_TYPE_ULA_BIT      ? (secondary ? 2 : 4)
-                                                                      : 1;
-                        if ((type & FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT) && !secondary) {
-                            rank = 6;
-                        }
-                        if (rank > bestRank) {
-                            selected = *pifa;
-                            bestRank = rank;
-                        }
-                    }
-
-                    if (selected) {
-                        appendIpv6(options, &item->ipv6, selected);
-                    } else {
-                        FF_DEBUG("No usable IPv6 address for interface %s", adapter->mac->ifa_name);
-                    }
-                } else {
-                    FF_DEBUG("Adding all IPv6 addresses for interface %s", adapter->mac->ifa_name);
-                    FF_LIST_FOR_EACH (struct ifaddrs*, pifa, adapter->ipv6) {
-                        appendIpv6(options, &item->ipv6, *pifa);
-                    }
+            if (options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) {
+                FF_DEBUG("Adding all IPv6 addresses for interface %s", adapter->mac->ifa_name);
+                FF_LIST_FOR_EACH (struct ifaddrs*, pifa, adapter->ipv6) {
+                    appendIpv6(options, &item->ipv6, *pifa);
                 }
             } else {
-                struct ifaddrs* secondary = nullptr;
+                struct ifaddrs* selected = nullptr;
+                int bestRank = -1;
+
                 FF_LIST_FOR_EACH (struct ifaddrs*, pifa, adapter->ipv6) {
                     FFLocalIpIpv6Type type = getIpv6Type(*pifa);
-                    if (!(type & options->ipv6Type)) {
+                    // AUTO is 0xFFFF, so this scope filter also passes everything in AUTO mode
+                    if (!(type & options->ipv6Type) || (type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT)) {
                         continue;
                     }
-                    if (options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT) {
-                        appendIpv6(options, &item->ipv6, *pifa);
-                    } else if (!(type & FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT)) {
-                        if (!(type & FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT)) {
-                            appendIpv6(options, &item->ipv6, *pifa);
-                            secondary = nullptr;
-                            break;
-                        } else if (!secondary) {
-                            secondary = *pifa;
-                        }
+                    int rank = ipv6Rank(type);
+                    if (rank > bestRank) {
+                        selected = *pifa;
+                        bestRank = rank;
                     }
                 }
-                if (secondary) {
-                    appendIpv6(options, &item->ipv6, secondary);
+
+                if (selected) {
+                    appendIpv6(options, &item->ipv6, selected);
+                } else {
+                    FF_DEBUG("No usable IPv6 address for interface %s", adapter->mac->ifa_name);
                 }
             }
         }

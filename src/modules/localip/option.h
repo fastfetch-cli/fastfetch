@@ -3,7 +3,7 @@
 #include "common/option.h"
 
 typedef enum FFLocalIpType: uint16_t {
-    FF_LOCALIP_TYPE_NONE,
+    FF_LOCALIP_TYPE_NONE = 0,
     FF_LOCALIP_TYPE_LOOP_BIT = 1 << 0,
     FF_LOCALIP_TYPE_IPV4_BIT = 1 << 1,
     FF_LOCALIP_TYPE_IPV6_BIT = 1 << 2,
@@ -19,19 +19,29 @@ typedef enum FFLocalIpType: uint16_t {
 } FFLocalIpType;
 static_assert(sizeof(FFLocalIpType) == sizeof(uint16_t), "");
 
-typedef enum FFLocalIpIpv6Type: uint8_t {
-    FF_LOCALIP_IPV6_TYPE_NONE = 0b00000000,
-    FF_LOCALIP_IPV6_TYPE_GUA_BIT = 0b00000001,
-    FF_LOCALIP_IPV6_TYPE_ULA_BIT = 0b00000010,
-    FF_LOCALIP_IPV6_TYPE_LLA_BIT = 0b00000100,
-    FF_LOCALIP_IPV6_TYPE_UNKNOWN_BIT = 0b00001000,   // IPv4-mapped, loopback, etc.
-    FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT = 0b00100000, // Tentative, duplicated, etc.
-    FF_LOCALIP_IPV6_TYPE_SECONDARY_BIT = 0b01000000, // Temporary or deprecated.
-    FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT = 0b10000000, // PREFER_SOURCE (manually set)
-    FF_LOCALIP_IPV6_TYPE_TYPE_MASK = 0b00011111,
-    FF_LOCALIP_IPV6_TYPE_AUTO = 0b11111111, // Used for detect option
+typedef enum FFLocalIpIpv6Type: uint16_t {
+    // Address scope; exactly one bit is set for any address, TYPE_MASK is their union
+    FF_LOCALIP_IPV6_TYPE_NONE = 0,
+    FF_LOCALIP_IPV6_TYPE_GUA_BIT = 1 << 0,
+    FF_LOCALIP_IPV6_TYPE_ULA_BIT = 1 << 1,
+    FF_LOCALIP_IPV6_TYPE_LLA_BIT = 1 << 2,
+    FF_LOCALIP_IPV6_TYPE_UNKNOWN_BIT = 1 << 3, // IPv4-mapped, loopback, etc.
+    FF_LOCALIP_IPV6_TYPE_TYPE_MASK = 0x000F,
+
+    // Orthogonal state flags with identical meanings on all platforms. A flag is left unset
+    // when the OS does not report that state or when querying the state failed.
+    FF_LOCALIP_IPV6_TYPE_PREFERRED_BIT = 1 << 4, // Explicitly marked preferred source address (e.g. IN6_IFF_PREFER_SOURCE)
+    FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT = 1 << 5, // Preferred lifetime expired; avoid for new connections
+    FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT = 1 << 6, // Privacy temporary or random-suffix address
+    FF_LOCALIP_IPV6_TYPE_OPTIMISTIC_BIT = 1 << 7, // Optimistic DAD (RFC 4429): usable as a source, lower priority than normal
+    FF_LOCALIP_IPV6_TYPE_DETACHED_BIT = 1 << 8, // Link-layer detach state reported by the OS
+    FF_LOCALIP_IPV6_TYPE_UNUSABLE_BIT = 1 << 9, // Cannot be used as a source now: failed/duplicate DAD, non-optimistic tentative DAD, or anycast
+
+    // Fallback states: usable candidates that are only used when no non-fallback address exists
+    FF_LOCALIP_IPV6_TYPE_FALLBACK_MASK = FF_LOCALIP_IPV6_TYPE_DEPRECATED_BIT | FF_LOCALIP_IPV6_TYPE_TEMPORARY_BIT | FF_LOCALIP_IPV6_TYPE_OPTIMISTIC_BIT | FF_LOCALIP_IPV6_TYPE_DETACHED_BIT,
+    FF_LOCALIP_IPV6_TYPE_AUTO = 0xFFFF, // Option value for automatic selection, not a flag mask
 } FFLocalIpIpv6Type;
-static_assert(sizeof(FFLocalIpIpv6Type) == sizeof(uint8_t), "");
+static_assert(sizeof(FFLocalIpIpv6Type) == sizeof(uint16_t), "");
 
 typedef struct FFLocalIpOptions {
     FFModuleArgs moduleArgs;
