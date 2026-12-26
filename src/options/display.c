@@ -397,7 +397,11 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
 
             yyjson_val* width = yyjson_obj_get(val, "width");
             if (width) {
-                options->percentWidth = (uint8_t) yyjson_get_uint(width);
+                uint32_t num;
+                if (!ffJsonConfigParseUInt32(width, &num, UINT8_MAX)) {
+                    return "display.percent.width must be an integer between 0 and 255";
+                }
+                options->percentWidth = (uint8_t) num;
             }
         } else if (unsafe_yyjson_equals_str(key, "bar")) {
             if (yyjson_is_obj(val)) {
@@ -509,7 +513,11 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
 
                 yyjson_val* width = yyjson_obj_get(val, "width");
                 if (width) {
-                    options->barWidth = (uint8_t) yyjson_get_uint(width);
+                    uint32_t num;
+                    if (!ffJsonConfigParseUInt32(width, &num, UINT8_MAX)) {
+                        return "display.bar.width must be an integer between 0 and 255";
+                    }
+                    options->barWidth = (uint8_t) num;
                 }
             } else {
                 return "display.bar must be an object";
@@ -558,7 +566,11 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
             if (yyjson_is_obj(val)) {
                 yyjson_val* width = yyjson_obj_get(val, "width");
                 if (width) {
-                    options->keyWidth = (uint16_t) yyjson_get_uint(width);
+                    uint32_t num;
+                    if (!ffJsonConfigParseUInt32(width, &num, UINT16_MAX)) {
+                        return "display.key.width must be an integer between 0 and 65535";
+                    }
+                    options->keyWidth = (uint16_t) num;
                 }
 
                 yyjson_val* type = yyjson_obj_get(val, "type");
@@ -573,7 +585,11 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
 
                 yyjson_val* paddingLeft = yyjson_obj_get(val, "paddingLeft");
                 if (paddingLeft) {
-                    options->keyPaddingLeft = (uint16_t) yyjson_get_uint(paddingLeft);
+                    uint32_t num;
+                    if (!ffJsonConfigParseUInt32(paddingLeft, &num, UINT16_MAX)) {
+                        return "display.key.paddingLeft must be an integer between 0 and 65535";
+                    }
+                    options->keyPaddingLeft = (uint16_t) num;
                 }
 
                 yyjson_val* language = yyjson_obj_get(val, "language");
@@ -749,11 +765,21 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
     } else if (ffStrStartsWithIgnCase(key, "--key-")) {
         const char* subkey = key + strlen("--key-");
         if (ffStrEqualsIgnCase(subkey, "width")) {
-            options->keyWidth = (uint16_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > UINT16_MAX) {
+                fprintf(stderr, "Error: %s must be between 0 and 65535\n", key);
+                exit(479);
+            }
+            options->keyWidth = (uint16_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "type")) {
             options->keyType = (FFModuleKeyType) ffOptionParseEnum(key, value, (FFKeyValuePair[]) { { "none", FF_MODULE_KEY_TYPE_NONE }, { "string", FF_MODULE_KEY_TYPE_STRING }, { "icon", FF_MODULE_KEY_TYPE_ICON }, { "both", FF_MODULE_KEY_TYPE_BOTH }, { "both-0", FF_MODULE_KEY_TYPE_BOTH_0 }, { "both-1", FF_MODULE_KEY_TYPE_BOTH_1 }, { "both-2", FF_MODULE_KEY_TYPE_BOTH_2 }, { "both-3", FF_MODULE_KEY_TYPE_BOTH_3 }, { "both-4", FF_MODULE_KEY_TYPE_BOTH_4 }, {} });
         } else if (ffStrEqualsIgnCase(subkey, "padding-left")) {
-            options->keyPaddingLeft = (uint16_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > UINT16_MAX) {
+                fprintf(stderr, "Error: %s must be between 0 and 65535\n", key);
+                exit(479);
+            }
+            options->keyPaddingLeft = (uint16_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "language")) {
             FF_STRBUF_AUTO_DESTROY language = ffStrbufCreateS(value);
             options->keyLanguage = optionParseLanguageString(&language);
@@ -878,7 +904,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
                                                                                                         {},
                                                                                                     });
         } else if (ffStrEqualsIgnCase(subkey, "width")) {
-            options->percentWidth = (uint8_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > UINT8_MAX) {
+                fprintf(stderr, "Error: %s must be between 0 and 255\n", key);
+                exit(479);
+            }
+            options->percentWidth = (uint8_t) num;
         } else {
             return false;
         }
@@ -905,7 +936,12 @@ bool ffOptionsParseDisplayCommandLine(FFOptionsDisplay* options, const char* key
         } else if (ffStrEqualsIgnCase(subkey, "char-total")) {
             ffOptionParseString(key, value, &options->barCharTotal);
         } else if (ffStrEqualsIgnCase(subkey, "width")) {
-            options->barWidth = (uint8_t) ffOptionParseUInt32(key, value);
+            uint32_t num = ffOptionParseUInt32(key, value);
+            if (num > UINT8_MAX) {
+                fprintf(stderr, "Error: %s must be between 0 and 255\n", key);
+                exit(479);
+            }
+            options->barWidth = (uint8_t) num;
         } else if (ffStrEqualsIgnCase(subkey, "border-left")) {
             ffOptionParseString(key, value, &options->barBorderLeft);
         } else if (ffStrEqualsIgnCase(subkey, "border-right")) {
