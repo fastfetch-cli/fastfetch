@@ -491,6 +491,17 @@ static const FFlogo S[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_SUNSHINEOS
+    // SunshineOS
+    {
+        .names = { "SunshineOS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_SUNSHINEOS,
+        .colors = {
+            FF_COLOR_FG_RGB "250;162;21",
+            FF_COLOR_FG_RGB "252;217;32",
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_SUSE
     // Suse
     {
