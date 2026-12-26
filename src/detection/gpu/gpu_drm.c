@@ -354,8 +354,9 @@ const char* ffDrmDetectAurora(FFGPUResult* gpu, int fd) {
         }
 
         gpu->deviceId = ffGPUGeneral2Id(info.chip_id);
-        gpu->frequency = (uint32_t) (info.timestamp_freq_hz / 1000'000);
-        gpu->shared.total = info.client_memory_limit;
+        if (info.memory_limit > 0) {
+            gpu->shared.total = info.memory_limit;
+        }
 
         if (!gpu->name.length) {
             const char* variant = " Unknown";
