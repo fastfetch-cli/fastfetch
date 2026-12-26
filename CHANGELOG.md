@@ -68,6 +68,7 @@ Logos:
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
 * Added B1ackOS (#2773)
+* Added modOS (#2894)
 
 # 2.73.1
 
