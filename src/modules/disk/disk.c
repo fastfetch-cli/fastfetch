@@ -484,7 +484,7 @@ FFModuleBaseInfo ffDiskModuleInfo = {
         .uk = "Диск",
         .vi = "Ổ đĩa",
         .zh_CN = "文件系统",
-        .zh_TW = "硬碟分割",
+        .zh_TW = "檔案系統",
     },
     .initOptions = (void*) ffInitDiskOptions,
     .destroyOptions = (void*) ffDestroyDiskOptions,
