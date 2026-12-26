@@ -116,8 +116,8 @@ void ffParseBrightnessJsonObject(FFBrightnessOptions* options, yyjson_val* modul
         if (unsafe_yyjson_equals_str(key, "ddcciSleep")) {
             if (yyjson_is_null(val)) {
                 options->ddcciSleep = FF_BRIGHTNESS_DDCCI_SLEEP_SKIP;
-            } else {
-                options->ddcciSleep = (uint32_t) yyjson_get_uint(val);
+            } else if (!ffJsonConfigParseUInt32(val, &options->ddcciSleep, FF_BRIGHTNESS_DDCCI_SLEEP_SKIP - 1)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Brightness), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Property 'ddcciSleep' must be null or a non-negative integer less than 4294967295");
             }
             continue;
         }
