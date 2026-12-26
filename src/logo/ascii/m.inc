@@ -19,7 +19,7 @@ static const FFlogo M[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_MACROMAG
     // MacroMag OS
     {
-        .names = { "macromag", "MacroMag", "MacroMag OS" },
+        .names = { "macromag" },
         .lines = FASTFETCH_DATATEXT_LOGO_MACROMAG,
         .colors = {
             FF_COLOR_FG_CYAN,
