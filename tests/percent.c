@@ -6,6 +6,7 @@
 #include <float.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static FFModuleArgs module;
 
@@ -34,6 +35,26 @@ static void verifyBar(double percent, FFPercentageModuleConfig config, const cha
 }
 
 #define VERIFY_BAR(percent, config, expected) verifyBar((percent), (config), (expected), __LINE__)
+
+static void verifyParseType(const char* json, const char* expectedError, FFPercentageTypeFlags expected, int lineNo) {
+    yyjson_doc* doc = yyjson_read(json, strlen(json), 0);
+    if (!doc) {
+        fprintf(stderr, FASTFETCH_TEXT_MODIFIER_ERROR "[%d] invalid JSON for percent.type test: %s\n" FASTFETCH_TEXT_MODIFIER_RESET, lineNo, json);
+        exit(1);
+    }
+
+    FFPercentageTypeFlags result = FF_PERCENTAGE_TYPE_NONE;
+    const char* error = ffPercentParseTypeJsonConfig(yyjson_doc_get_root(doc), &result);
+    yyjson_doc_free(doc);
+
+    const bool ok = expectedError ? error && strcmp(error, expectedError) == 0 : !error && result == expected;
+    if (!ok) {
+        fprintf(stderr, FASTFETCH_TEXT_MODIFIER_ERROR "[%d] ffPercentParseTypeJsonConfig(%s): expected %s, got error \"%s\" and type %u\n" FASTFETCH_TEXT_MODIFIER_RESET, lineNo, json, expectedError ? expectedError : "success", error ? error : "(none)", (unsigned) result);
+        exit(1);
+    }
+}
+
+#define VERIFY_TYPE(json, expectedError, expected) verifyParseType((json), (expectedError), (expected), __LINE__)
 
 int main(void) {
     // Use the real defaults rather than a hand built config, so a changed default is caught here too
@@ -241,6 +262,24 @@ int main(void) {
         VERIFY_BAR(49, inverted, "\e[31m■■--\e[m");
         VERIFY_BAR(50, inverted, "\e[33m■■--\e[m");
         VERIFY_BAR(80, inverted, "\e[32m■■■-\e[m");
+    }
+
+    // Numeric percent.type values are limited to the 8-bit flag range; the array form is unchanged
+    {
+        const char* rangeError = "Error: usage: percent.type must be an integer between 0 and 255";
+        VERIFY_TYPE("0", nullptr, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("1", nullptr, FF_PERCENTAGE_TYPE_NUM_BIT);
+        VERIFY_TYPE("9", nullptr, FF_PERCENTAGE_TYPE_NUM_BIT | FF_PERCENTAGE_TYPE_NUM_COLOR_BIT);
+        VERIFY_TYPE("255", nullptr, (FFPercentageTypeFlags) 255);
+        VERIFY_TYPE("256", rangeError, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("260", rangeError, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("4294967296", rangeError, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("18446744073709551615", rangeError, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("-1", rangeError, FF_PERCENTAGE_TYPE_NONE);
+        VERIFY_TYPE("[\"num\",\"num-color\"]", nullptr, FF_PERCENTAGE_TYPE_NUM_BIT | FF_PERCENTAGE_TYPE_NUM_COLOR_BIT);
+        VERIFY_TYPE("[\"bar\",\"hide-others\"]", nullptr, FF_PERCENTAGE_TYPE_BAR_BIT | FF_PERCENTAGE_TYPE_HIDE_OTHERS_BIT);
+        VERIFY_TYPE("[\"bar-monochrome\"]", nullptr, FF_PERCENTAGE_TYPE_BAR_MONOCHROME_BIT);
+        VERIFY_TYPE("[\"unknown\"]", "Error: percent.type: unknown flag string", FF_PERCENTAGE_TYPE_NONE);
     }
 
     ffOptionDestroyModuleArg(&module);
