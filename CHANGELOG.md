@@ -11,6 +11,7 @@ Features:
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
 * Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
+* Added the `DotfileManager` module, printing the detected dotfile manager (chezmoi, yadm, or a bare Git repository). (DotfileManager)
 
 Bugfixes:
 * Fixed CPU usage missing logical CPUs when the CPU lines in `/proc/stat` exceed 32 KiB. (#2909, CPUUsage, Linux)

@@ -118,6 +118,7 @@
         "version",
         "logo",
         "break",
-        "colors"
+        "colors",
+        "dotfilemanager"
     ]
 }

@@ -116,6 +116,7 @@
         "top",
         "version",
         "break",
-        "colors"
+        "colors",
+        "dotfilemanager"
     ]
 }

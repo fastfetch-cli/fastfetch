@@ -627,6 +627,7 @@ set(LIBFASTFETCH_SRC
     src/detection/diskio/diskio.c
     src/detection/displayserver/displayserver.c
     src/detection/editor/editor.c
+    src/detection/dotfilemanager/dotfilemanager.c
     src/detection/font/font.c
     src/detection/gpu/gpu.c
     src/detection/host/host_mac.c
