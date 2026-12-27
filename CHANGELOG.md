@@ -1,6 +1,7 @@
 # Unreleased
 
 Changes:
+* Fastfetch on Windows no longer discovers configuration files in ProgramData due to security concerns. (Windows)
 * Replaced the Codec module's `useVulkan` boolean with an `api` string option supporting `auto` (default), `vulkan`, and platform-specific APIs: `va-api` / `vdpau` on Linux and other Unix platforms, `d3d12va` / `d3d11va` on Windows, `videotoolbox` on macOS, and `mediacodec` on Android. An explicit `api` disables fallback. (Codec)
 * Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "prefixLen", "type" }` objects instead of comma-joined strings. `addr` no longer carries the `/N` suffix (it is reported separately in `prefixLen` when `showPrefixLen` is enabled), `type` exposes the address scope and, for IPv6, its state flags, `flags` is now an array of strings instead of a comma-joined string, and `{ipv4}`, `{ipv6}` and `{flags}` are passed as string lists to custom `format` strings (Lua scripts receive them as tables, plain text joins them with `, `). (LocalIp)
 
@@ -9,9 +10,11 @@ Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
+* Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
 
 Bugfixes:
 * Fixed CPU usage missing logical CPUs when the CPU lines in `/proc/stat` exceed 32 KiB. (#2909, CPUUsage, Linux)
+* Fixed the Weather and PublicIp modules printing malformed UTF-8 or unintended terminal control characters from server responses. Weather still allows ANSI SGR color sequences and emoji. (Weather / PublicIp)
 * Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
 * Fixed the Codec module's legacy `useVulkan: false` option forcing Vulkan instead of the platform API, and its deprecation notice. (Codec)
 * Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)

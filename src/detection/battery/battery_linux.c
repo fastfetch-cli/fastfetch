@@ -6,7 +6,6 @@
 #include <dirent.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <string.h>
 
 // https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power
 
@@ -49,48 +48,56 @@ static int32_t getTimeRemaining(int dfd) {
     return result;
 }
 
-static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFlist* results, bool* acConnected) {
+static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFlist* results, FFBatteryStatus* connectedTypes) {
     FF_STRBUF_AUTO_DESTROY tmpBuffer = ffStrbufCreate();
 
     {
         char present = '\0';
         if (ffReadFileDataRelative(dfd, "present", 1, &present) && present == '0') {
-            FF_DEBUG("Battery \"%s\": Not present", id);
+            FF_DEBUG("Power supply \"%s\": Not present", id);
             return false;
         }
-    }
-
-    // type must exist
-    if (!ffReadFileBufferRelative(dfd, "type", &tmpBuffer)) {
-        FF_DEBUG("Battery \"%s\": No type file", id);
-        return false;
-    }
-    ffStrbufTrimRightSpace(&tmpBuffer);
-    if (ffStrbufEqualS(&tmpBuffer, "Mains")) {
-        if (*acConnected) {
-            FF_DEBUG("Battery \"%s\": Type is Mains, but AC is already connected", id);
-            return false;
-        }
-
-        char online = '\0';
-        if (ffReadFileDataRelative(dfd, "online", 1, &online) == 1 && online == '1') {
-            *acConnected = true;
-        }
-        FF_DEBUG("Battery \"%s\": Type is Mains, AC Connected: %s", id, *acConnected ? "Yes" : "No");
-        return false;
-    } else if (!ffStrbufEqualS(&tmpBuffer, "Battery")) {
-        FF_DEBUG("Battery \"%s\": Type is not Battery or Mains, but \"%s\"", id, tmpBuffer.chars);
-        return false;
     }
 
     // scope may not exist or must not be "Device"
     if (ffReadFileBufferRelative(dfd, "scope", &tmpBuffer)) {
         ffStrbufTrimRightSpace(&tmpBuffer);
 
-        FF_DEBUG("Battery \"%s\": Scope is \"%s\"", id, tmpBuffer.chars);
+        FF_DEBUG("Power supply \"%s\": Scope is \"%s\"", id, tmpBuffer.chars);
         if (ffStrbufEqualS(&tmpBuffer, "Device")) {
             return false;
         }
+    }
+
+    // type must exist
+    if (!ffReadFileBufferRelative(dfd, "type", &tmpBuffer)) {
+        FF_DEBUG("Power supply \"%s\": No type file", id);
+        return false;
+    }
+    ffStrbufTrimRightSpace(&tmpBuffer);
+
+    uint8_t supplyStatus = FF_BATTERY_STATUS_NONE;
+    if (ffStrbufEqualS(&tmpBuffer, "Mains")) {
+        supplyStatus = FF_BATTERY_STATUS_AC_CONNECTED;
+    } else if (ffStrbufStartsWithS(&tmpBuffer, "USB") || ffStrbufEqualS(&tmpBuffer, "BrickID")) {
+        supplyStatus = FF_BATTERY_STATUS_USB_CONNECTED;
+    } else if (ffStrbufEqualS(&tmpBuffer, "Wireless")) {
+        supplyStatus = FF_BATTERY_STATUS_WIRELESS_CONNECTED;
+    }
+
+    if (supplyStatus != FF_BATTERY_STATUS_NONE) {
+        char online = '\0';
+        bool onlineConnected = ffReadFileDataRelative(dfd, "online", 1, &online) == 1 && online == '1';
+        if (onlineConnected) {
+            *connectedTypes |= supplyStatus;
+        }
+        FF_DEBUG("Power supply \"%s\": Type is \"%s\", Online: %s", id, tmpBuffer.chars, onlineConnected ? "Yes" : "No");
+        return false;
+    }
+
+    if (!ffStrbufEqualS(&tmpBuffer, "Battery")) {
+        FF_DEBUG("Power supply \"%s\": Type is not Battery or a known power source, but \"%s\"", id, tmpBuffer.chars);
+        return false;
     }
 
     // `capacity` must exist
@@ -202,7 +209,7 @@ const char* ffDetectBattery(FFBatteryOptions* options, FFlist* results) {
         return "opendir(\"/sys/class/power_supply/\") == nullptr";
     }
 
-    bool acConnected = false;
+    FFBatteryStatus connectedTypes = 0;
 
     struct dirent* entry;
     while ((entry = readdir(dirp)) != nullptr) {
@@ -212,13 +219,13 @@ const char* ffDetectBattery(FFBatteryOptions* options, FFlist* results) {
 
         FF_AUTO_CLOSE_FD int dfd = openat(dirfd(dirp), entry->d_name, O_RDONLY | O_CLOEXEC | O_PATH | O_DIRECTORY);
         if (dfd >= 0) {
-            parseBattery(dfd, entry->d_name, options, results, &acConnected);
+            parseBattery(dfd, entry->d_name, options, results, &connectedTypes);
         }
     }
 
-    if (acConnected) {
+    if (connectedTypes) {
         FF_LIST_FOR_EACH (FFBatteryResult, batt, *results) {
-            batt->status |= FF_BATTERY_STATUS_AC_CONNECTED;
+            batt->status |= connectedTypes;
         }
     }
 

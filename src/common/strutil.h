@@ -110,6 +110,13 @@ uint8_t ffUtf8CharLenWidth(const char* str, uint32_t length, uint8_t* width);
 [[gnu::nonnull(1), gnu::pure, nodiscard]]
 uint32_t ffUtf8StrWidth(const char* str, uint32_t length);
 
+// Returns true when `str` is well-formed UTF-8 and contains no C0, DEL or C1 control characters,
+// so that passing it to a terminal cannot inject escape sequences. Embedded NUL bytes are rejected.
+// When `allowSgr` is true, ANSI SGR sequences (`ESC [ <digits and semicolons> m`) are also allowed,
+// preserving terminal colors and emoji from services such as Weather.
+[[gnu::nonnull(1), gnu::pure, nodiscard]]
+bool ffUtf8StrIsTerminalSafe(const char* str, uint32_t length, bool allowSgr);
+
 [[gnu::always_inline, gnu::pure, nodiscard]]
 static inline bool ffCharIsHexDigit(char c) {
     return ffCharIsDigit(c) || ('a' <= c && c <= 'f') || ('A' <= c && c <= 'F');

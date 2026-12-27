@@ -13,6 +13,13 @@ bool ffPrintWeather(FFWeatherOptions* options) {
         return false;
     }
 
+    // Reject malformed UTF-8 and terminal control sequences, while allowing ANSI SGR colors and
+    // emoji that the weather service may include. The JSON result path keeps the raw response.
+    if (!ffUtf8StrIsTerminalSafe(result.chars, result.length, true)) {
+        ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Weather), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Invalid or non-printable characters in server response");
+        return false;
+    }
+
     if (options->moduleArgs.outputFormat.length == 0) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(Weather), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
         ffStrbufPutTo(&result, stdout);
