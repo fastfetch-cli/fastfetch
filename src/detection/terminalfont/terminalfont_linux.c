@@ -136,23 +136,18 @@ static void detectXFCETerminal(FFTerminalFontResult* terminalFont) {
     FF_STRBUF_AUTO_DESTROY useSysFont = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontName = ffStrbufCreate();
 
-    const char* path = "xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml";
-    bool configFound = ffParsePropFileConfigValues(path, 2, (FFpropquery[]) { { "<property name=\"font-use-system\" type=\"bool\" value=\"", &useSysFont }, { "<property name=\"font-name\" type=\"string\" value=\"", &fontName } });
+    bool configFound = ffParsePropFileConfigValues("xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml", 2, (FFpropquery[]) { { "<property name=\"font-use-system\" type=\"bool\" value=\"", &useSysFont }, { "<property name=\"font-name\" type=\"string\" value=\"", &fontName } });
 
     if (configFound) {
         ffStrbufSubstrBeforeLastC(&useSysFont, '"');
         ffStrbufSubstrBeforeLastC(&fontName, '"');
     } else {
-        path = "xfce4/terminal/terminalrc";
-        configFound = ffParsePropFileConfigValues(path, 2, (FFpropquery[]) { { "FontUseSystem = ", &useSysFont }, { "FontName = ", &fontName } });
+        ffParsePropFileConfigValues("xfce4/terminal/terminalrc", 2, (FFpropquery[]) { { "FontUseSystem = ", &useSysFont }, { "FontName = ", &fontName } });
     }
 
-    if (configFound && (useSysFont.length == 0 || ffStrbufIgnCaseEqualS(&useSysFont, "false"))) {
-        if (fontName.length == 0) {
-            ffStrbufAppendF(&terminalFont->error, "Couldn't find FontName in %s", path);
-        } else {
-            ffFontInitPango(&terminalFont->font, fontName.chars);
-        }
+    if (!ffStrbufIgnCaseEqualS(&useSysFont, "true")) {
+        // Xfce Terminal doesn't save default values
+        ffFontInitPango(&terminalFont->font, fontName.length == 0 ? "Monospace 12" : fontName.chars);
     } else {
         const char* systemFontName = ffSettingsGetXFConf("xsettings", "/Gtk/MonospaceFontName", FF_VARIANT_TYPE_STRING).strValue;
         if (ffStrSet(systemFontName)) {
