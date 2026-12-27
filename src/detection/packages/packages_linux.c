@@ -270,6 +270,14 @@ static uint32_t getRpmFromLibrpm(void) {
     int count = ffrpmdbGetIteratorCount(mi);
 
     ffrpmdbFreeIterator(mi);
+
+    // Exclude the virtual `gpg-pubkey` packages
+    mi = ffrpmtsInitIterator(ts, RPMDBI_NAME, "gpg-pubkey", 0);
+    if (mi != nullptr) {
+        count -= ffrpmdbGetIteratorCount(mi);
+        ffrpmdbFreeIterator(mi);
+    }
+
     ffrpmtsFree(ts);
 
     return count > 0 ? (uint32_t) count : 0;
@@ -673,11 +681,11 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->porg += getNumElements(baseDir, "/var/log/porg", false);
     }
     if (FF_PACKAGES_IS_ENABLED(options, RPM)) {
-        // `Sigmd5` is the only table that doesn't contain the virtual `gpg-pubkey` package
-        packageCounts->rpm += getSQLite3Int(baseDir, "/var/lib/rpm/rpmdb.sqlite", "SELECT count(*) FROM Sigmd5", "rpm");
+        // Exclude the virtual `gpg-pubkey` packages. The `Sigmd5` table doesn't contain them either, but lacks packages in RPM v6 format
+        packageCounts->rpm += getSQLite3Int(baseDir, "/var/lib/rpm/rpmdb.sqlite", "SELECT count(*) FROM Name WHERE key != 'gpg-pubkey'", "rpm");
     }
     if (FF_PACKAGES_IS_ENABLED(options, RUM)) {
-        packageCounts->rum += getSQLite3Int(baseDir, "/var/lib/rakuos/rum-rpmdb/rpmdb.sqlite", "SELECT count(*) FROM Sigmd5", "rum");
+        packageCounts->rum += getSQLite3Int(baseDir, "/var/lib/rakuos/rum-rpmdb/rpmdb.sqlite", "SELECT count(*) FROM Name WHERE key != 'gpg-pubkey'", "rum");
     }
     if (FF_PACKAGES_IS_ENABLED(options, SNAP)) {
         packageCounts->snap += getSnap(baseDir);
