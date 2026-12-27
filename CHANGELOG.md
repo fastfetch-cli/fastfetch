@@ -10,6 +10,7 @@ Features:
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
+* Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
 
 Bugfixes:
 * Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
