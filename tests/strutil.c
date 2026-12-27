@@ -215,7 +215,7 @@ int main(void) {
         VERIFY(ffUtf8StrIsTerminalSafe("\xE6\x96\x87" "\xF0\x9F\x98\x80" "\xEF\xB8\x8F", strlen("\xE6\x96\x87" "\xF0\x9F\x98\x80" "\xEF\xB8\x8F"), false)); // 文😀︎
         VERIFY(ffUtf8StrIsTerminalSafe("\xCC\x81", 2, false)); // combining mark (zero display width, but safe)
 
-        #define UNSAFE_INPUT(literal) { literal, (uint32_t) strlen(literal) }
+        #define UNSAFE_INPUT(literal) { literal, (uint32_t) (sizeof(literal) - 1) }
         const struct { const char* str; uint32_t length; } unsafe[] = {
             UNSAFE_INPUT("\x1B[31m"),          // ESC / CSI
             UNSAFE_INPUT("\x07"),              // BEL
