@@ -179,10 +179,10 @@ uint32_t ffPackagesGetNixUser(void) {
     FF_STRBUF_AUTO_DESTROY perUserProfile = ffStrbufCreateS("/etc/profiles/per-user/");
     ffStrbufAppend(&perUserProfile, &instance.state.platform.userName);
 
-    // ~/.nix-profile may be a symlink to the XDG profile; don't count it twice
+    // ~/.nix-profile may be a symlink to the XDG profile, or to the default profile if the user is root; don't count it twice
     const FFstrbuf* profiles[] = { &homeProfile, &stateProfile, &perUserProfile };
-    char resolved[sizeof(profiles) / sizeof(profiles[0])][PATH_MAX];
-    uint32_t resolvedCount = 0;
+    char resolved[1 + sizeof(profiles) / sizeof(profiles[0])][PATH_MAX];
+    uint32_t resolvedCount = realpath("/nix/var/nix/profiles/default", resolved[0]) ? 1 : 0; // Counted as `nixDefault`
     uint32_t count = 0;
     for (uint32_t i = 0; i < ARRAY_SIZE(profiles); i++) {
         if (!realpath(profiles[i]->chars, resolved[resolvedCount])) {
