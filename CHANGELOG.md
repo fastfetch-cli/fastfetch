@@ -12,9 +12,11 @@ Features:
 
 Bugfixes:
 * Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
+* Fixed the Codec module's legacy `useVulkan: false` option forcing Vulkan instead of the platform API, and its deprecation notice. (Codec)
 * Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)
 * Fixed Alacritty font detection ignoring TOML tables, so that `[font.bold]`, `[font.italic]` or `[colors]` could replace the font, and `style` in `[font.normal]` was ignored. (TerminalFont)
 * Fixed Terminator font detection reporting `Mono (10pt)` if the system font is used, since Terminator doesn't save default values. (TerminalFont, Linux)
+* Fixed Xfce Terminal font detection failing with `Couldn't find FontName` or reporting the system font if no font has been chosen, instead of its default `Monospace (12pt)`. (TerminalFont, Linux)
 * Fixed invalid UTF-8 sequences (overlong encodings, surrogates and code points above U+10FFFF) consuming multiple bytes during truncation and width calculation instead of falling back to one byte per invalid byte. (#2892, Format)
 * Fixed the Simplified and Traditional Chinese Disk labels to cover mounted filesystems such as SSHFS. (Disk)
 * Fixed the Simplified and Traditional Chinese labels to identify the values as load averages. (#2526, Loadavg)
@@ -41,6 +43,7 @@ Bugfixes:
 * Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
 * Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
 * Fixed wrong values of `display.bar.width`, `display.percent.width`, `display.key.width` and `display.key.paddingLeft` being accepted silently, e.g. an empty bar with `"width": "20"` or `--bar-width 256`. They now stop with an error, and so do integers above `INT32_MAX` in `temp.green` and `temp.yellow`. (General)
+* Fixed wrong numbers in the JSON config being read as `0`, cut to 32 bits or turned into huge values instead of being rejected, e.g. no output with `"processes": "3"` in the Top module, or a broken layout with `"width": -1` in `logo`. (General / Logo / Brightness / PublicIP / Top / Weather)
 * Fixed Nix user packages not being detected on macOS when the profile is at `$XDG_STATE_HOME/nix/profile` (`use-xdg-base-directories`), and fixed them being counted twice on Linux when `~/.nix-profile` points to the same profile. (Packages, macOS / Linux)
 * Fixed building on Windows when DXCore headers are not installed. (GPU, Windows)
 * Fixed song length, progress and cover art missing for MPRIS players that send title, artist, album and url first, such as mpv with mpv-mpris. This also made `logo.source: "media-cover"` show no cover for them. (#2870, Media, Linux)
@@ -49,6 +52,7 @@ Bugfixes:
 * Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
 * Fixed negative zero being printed with a minus sign, e.g. `-0` or `-0.00` instead of `0` or `0.00`. (General)
 * Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
+* Fixed missing protocol, band, channel, signal quality and rates on Windows 11 24H2 and later when location services are turned off. As on macOS, the SSID and BSSID are shown as `<redacted>` then. (Wifi, Windows)
 * Overall LocalIP detection fixes and improvements
     * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
     * Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (BSD / Apple / SunOS)

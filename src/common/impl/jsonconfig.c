@@ -31,7 +31,10 @@ bool ffJsonConfigParseModuleArgs(yyjson_val* key, yyjson_val* val, FFModuleArgs*
         ffOptionParseColor(yyjson_get_str(val), &moduleArgs->keyColor);
         return true;
     } else if (unsafe_yyjson_equals_str(key, "keyWidth")) {
-        moduleArgs->keyWidth = (uint32_t) yyjson_get_uint(val);
+        if (!ffJsonConfigParseUInt32(val, &moduleArgs->keyWidth, UINT16_MAX)) {
+            fputs("Error: usage: keyWidth must be an integer between 0 and 65535\n", stderr);
+            exit(480);
+        }
         return true;
     } else if (unsafe_yyjson_equals_str(key, "keyIcon")) {
         ffStrbufSetJsonVal(&moduleArgs->keyIcon, val);
@@ -74,6 +77,20 @@ bool ffJsonConfigParseUInt32(yyjson_val* val, uint32_t* result, uint32_t max) {
     }
 
     *result = (uint32_t) num;
+    return true;
+}
+
+bool ffJsonConfigParseInt32(yyjson_val* val, int32_t* result) {
+    if (!yyjson_is_int(val)) {
+        return false;
+    }
+
+    // yyjson stores every non-negative integer as `uint64_t`
+    if (yyjson_is_uint(val) ? unsafe_yyjson_get_uint(val) > INT32_MAX : unsafe_yyjson_get_sint(val) < INT32_MIN) {
+        return false;
+    }
+
+    *result = (int32_t) unsafe_yyjson_get_sint(val);
     return true;
 }
 

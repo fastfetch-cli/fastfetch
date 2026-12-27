@@ -14,6 +14,8 @@
 // bare `(uint32_t) yyjson_get_uint(val)` it replaces turned `-1` into `UINT32_MAX` — 4.3 billion
 // characters for `separator.times`, a ~50 day sleep for `waitTime`.
 [[gnu::nonnull(1, 2), nodiscard]] bool ffJsonConfigParseUInt32(yyjson_val* val, uint32_t* result, uint32_t max);
+// Same for any integer that fits into `int32_t`.
+[[gnu::nonnull(1, 2), nodiscard]] bool ffJsonConfigParseInt32(yyjson_val* val, int32_t* result);
 
 // The three helpers below are routinely called as statements, to add a key to a document, so their
 // result is not `nodiscard`.
