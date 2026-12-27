@@ -13,6 +13,7 @@ Features:
 * Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
 
 Bugfixes:
+* Fixed the Weather and PublicIp modules printing malformed UTF-8 or unintended terminal control characters from server responses. Weather still allows ANSI SGR color sequences and emoji. (Weather / PublicIp)
 * Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
 * Fixed the Codec module's legacy `useVulkan: false` option forcing Vulkan instead of the platform API, and its deprecation notice. (Codec)
 * Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)
