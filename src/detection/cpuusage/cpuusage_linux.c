@@ -7,8 +7,15 @@
 #include <inttypes.h>
 
 const char* ffGetCpuUsageInfo(FFlist* cpuTimes) {
+    // /proc/stat is a single-record seq_file: show_stat() generates the whole
+    // file into m->buf once (preallocated by stat_open), and later read() calls
+    // only drain that buffer without re-running show_stat(). Streaming it with
+    // fgets() therefore yields the same snapshot as a single read(), just
+    // without the 32 KiB cutoff. Note that show_stat() still samples CPUs one
+    // by one, so the snapshot is consistent but not strictly atomic.
     FF_AUTO_CLOSE_FILE FILE* file = fopen("/proc/stat", "re");
-    // Skip the aggregate line. Each CPU line has a label and ten uint64_t counters.
+    // Skip the aggregate line. Each CPU line has a label and ten uint64_t
+    // counters (at most ~221 bytes with current kernels), so 256 bytes suffices.
     char line[256];
     if (!file || !fgets(line, ARRAY_SIZE(line), file)) {
         FF_DEBUG("Reading \"/proc/stat\" failed: %s", strerror(errno));
