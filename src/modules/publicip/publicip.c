@@ -49,7 +49,9 @@ void ffParsePublicIpJsonObject(FFPublicIPOptions* options, yyjson_val* module) {
         }
 
         if (unsafe_yyjson_equals_str(key, "timeout")) {
-            options->timeout = (uint32_t) yyjson_get_uint(val);
+            if (!ffJsonConfigParseUInt32(val, &options->timeout, UINT32_MAX)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(PublicIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Property 'timeout' must be a non-negative integer no greater than 4294967295");
+            }
             continue;
         }
 

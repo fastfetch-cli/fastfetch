@@ -125,7 +125,11 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
                     options->stat = -1;
                 }
             } else if (yyjson_is_uint(val)) {
-                options->stat = (int) yyjson_get_uint(val);
+                uint32_t num;
+                if (!ffJsonConfigParseUInt32(val, &num, INT32_MAX)) {
+                    return "display.stat must be no greater than 2147483647";
+                }
+                options->stat = (int) num;
                 options->showErrors = true;
             } else {
                 return "display.stat must be a boolean or a positive integer";
