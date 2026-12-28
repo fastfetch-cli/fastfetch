@@ -128,7 +128,6 @@ bool ffPrintCodec(FFCodecOptions* options) {
         return false;
     }
 
-    FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
     if (options->splitGPU) {
         for (uint32_t i = 0; i < result.length; ++i) {
             FFCodecResult* item = FF_LIST_GET(FFCodecResult, result, i);
