@@ -227,13 +227,19 @@ fn read_stats(path: &str) -> RawStats {
         stats.files_used = fs.f_files - fs.f_ffree;
     }
 
-    // Birth time via statx (std surfaces it as created()); birth times
-    // before Linux existed are noise, like upstream's threshold.
-    if let Ok(created) = std::fs::metadata(path).and_then(|md| md.created())
-        && let Ok(elapsed) = created.duration_since(std::time::UNIX_EPOCH)
-        && elapsed.as_secs() > 685_065_600
+    // Birth time via statx directly: std's created() does not query statx
+    // on every libc target (notably musl). Birth times before Linux existed
+    // are noise, like upstream's threshold.
+    if let Ok(stx) = rustix::fs::statx(
+        rustix::fs::CWD,
+        path,
+        rustix::fs::AtFlags::empty(),
+        rustix::fs::StatxFlags::BTIME,
+    ) && stx.stx_mask & rustix::fs::StatxFlags::BTIME.bits() != 0
+        && stx.stx_btime.tv_sec > 685_065_600
     {
-        stats.create_time = elapsed.as_millis() as u64;
+        stats.create_time =
+            stx.stx_btime.tv_sec as u64 * 1000 + u64::from(stx.stx_btime.tv_nsec) / 1_000_000;
     }
 
     stats

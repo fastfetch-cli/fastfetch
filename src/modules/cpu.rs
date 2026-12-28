@@ -431,8 +431,14 @@ pub fn detect() -> Result<CpuResult, &'static str> {
     // Ref https://github.com/fastfetch-cli/fastfetch/issues/1194
     cpu_x86::detect_by_cpuid(&mut cpu);
     if !detect_frequency(&mut cpu) || cpu.frequency_base == 0 {
+        // /proc/cpuinfo's "cpu MHz" is commonly decimal ("1496.334");
+        // upstream ffStrbufToUInt parses only its leading integer part.
         cpu.frequency_base = mhz
-            .and_then(|mhz| mhz.trim().parse::<u32>().ok())
+            .as_deref()
+            .and_then(|mhz| {
+                let digits = mhz.trim_start().split(|c: char| !c.is_ascii_digit()).next().unwrap_or("");
+                digits.parse::<u32>().ok()
+            })
             .unwrap_or(0);
     }
 
