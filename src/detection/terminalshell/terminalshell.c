@@ -26,6 +26,7 @@ static bool getFileVersion(const FFstrbuf* exePath, const wchar_t* stringName, F
     #include "common/haiku/version.h"
 #elif __APPLE__
     #include "common/apple/version.h"
+    #include <TargetConditionals.h>
 #endif
 
 static bool getExeVersionRaw(FFstrbuf* exe, FFstrbuf* version) {
@@ -961,7 +962,29 @@ static bool getTerminalVersionConEmu(FFstrbuf* exe, FFstrbuf* version) {
 
 #endif
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+[[maybe_unused]] static bool getTerminalVersionIghostvt(const FFstrbuf* exe, FFstrbuf* version) {
+    // iGhostVT's spawn helper (/usr/libexec/ighostvtd-io) has no --version. Its version is the
+    // CFBundleShortVersionString of <bootstrap>/Applications/iGhostVT.app/Info.plist.
+    FF_STRBUF_AUTO_DESTROY appExe = ffStrbufCreateCopy(exe);
+    if (ffStrbufContainS(&appExe, "/usr/libexec/ighostvtd")) {
+        ffStrbufSubstrBeforeLastC(&appExe, '/'); // ighostvtd-io
+        ffStrbufSubstrBeforeLastC(&appExe, '/'); // libexec
+        ffStrbufSubstrBeforeLastC(&appExe, '/'); // <bootstrap>
+        ffStrbufAppendS(&appExe, "/Applications/iGhostVT.app/iGhostVT");
+    }
+    return ffGetAppNameAndVersion(appExe.chars, nullptr, version) && version->length > 0;
+}
+#endif
+
 bool fftsGetTerminalVersion(FFstrbuf* processName, [[maybe_unused]] FFstrbuf* exe, FFstrbuf* version) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    if (ffStrbufIgnCaseEqualS(processName, "ighostvtd-io") ||
+        ffStrbufIgnCaseEqualS(processName, "ighostvtd") ||
+        ffStrbufIgnCaseEqualS(processName, "iGhostVT"))
+        return getTerminalVersionIghostvt(exe, version);
+#endif
+
 #ifdef __ANDROID__
 
     if (ffStrbufEqualS(processName, "com.termux")) {
