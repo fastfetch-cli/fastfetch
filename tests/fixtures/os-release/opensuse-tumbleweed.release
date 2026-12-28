@@ -1,0 +1,6 @@
+NAME="openSUSE Tumbleweed"
+ID="opensuse-tumbleweed"
+ID_LIKE="opensuse suse"
+PRETTY_NAME="openSUSE Tumbleweed"
+BUILD_ID=rolling
+HOME_URL="https://www.opensuse.org/"

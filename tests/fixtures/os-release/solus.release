@@ -1,0 +1,6 @@
+NAME="Solus"
+VERSION="4.5"
+ID=solus
+PRETTY_NAME="Solus 4.5"
+VERSION_ID="4.5"
+HOME_URL="https://getsol.us"

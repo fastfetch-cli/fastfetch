@@ -1,0 +1,7 @@
+NAME="Mageia"
+VERSION="9"
+ID=mageia
+ID_LIKE=mandriva
+PRETTY_NAME="Mageia 9"
+VERSION_ID="9"
+HOME_URL="https://mageia.org/en/"

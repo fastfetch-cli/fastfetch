@@ -1,0 +1,7 @@
+NAME="MX Linux"
+VERSION="23"
+ID=mx
+ID_LIKE="debian"
+PRETTY_NAME="MX Linux 23"
+VERSION_ID="23"
+HOME_URL="https://mxlinux.org"

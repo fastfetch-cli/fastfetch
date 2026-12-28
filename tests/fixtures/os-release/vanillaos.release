@@ -1,0 +1,6 @@
+NAME="Vanilla OS"
+VERSION="24.10"
+ID=ubuntu
+ID_LIKE=debian
+PRETTY_NAME="VanillaOS 24.10"
+VERSION_ID="24.10"

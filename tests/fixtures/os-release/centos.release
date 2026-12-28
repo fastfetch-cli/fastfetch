@@ -1,0 +1,7 @@
+NAME="CentOS Stream"
+VERSION="9"
+ID="centos"
+ID_LIKE="rhel fedora"
+VERSION_ID="9"
+PRETTY_NAME="CentOS Stream 9"
+HOME_URL="https://centos.org/"
