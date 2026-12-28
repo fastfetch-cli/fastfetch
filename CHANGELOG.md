@@ -28,6 +28,7 @@ Bugfixes:
 * Fixed the Simplified and Traditional Chinese Disk labels to cover mounted filesystems such as SSHFS. (Disk)
 * Fixed the Simplified and Traditional Chinese labels to identify the values as load averages. (#2526, Loadavg)
 * Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
+* Fixed `driverSpecific` reporting only the VRAM the CPU can access on AMD GPUs, e.g. 256 MiB without Resizable BAR, if fastfetch has no access to `/dev/dri` or was built without libdrm. (GPU, Linux)
 * Fixed GPU temperature detection on Linux giving up after the first hwmon directory, and `gpu_busy_percent` reporting `0%` instead of an unknown value when unreadable or outside 0..100. (GPU, Linux)
 * Fixed the GPU, Gamepad and Bluetooth modules printing stray separators with the `hide-others` percent style, such as `(, 50%)`, empty `()`, double spaces or a trailing space. (GPU / Gamepad / Bluetooth)
 * Fixed per-core CPU usage on Windows being listed in reverse core order with the perflib method, which also made `{max-index}` and `{min-index}` report the wrong core. (CPUUsage, Windows)

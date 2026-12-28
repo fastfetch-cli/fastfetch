@@ -120,7 +120,7 @@ static const char* drmDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult
 #endif
 
 static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
-    // https://www.kernel.org/doc/html/v5.10/gpu/amdgpu.html#mem-info-vis-vram-total
+    // https://www.kernel.org/doc/html/v5.10/gpu/amdgpu.html#mem-info-vram-total
     const uint32_t pciDirLen = pciDir->length;
 
     ffStrbufAppendS(pciDir, "/hwmon/");
@@ -165,8 +165,9 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
         }
 
         if (options->driverSpecific) {
+            // Not `mem_info_vis_vram_*`: the CPU only sees 256 MiB of the VRAM without Resizable BAR
             ffStrbufSubstrBefore(pciDir, pciDirLen);
-            ffStrbufAppendS(pciDir, "/mem_info_vis_vram_total");
+            ffStrbufAppendS(pciDir, "/mem_info_vram_total");
             if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
                 if (gpu->type == FF_GPU_TYPE_DISCRETE) {
                     gpu->dedicated.total = value;
@@ -174,8 +175,8 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
                     gpu->shared.total = value;
                 }
 
-                ffStrbufSubstrBefore(pciDir, pciDir->length - (uint32_t) strlen("/mem_info_vis_vram_total"));
-                ffStrbufAppendS(pciDir, "/mem_info_vis_vram_used");
+                ffStrbufSubstrBefore(pciDir, pciDirLen);
+                ffStrbufAppendS(pciDir, "/mem_info_vram_used");
                 if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
                     if (gpu->type == FF_GPU_TYPE_DISCRETE) {
                         gpu->dedicated.used = value;
