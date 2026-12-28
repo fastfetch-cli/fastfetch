@@ -260,6 +260,20 @@ static void getConfigDirs(FFPlatform* platform) {
     ffPlatformPathAddAbsolute(&platform->configDirs, FASTFETCH_TARGET_DIR_ETC "/xdg/");
 #endif
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // Custom-firmware iOS installs into a bootstrap (/var/jb on rootless, a
+    // randomized jbroot on RootHide, or / on rootful). Derive <bootstrap>/etc/
+    // from <bootstrap>/usr/bin/fastfetch instead of hardcoding one layout.
+    if (platform->exePath.length > 0) {
+        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateCopy(&platform->exePath);
+        ffStrbufSubstrBeforeLastC(&path, '/');
+        ffStrbufSubstrBeforeLastC(&path, '/');
+        ffStrbufSubstrBeforeLastC(&path, '/');
+        ffStrbufAppendS(&path, "/etc/");
+        ffPlatformPathAddAbsolute(&platform->configDirs, path.chars);
+    }
+#endif
+
     ffPlatformPathAddAbsolute(&platform->configDirs, FASTFETCH_TARGET_DIR_ETC "/");
     ffPlatformPathAddAbsolute(&platform->configDirs, FASTFETCH_TARGET_DIR_INSTALL_SYSCONF "/");
 }
