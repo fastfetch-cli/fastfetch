@@ -84,7 +84,8 @@ const char* ffDetectEditor(FFEditorResult* result) {
         // WIN32: Should we handle scoop shim exe here?
 
 #ifdef __linux__
-        if (!ffStrEndsWith(buf, "/snap"))
+        // snap, libalternatives and BusyBox pick the program to run from the name they are invoked with
+        if (!ffStrEndsWith(buf, "/snap") && !ffStrEndsWith(buf, "/alts") && !ffStrEndsWith(buf, "/busybox"))
 #endif
             ffStrbufSetS(&result->path, buf);
     }
