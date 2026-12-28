@@ -45,7 +45,9 @@ static void printDateTimeFormat(struct tm* tm, const FFModuleArgs* moduleArgs) {
     strftime(result.monthPretty, sizeof(result.monthPretty), "%m", tm);
     strftime(result.monthName, sizeof(result.monthName), "%B", tm);
     strftime(result.monthNameShort, sizeof(result.monthNameShort), "%b", tm);
-    result.week = (uint8_t) (tm->tm_yday / 7 + 1);
+    char week[sizeof("53")];
+    strftime(week, sizeof(week), "%V", tm);
+    result.week = (uint8_t) strtoul(week, NULL, 10);
     strftime(result.weekday, sizeof(result.weekday), "%A", tm);
     strftime(result.weekdayShort, sizeof(result.weekdayShort), "%a", tm);
     result.dayInYear = (uint16_t) (tm->tm_yday + 1);
