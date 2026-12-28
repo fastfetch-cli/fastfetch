@@ -21,6 +21,7 @@ Bugfixes:
 * Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
 * Fixed the Codec module's legacy `useVulkan: false` option forcing Vulkan instead of the platform API, and its deprecation notice. (Codec)
 * Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)
+* Fixed property values retaining a carriage return from CRLF line endings, including KDE cursor themes and sizes. (#2924, Common)
 * Fixed Alacritty font detection ignoring TOML tables, so that `[font.bold]`, `[font.italic]` or `[colors]` could replace the font, and `style` in `[font.normal]` was ignored. (TerminalFont)
 * Fixed Terminator font detection reporting `Mono (10pt)` if the system font is used, since Terminator doesn't save default values. (TerminalFont, Linux)
 * Fixed Xfce Terminal font detection failing with `Couldn't find FontName` or reporting the system font if no font has been chosen, instead of its default `Monospace (12pt)`. (TerminalFont, Linux)
