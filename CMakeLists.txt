@@ -1184,7 +1184,6 @@ elseif(iOS)
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wifi/wifi_nosupport.c
-        src/detection/wm/wm_nosupport.c
         src/detection/de/de_nosupport.c
     )
     if(tvOS)
@@ -1212,6 +1211,7 @@ elseif(iOS)
             src/detection/terminalfont/terminalfont_nosupport.c
             src/detection/theme/theme_nosupport.c
             src/detection/wallpaper/wallpaper_nosupport.c
+            src/detection/wm/wm_nosupport.c
             src/detection/wmtheme/wmtheme_nosupport.c
             src/detection/tpm/tpm_nosupport.c
         )
@@ -1238,6 +1238,7 @@ elseif(iOS)
             src/detection/theme/theme_ios.c
             src/detection/terminalfont/terminalfont_ios.m
             src/detection/wallpaper/wallpaper_ios.m
+            src/detection/wm/wm_ios.c
             src/detection/wmtheme/wmtheme_ios.m
             src/detection/tpm/tpm_apple.c
         )
