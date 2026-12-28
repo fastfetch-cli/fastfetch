@@ -815,6 +815,73 @@ bool ffCPUQualcommSnapdragonToName(FFstrbuf* name, char* compatibles) {
         case 635:
             soc = "X X1-26-100 / X Plus X1P-42/46-100";
             break;
+        // https://github.com/torvalds/linux/blob/a79543c10b20/include/dt-bindings/arm/qcom,ids.h
+        // https://github.com/torvalds/linux/blob/a79543c10b20/include/linux/soc/qcom/socinfo.h
+        // sm8950
+        case 735:
+            soc = "8 Elite Gen 6";
+            break;
+        // sm8975
+        case 707:
+            soc = "8 Elite Extreme Gen 6";
+            break;
+        // sm8850
+        case 660:
+            soc = "8 Elite Gen 5";
+            break;
+        // sm8750
+        case 618:
+            soc = "8 Elite";
+            break;
+        // sm8650
+        case 557:
+            soc = "8 Gen 3";
+            break;
+        // sm8550
+        case 519:
+            soc = "8 Gen 2";
+            break;
+        // sm8475
+        case 530:
+        case 531:
+        case 540:
+            soc = "8+ Gen 1";
+            break;
+        // sm8450
+        case 457:
+        case 482:
+            soc = "8 Gen 1";
+            break;
+        // sm7750
+        case 659:
+            soc = "7 Gen 4";
+            break;
+        // sm7635
+        case 636:
+            soc = "7s Gen 3";
+            break;
+        // sm7450
+        case 506:
+        case 547:
+            soc = "7 Gen 1";
+            break;
+        // sm6650
+        case 640:
+        case 641:
+            soc = "6 Gen 4";
+            break;
+        // sm6375
+        case 507:
+            soc = "6s Gen 3";
+            break;
+        // sm6115
+        case 444:
+            soc = "6s 4G Gen 1";
+            break;
+        // sm4450
+        case 568:
+            soc = "4 Gen 2";
+            break;
     }
     if (soc) {
         ffStrbufSetS(name, "Qualcomm Snapdragon ");
