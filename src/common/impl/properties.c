@@ -63,6 +63,10 @@ bool ffParsePropLinePointer(const char** line, const char* start, FFstrbuf* buff
 
     // Copy the value to the buffer
     while (**line != valueEnd && **line != '\n' && **line != '\0') {
+        if (**line == '\r' && (*line)[1] == '\n') {
+            ++(*line);
+            break;
+        }
         ffStrbufAppendC(buffer, **line);
         ++(*line);
     }
