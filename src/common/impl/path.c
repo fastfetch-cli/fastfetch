@@ -44,7 +44,8 @@ const char* ffFindExecutableInPath(const char* name, FFstrbuf* result) {
             continue;
         }
     #else
-        if (access(result->chars, X_OK) != 0) {
+        struct stat st;
+        if (access(result->chars, X_OK) != 0 || stat(result->chars, &st) != 0 || !S_ISREG(st.st_mode)) {
             continue;
         }
     #endif
