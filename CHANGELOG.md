@@ -13,6 +13,7 @@ Features:
 * Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
 
 Bugfixes:
+* Fixed `PATH` executable lookup matching directories as executables on Unix. (Common)
 * Fixed the Editor module reporting `alts` or `busybox` when `$VISUAL` / `$EDITOR` points to a libalternatives or BusyBox link, e.g. `EDITOR=vim` on openSUSE Tumbleweed or `EDITOR=vi` on Alpine. (Editor, Linux)
 * Fixed the Users module reading past user names, host names and session names that fill their whole utmp field, which has no terminating NUL then; e.g. a 32-character user name was followed by the host name. (Users)
 * Fixed CPU usage missing logical CPUs when the CPU lines in `/proc/stat` exceed 32 KiB. (#2909, CPUUsage, Linux)
