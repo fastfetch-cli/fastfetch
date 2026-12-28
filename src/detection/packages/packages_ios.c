@@ -33,13 +33,33 @@ static uint32_t countDpkgPackages(const char* statusPath) {
 }
 
 void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) {
-    // Jailbreaks install everything with dpkg. A rootful jailbreak keeps its database in
-    // /Library/dpkg; a rootless one keeps it under /var/jb, which a build for that layout has
-    // as TARGET_DIR_ROOT but a build for the rootful one does not.
-    if (FF_PACKAGES_IS_ENABLED(options, DPKG)) {
-        result->dpkg = countDpkgPackages(FASTFETCH_TARGET_DIR_ROOT "/Library/dpkg/status");
-        if (result->dpkg == 0) {
-            result->dpkg = countDpkgPackages("/var/jb/Library/dpkg/status");
+    if (!FF_PACKAGES_IS_ENABLED(options, DPKG)) {
+        return;
+    }
+
+    // Derive <bootstrap> from <bootstrap>/usr/bin/fastfetch so one arm64 binary
+    // works on rootless (/var/jb), RootHide (randomized jbroot), and rootful (/).
+    // Probe both Procursus (var/lib/dpkg) and legacy (Library/dpkg) locations.
+    FF_STRBUF_AUTO_DESTROY varLibPath = ffStrbufCreateCopy(&instance.state.platform.exePath);
+    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
+    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
+    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
+    FF_STRBUF_AUTO_DESTROY libraryPath = ffStrbufCreateCopy(&varLibPath);
+    ffStrbufAppendS(&varLibPath, "/var/lib/dpkg/status");
+    ffStrbufAppendS(&libraryPath, "/Library/dpkg/status");
+
+    const char* candidates[] = {
+        varLibPath.chars,
+        libraryPath.chars,
+        "/var/jb/var/lib/dpkg/status",
+        "/var/jb/Library/dpkg/status",
+        "/var/lib/dpkg/status",
+        "/Library/dpkg/status",
+    };
+    for (uint32_t i = 0; i < ARRAY_SIZE(candidates); ++i) {
+        result->dpkg = countDpkgPackages(candidates[i]);
+        if (result->dpkg > 0) {
+            break;
         }
     }
 }
