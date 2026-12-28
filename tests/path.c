@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 static void verify(const char* pathEnv, const char* name, const char* expected, int lineNo) {
     (void) (pathEnv ? setenv("PATH", pathEnv, 1) : unsetenv("PATH"));
@@ -23,5 +24,14 @@ int main(void) {
     VERIFY("/bin", "", nullptr);
     VERIFY("/fastfetch-nonexistent:/bin", "sh", "/bin/sh");
     VERIFY("/bin/", "sh", "/bin/sh");
+    VERIFY(nullptr, "/bin/sh", "/bin/sh");
+    VERIFY("/bin", "/bin", nullptr);
+    VERIFY("/bin", "/dev/null", nullptr);
+    if (chdir("/") != 0) {
+        perror("chdir");
+        return 1;
+    }
+    VERIFY(nullptr, "./bin/sh", "./bin/sh");
+    VERIFY("/bin", "./bin/sh", "./bin/sh");
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
 }
