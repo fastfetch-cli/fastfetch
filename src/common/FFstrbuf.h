@@ -423,6 +423,10 @@ static inline bool ffStrbufInitJsonVal(FFstrbuf* strbuf, yyjson_val* jsonVal) {
     return ffStrbufCompS(strbuf, comp) == 0;
 }
 
+[[gnu::nonnull(1, 3), gnu::pure, nodiscard]] static inline bool ffStrbufEqualNS(const FFstrbuf* strbuf, uint32_t length, const char* comp) {
+    return strbuf->length == length && memcmp(strbuf->chars, comp, length) == 0;
+}
+
 [[gnu::nonnull(1, 2), gnu::pure, nodiscard]] static inline int ffStrbufIgnCaseCompS(const FFstrbuf* strbuf, const char* comp) {
     return strcasecmp(strbuf->chars, comp);
 }
