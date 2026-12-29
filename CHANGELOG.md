@@ -9,7 +9,7 @@ Changes:
 Features:
 * Added Sound detection on HarmonyOS via `libohaudio.so`, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Sound, OHOS)
 * Added Battery, Wifi and Camera detection on HarmonyOS via the NDK APIs, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Battery / Wifi / Camera, OHOS)
-* Added HarmonyOS (OHOS) platform support: OS / Host / Board / BIOS detection reads the system parameter service, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Host / Board / BIOS / Display, OHOS)
+* Added HarmonyOS (OHOS) platform support: OS / Host / Board / BIOS detection uses the `libdeviceinfo_ndk.z.so` NDK API, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Host / Board / BIOS / Display, OHOS)
 * Added SpringBoard as the window manager on iOS, with its version read from `SpringBoard.app/Info.plist`. (DisplayServer / WM, iOS)
 * Added iGhostVT terminal detection on iOS: pretty name, version from the app bundle's `Info.plist`, and terminal font family/size from its Ghostty preferences. (Terminal / TerminalFont, iOS)
 * Added `kitty-stream` logo type, which streams the image file to the terminal using the Kitty graphics protocol without decoding it. (Logo)

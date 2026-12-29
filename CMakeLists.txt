@@ -2541,6 +2541,7 @@ elseif(OHOS)
         PRIVATE "ohbattery_info"
         PRIVATE "ohcamera"
         PRIVATE "ohaudio"
+        PRIVATE "deviceinfo_ndk.z"
     )
 elseif(Haiku)
     target_link_libraries(libfastfetch

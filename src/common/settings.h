@@ -47,6 +47,4 @@ bool ffSettingsGetEnlightenmentProperty(ffEnlightenmentSettings* result);
 bool ffSettingsGetAndroidProperty(const char* propName, FFstrbuf* result);
 #elif defined(__FreeBSD__)
 bool ffSettingsGetFreeBSDKenv(const char* propName, FFstrbuf* result);
-#elif defined(__OHOS__)
-bool ffSettingsGetOHOSParameter(const char* key, FFstrbuf* result);
 #endif

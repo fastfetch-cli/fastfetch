@@ -1,18 +1,15 @@
 #include "board.h"
-#include "common/settings.h"
+
+#include <deviceinfo.h>
 
 const char* ffDetectBoard(FFBoardResult* board) {
-    if (!ffSettingsGetOHOSParameter("const.product.hardwareversion", &board->name)) {
-        ffSettingsGetOHOSParameter("const.cust.devmodel", &board->name);
-    }
+    const char* hardwareModel = OH_GetHardwareModel();
+    if (hardwareModel && *hardwareModel)
+        ffStrbufSetS(&board->name, hardwareModel);
 
-    if (!ffSettingsGetOHOSParameter("const.product.manufacturer", &board->vendor)) {
-        ffSettingsGetOHOSParameter("const.cust.vendor", &board->vendor);
-    }
-
-    if (!ffSettingsGetOHOSParameter("const.comp.chipset_version", &board->version)) {
-        ffSettingsGetOHOSParameter("const.product.hardwareprofile", &board->version);
-    }
+    const char* manufacturer = OH_GetManufacture();
+    if (manufacturer && *manufacturer)
+        ffStrbufSetS(&board->vendor, manufacturer);
 
     return nullptr;
 }

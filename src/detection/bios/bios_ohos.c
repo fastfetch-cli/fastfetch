@@ -1,9 +1,15 @@
 #include "bios.h"
-#include "common/settings.h"
+
+#include <deviceinfo.h>
 
 const char* ffDetectBios(FFBiosResult* bios) {
-    if (!ffSettingsGetOHOSParameter("const.comp.hw_hiboot_version", &bios->version)) {
-        ffSettingsGetOHOSParameter("const.comp.chipset_version", &bios->version);
+    const char* bootloader = OH_GetBootloaderVersion();
+    if (bootloader && *bootloader)
+        ffStrbufSetS(&bios->version, bootloader);
+
+    if (ffStrbufIgnCaseEqualS(&bios->version, "unknown") ||
+        ffStrbufIgnCaseEqualS(&bios->version, "bootloader")) {
+        ffStrbufClear(&bios->version);
     }
 
     ffStrbufSetStatic(&bios->type, "Bootloader");

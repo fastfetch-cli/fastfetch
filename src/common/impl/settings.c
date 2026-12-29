@@ -559,48 +559,6 @@ bool ffSettingsGetFreeBSDKenv(const char* propName, FFstrbuf* result) {
     result->length += (uint32_t) len - 1;
     return true;
 }
-#elif defined(__OHOS__)
-#ifndef FF_DISABLE_DLOPEN
-typedef int (*FFOHOSGetParameterFn)(const char* key, const char* def, char* value, uint32_t len);
-
-static FFOHOSGetParameterFn getOHOSGetParameter(void) {
-    static FFOHOSGetParameterFn getParameter = nullptr;
-    static bool initialized = false;
-    if (!initialized) {
-        initialized = true;
-        // The parameter service is an internal system library absent from the NDK sysroot, so it
-        // cannot be linked directly. Do not unload it: unloading after use crashes at process exit.
-        void* begetutil = ffLibraryLoadSingle("libbegetutil.z.so", -1);
-        if (!begetutil)
-            begetutil = ffLibraryLoadSingle("libparameter.so", -1);
-        if (begetutil)
-            getParameter = (FFOHOSGetParameterFn) dlsym(begetutil, "GetParameter");
-    }
-    return getParameter;
-}
-
-bool ffSettingsGetOHOSParameter(const char* key, FFstrbuf* result) {
-    FFOHOSGetParameterFn getParameter = getOHOSGetParameter();
-    if (!getParameter)
-        return false;
-
-    char value[256];
-    int len = getParameter(key, "", value, sizeof(value));
-    if (len <= 0)
-        return false;
-
-    uint32_t copyLen = (uint32_t) len;
-    if (copyLen >= sizeof(value))
-        copyLen = (uint32_t) (sizeof(value) - 1);
-    ffStrbufAppendNS(result, copyLen, value);
-    return true;
-}
-#else
-bool ffSettingsGetOHOSParameter(const char* key, FFstrbuf* result) {
-    FF_UNUSED(key, result);
-    return false;
-}
-#endif
 #endif
 
 #ifdef FF_HAVE_EET
