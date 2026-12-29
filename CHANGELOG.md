@@ -90,6 +90,7 @@ Bugfixes:
 * Fixed `{days-of-year}` and `{years-fraction}` showing values such as `49710` days and `136.82` years shortly before an anniversary, and `{years}` being one too high or too low around it. (Disk / Uptime / Users)
 * Fixed font sizes set in pixels being shown as points (GTK, e.g. `12px`) or as `-1pt` (Qt), and font styles not being shown with Qt 6.11+. (Font / TerminalFont, Linux)
 * Fixed `{week}` changing on the weekday of 1 January instead of on Monday, e.g. Monday, 28 December 2026 shown as week 52. It is the ISO 8601 week now. (DateTime)
+* Fixed terminal font detection for Muxy Beta on macOS. (TerminalFont, macOS)
 
 Logos:
 * Added Fedora Aurora

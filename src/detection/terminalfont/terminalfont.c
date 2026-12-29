@@ -555,7 +555,11 @@ static bool detectTerminalFontCommon(const FFTerminalResult* terminal, FFTermina
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "ghostty")) {
         detectGhostty(terminalFont, "com.mitchellh.ghostty/config.ghostty", "ghostty/config.ghostty");
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "Muxy")) {
+        if (ffStrbufContainS(&terminal->exePath, "/Muxy Beta.app/")) {
+            detectGhostty(terminalFont, "Muxy Beta/ghostty.conf", "muxy beta/ghostty.conf");
+        } else {
             detectGhostty(terminalFont, "Muxy/ghostty.conf", "muxy/ghostty.conf");
+        }
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "rio")) {
         detectRio(terminalFont);
     }
