@@ -3,6 +3,16 @@
 #include "common/color.h"
 
 static const FFlogo W[] = {
+    #ifdef FASTFETCH_DATATEXT_LOGO_WCL
+    // White Cat Linux
+    {
+        .names = { "WCL" },
+        .lines = FASTFETCH_DATATEXT_LOGO_WCL,
+        .colors = {
+            FF_COLOR_FG_WHITE,
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_WII_LINUX
     // WiiLinux
     {
