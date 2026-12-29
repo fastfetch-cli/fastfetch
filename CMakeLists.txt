@@ -927,7 +927,7 @@ elseif(OHOS)
         src/detection/powerprofile/powerprofile_linux.c
         src/detection/processes/processes_linux.c
         src/detection/gtk_qt/qt.c
-        src/detection/sound/sound_linux.c
+        src/detection/sound/sound_ohos.c
         src/detection/swap/swap_linux.c
         src/detection/terminalfont/terminalfont_linux.c
         src/detection/terminalshell/terminalshell_linux.c
@@ -2540,6 +2540,7 @@ elseif(OHOS)
         PRIVATE "wifi_ndk"
         PRIVATE "ohbattery_info"
         PRIVATE "ohcamera"
+        PRIVATE "ohaudio"
     )
 elseif(Haiku)
     target_link_libraries(libfastfetch
