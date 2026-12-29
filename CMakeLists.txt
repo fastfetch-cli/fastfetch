@@ -889,7 +889,7 @@ elseif(OHOS)
         src/detection/cpu/cpu_linux.c
         src/detection/cpucache/cpucache_linux.c
         src/detection/cpuusage/cpuusage_linux.c
-        src/detection/cursor/cursor_linux.c
+        src/detection/cursor/cursor_ohos.c
         src/detection/bluetooth/bluetooth_linux.c
         src/detection/bluetoothradio/bluetoothradio_linux.c
         src/detection/disk/disk_linux.c
@@ -922,8 +922,7 @@ elseif(OHOS)
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_ohos.c
-        src/detection/packages/packages_linux.c
-        src/detection/packages/packages_nix.c
+        src/detection/packages/packages_ohos.c
         src/detection/poweradapter/poweradapter_linux.c
         src/detection/powerprofile/powerprofile_linux.c
         src/detection/processes/processes_linux.c
