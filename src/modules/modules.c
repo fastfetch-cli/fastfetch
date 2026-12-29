@@ -93,6 +93,9 @@ static FFModuleBaseInfo* D[] = {
 #if !FF_MODULE_DISABLE_DNS
     &ffDNSModuleInfo,
 #endif
+#if !FF_MODULE_DISABLE_DOTFILEMANAGER
+    &ffDotfileManagerModuleInfo,
+#endif
     nullptr,
 };
 

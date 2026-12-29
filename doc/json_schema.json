@@ -364,6 +364,10 @@
             "description": "Output format for the `DNS` module. See Wiki for formatting syntax\n    1. {result}: DNS result",
             "type": "string"
         },
+        "dotfilemanagerFormat": {
+            "description": "Output format for the `DotfileManager` module. See Wiki for formatting syntax\n    1. {name}: Name",
+            "type": "string"
+        },
         "editorFormat": {
             "description": "Output format for the `Editor` module. See Wiki for formatting syntax\n    1. {type}: Type (Visual / Editor)\n    2. {name}: Name\n    3. {exe-name}: Exe name of real path\n    4. {path}: Full path of real path\n    5. {version}: Version",
             "type": "string"
@@ -1656,6 +1660,7 @@
                             "diskio",
                             "de",
                             "dns",
+                            "dotfilemanager",
                             "editor",
                             "font",
                             "gamepad",
@@ -2957,6 +2962,38 @@
                                     },
                                     "format": {
                                         "$ref": "#/$defs/dnsFormat"
+                                    },
+                                    "condition": {
+                                        "$ref": "#/$defs/conditions"
+                                    }
+                                }
+                            },
+                            {
+                                "title": "Dotfile Manager",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "type": {
+                                        "const": "dotfilemanager",
+                                        "description": "Print the detected dotfile manager"
+                                    },
+                                    "key": {
+                                        "$ref": "#/$defs/key"
+                                    },
+                                    "keyColor": {
+                                        "$ref": "#/$defs/keyColor"
+                                    },
+                                    "keyIcon": {
+                                        "$ref": "#/$defs/keyIcon"
+                                    },
+                                    "keyWidth": {
+                                        "$ref": "#/$defs/keyWidth"
+                                    },
+                                    "outputColor": {
+                                        "$ref": "#/$defs/outputColor"
+                                    },
+                                    "format": {
+                                        "$ref": "#/$defs/dotfilemanagerFormat"
                                     },
                                     "condition": {
                                         "$ref": "#/$defs/conditions"
