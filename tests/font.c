@@ -50,6 +50,13 @@ int main(void) {
     VERIFY_PANGO("Noto Sans Bold 13.5px", "13.5px", "Noto Sans (13.5px, Bold)");
     VERIFY_PANGO("Cantarell", "", "Cantarell");
 
+    // Pango variations and features follow the optional size.
+    VERIFY_PANGO("Cantarell Italic Light 15 @wght=200 #tnum=1", "15", "Cantarell (15pt, Italic, Light)");
+    VERIFY_PANGO("Noto Sans 13.5px @wght=500,wdth=90", "13.5px", "Noto Sans (13.5px)");
+    VERIFY_PANGO("Monospace 12 #liga=0,tnum", "12", "Monospace (12pt)");
+    VERIFY_PANGO("Cantarell Bold @wght=700", "", "Cantarell (Bold)");
+    VERIFY_PANGO("Family #1 12", "12", "Family #1 (12pt)");
+
     // Success
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
 }
