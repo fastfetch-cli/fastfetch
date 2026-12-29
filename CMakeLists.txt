@@ -879,8 +879,8 @@ elseif(OHOS)
         src/common/impl/kmod_linux.c
         src/common/linux/macsmc.c
         src/detection/battery/battery_linux.c
-        src/detection/bios/bios_linux.c
-        src/detection/board/board_linux.c
+        src/detection/bios/bios_ohos.c
+        src/detection/board/board_ohos.c
         src/detection/bootmgr/bootmgr_linux.c
         src/detection/brightness/brightness_linux.c
         src/detection/btrfs/btrfs_linux.c
@@ -905,7 +905,7 @@ elseif(OHOS)
         src/detection/gpu/gpu_pci.c
         src/detection/gpu/gpu_windows.c
         src/detection/gtk_qt/gtk.c
-        src/detection/host/host_linux.c
+        src/detection/host/host_ohos.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
         src/detection/keyboard/keyboard_linux.c

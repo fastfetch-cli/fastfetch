@@ -7,7 +7,7 @@ Changes:
 * Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
 
 Features:
-* Added HarmonyOS (OHOS) platform support: OS detection reads the parameter service instead of os-release, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Display, OHOS)
+* Added HarmonyOS (OHOS) platform support: OS / Host / Board / BIOS detection reads the system parameter service, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Host / Board / BIOS / Display, OHOS)
 * Added SpringBoard as the window manager on iOS, with its version read from `SpringBoard.app/Info.plist`. (DisplayServer / WM, iOS)
 * Added iGhostVT terminal detection on iOS: pretty name, version from the app bundle's `Info.plist`, and terminal font family/size from its Ghostty preferences. (Terminal / TerminalFont, iOS)
 * Added `kitty-stream` logo type, which streams the image file to the terminal using the Kitty graphics protocol without decoding it. (Logo)
