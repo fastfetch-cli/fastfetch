@@ -22,6 +22,9 @@ message(STATUS "Build for system processor: ${CMAKE_SYSTEM_PROCESSOR}")
 ###################
 if(ANDROID)
     set(LINUX FALSE)
+elseif(OHOS OR "${CMAKE_SYSTEM_NAME}" STREQUAL "OHOS")
+    set(OHOS TRUE CACHE BOOL "..." FORCE) # OHOS means HarmonyOS / OpenHarmony, not a Linux distro
+    set(LINUX FALSE)
 elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
     set(LINUX TRUE CACHE BOOL "..." FORCE) # LINUX means GNU/Linux, not just the kernel
 elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "FreeBSD")
@@ -123,7 +126,7 @@ endif()
 
 include(CMakeDependentOption)
 
-cmake_dependent_option(ENABLE_VULKAN "Enable vulkan" ON "LINUX OR APPLE OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_VULKAN "Enable vulkan" ON "LINUX OR APPLE OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR OHOS OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_WAYLAND "Enable wayland-client" ON "ANDROID OR LINUX OR FreeBSD OR OpenBSD OR NetBSD" OFF)
 cmake_dependent_option(ENABLE_XCB_RANDR "Enable xcb-randr" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_XRANDR "Enable xrandr" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
@@ -137,11 +140,11 @@ cmake_dependent_option(ENABLE_EET "Enable eet" ON "LINUX OR FreeBSD OR OpenBSD O
 cmake_dependent_option(ENABLE_DBUS "Enable dbus-1" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_SQLITE3 "Enable sqlite3" ON "LINUX OR FreeBSD OR APPLE OR OpenBSD OR NetBSD OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_RPM "Enable rpm" ON "LINUX OR GNU" OFF)
-cmake_dependent_option(ENABLE_EGL "Enable egl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR WIN32 OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_EGL "Enable egl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR OHOS OR WIN32 OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_GLX "Enable glx" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
-cmake_dependent_option(ENABLE_OPENCL "Enable opencl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_OPENCL "Enable opencl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR OHOS OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_FREETYPE "Enable freetype" ON "ANDROID" OFF)
-cmake_dependent_option(ENABLE_ELF "Enable libelf" ON "LINUX OR ANDROID OR DragonFly OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_ELF "Enable libelf" ON "LINUX OR ANDROID OR OHOS OR DragonFly OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_THREADS "Enable multithreading" ON "Threads_FOUND" OFF)
 
 option(ENABLE_IMAGE_LOGO "Enable image logos (sixel / kitty / iTerm / chafa)" ON)
@@ -263,8 +266,11 @@ endif()
 
 set(WARNING_FLAGS "-Wall -Wextra -Wconversion -Werror=uninitialized -Werror=return-type -Werror=vla")
 
-if(LINUX)
-    if(NOT IS_MUSL) # `NOT DEFINED IS_MUSL` doesn't work
+if(LINUX OR OHOS)
+    if(OHOS)
+        # OHOS uses musl on every architecture it supports
+        set(IS_MUSL ON CACHE BOOL "Build with musl libc" FORCE)
+    elseif(NOT IS_MUSL) # `NOT DEFINED IS_MUSL` doesn't work
         execute_process(
             COMMAND ${CMAKE_C_COMPILER} -print-file-name=libc.so
             OUTPUT_VARIABLE LIBC_PATH
@@ -860,6 +866,84 @@ elseif(ANDROID)
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
         src/detection/camera/camera_android.c
+    )
+elseif(OHOS)
+    list(APPEND LIBFASTFETCH_SRC
+        src/common/impl/dbus.c
+        src/common/impl/io_unix.c
+        src/common/impl/netif_linux.c
+        src/common/impl/networking_linux.c
+        src/common/impl/processing_linux.c
+        src/common/impl/FFPlatform_unix.c
+        src/common/impl/binary_linux.c
+        src/common/impl/kmod_linux.c
+        src/common/linux/macsmc.c
+        src/detection/battery/battery_linux.c
+        src/detection/bios/bios_linux.c
+        src/detection/board/board_linux.c
+        src/detection/bootmgr/bootmgr_linux.c
+        src/detection/brightness/brightness_linux.c
+        src/detection/btrfs/btrfs_linux.c
+        src/detection/chassis/chassis_linux.c
+        src/detection/codec/codec_linux.c
+        src/detection/cpu/cpu_linux.c
+        src/detection/cpucache/cpucache_linux.c
+        src/detection/cpuusage/cpuusage_linux.c
+        src/detection/cursor/cursor_linux.c
+        src/detection/bluetooth/bluetooth_linux.c
+        src/detection/bluetoothradio/bluetoothradio_linux.c
+        src/detection/disk/disk_linux.c
+        src/detection/dns/dns_linux.c
+        src/detection/physicaldisk/physicaldisk_linux.c
+        src/detection/physicalmemory/physicalmemory_linux.c
+        src/detection/physicalmemory/physicalmemory_shared.c
+        src/detection/diskio/diskio_linux.c
+        src/detection/displayserver/displayserver_ohos.c
+        src/detection/font/font_linux.c
+        src/detection/gpu/gpu_linux.c
+        src/detection/gpu/gpu_drm.c
+        src/detection/gpu/gpu_pci.c
+        src/detection/gpu/gpu_windows.c
+        src/detection/gtk_qt/gtk.c
+        src/detection/host/host_linux.c
+        src/detection/icons/icons_linux.c
+        src/detection/initsystem/initsystem_linux.c
+        src/detection/keyboard/keyboard_linux.c
+        src/detection/libc/libc_linux.c
+        src/detection/lm/lm_linux.c
+        src/detection/loadavg/loadavg_linux.c
+        src/detection/locale/locale_linux.c
+        src/detection/localip/localip_linux.c
+        src/detection/gamepad/gamepad_linux.c
+        src/detection/media/media_linux.c
+        src/detection/memory/memory_linux.c
+        src/detection/mouse/mouse_linux.c
+        src/detection/netio/netio_linux.c
+        src/detection/opengl/opengl_linux.c
+        src/detection/os/os_ohos.c
+        src/detection/packages/packages_linux.c
+        src/detection/packages/packages_nix.c
+        src/detection/poweradapter/poweradapter_linux.c
+        src/detection/powerprofile/powerprofile_linux.c
+        src/detection/processes/processes_linux.c
+        src/detection/gtk_qt/qt.c
+        src/detection/sound/sound_linux.c
+        src/detection/swap/swap_linux.c
+        src/detection/terminalfont/terminalfont_linux.c
+        src/detection/terminalshell/terminalshell_linux.c
+        src/detection/terminalsize/terminalsize_linux.c
+        src/detection/theme/theme_linux.c
+        src/detection/top/top_linux.c
+        src/detection/tpm/tpm_linux.c
+        src/detection/npu/npu_linux.c
+        src/detection/uptime/uptime_linux.c
+        src/detection/users/users_linux.c
+        src/detection/wallpaper/wallpaper_linux.c
+        src/detection/wifi/wifi_linux.c
+        src/detection/wm/wm_linux.c
+        src/detection/de/de_linux.c
+        src/detection/wmtheme/wmtheme_linux.c
+        src/detection/camera/camera_linux.c
     )
 elseif(FreeBSD)
     list(APPEND LIBFASTFETCH_SRC
@@ -1694,7 +1778,7 @@ if(ENABLE_TRACER)
 endif()
 
 # Proprietary GPU driver APIs
-if(LINUX OR FreeBSD OR WIN32)
+if(LINUX OR OHOS OR FreeBSD OR WIN32)
     list(APPEND LIBFASTFETCH_SRC src/detection/gpu/gpu_nvidia.c)
     list(APPEND LIBFASTFETCH_SRC src/detection/gpu/gpu_mthreads.c)
 endif()
@@ -1795,6 +1879,14 @@ if(NOT COMPILER_SUPPORTS_AUTO)
     target_compile_definitions(libfastfetch PUBLIC $<$<COMPILE_LANGUAGE:C>:auto=__auto_type>)
 endif()
 
+# A hack for Clang 15 (the compiler shipped in the OHOS NDK), which supports most C23 features we
+# use except for the `alignas` keyword.
+check_c_source_compiles("int main(void){alignas(8) char c = 0; return c;}" COMPILER_SUPPORTS_ALIGNAS)
+if(NOT COMPILER_SUPPORTS_ALIGNAS)
+    message(WARNING "Compiler does not support C23 'alignas' keyword. A workaround will be applied.")
+    target_compile_definitions(libfastfetch PUBLIC $<$<COMPILE_LANGUAGE:C>:alignas=_Alignas>)
+endif()
+
 if(yyjson_FOUND)
     target_compile_definitions(libfastfetch PUBLIC FF_USE_SYSTEM_YYJSON=1)
     target_link_libraries(libfastfetch PUBLIC yyjson::yyjson)
@@ -1861,6 +1953,8 @@ if(LINUX)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _ATFILE_SOURCE __STDC_WANT_LIB_EXT1__ _FILE_OFFSET_BITS=64 _TIME_BITS=64) # "$<$<CONFIG:Release>:_FORTIFY_SOURCE=3>"
 elseif(ANDROID)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _FILE_OFFSET_BITS=64 "$<$<CONFIG:DEBUG>:__BIONIC_FORTIFY>" "$<$<CONFIG:DEBUG>:__BIONIC_FORTIFY_RUNTIME_CHECKS_ENABLED>")
+elseif(OHOS)
+    target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _ATFILE_SOURCE __STDC_WANT_LIB_EXT1__ _FILE_OFFSET_BITS=64 _TIME_BITS=64)
 elseif(WIN32)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE WIN32_LEAN_AND_MEAN WINRT_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 NOMINMAX UNICODE) # "$<$<CONFIG:Release>:_FORTIFY_SOURCE=3>"
 elseif(APPLE)
@@ -2439,6 +2533,11 @@ elseif(ANDROID)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/detection/media/media_android.c
         ${CMAKE_CURRENT_SOURCE_DIR}/src/detection/codec/codec_android.c
         PROPERTIES COMPILE_OPTIONS "-D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__;-Werror=unguarded-availability")
+elseif(OHOS)
+    target_link_libraries(libfastfetch
+        PRIVATE "m"
+        PRIVATE "native_display_manager"
+    )
 elseif(Haiku)
     target_link_libraries(libfastfetch
         PRIVATE "network"
@@ -2478,14 +2577,19 @@ target_compile_options(libfastfetch PUBLIC
 if(FreeBSD)
     set(CMAKE_REQUIRED_INCLUDES "/usr/local/include" "/usr/include")
 endif()
-if(LINUX OR FreeBSD OR OpenBSD OR NetBSD)
+if(LINUX OR FreeBSD OR OpenBSD OR NetBSD OR OHOS)
     CHECK_INCLUDE_FILE("linux/videodev2.h" HAVE_LINUX_VIDEODEV2)
     if(HAVE_LINUX_VIDEODEV2)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_LINUX_VIDEODEV2=1)
     endif()
 endif()
 if(NOT WIN32)
-    CHECK_INCLUDE_FILE("utmpx.h" HAVE_UTMPX)
+    if(OHOS)
+        # The NDK ships <utmpx.h> with the struct only; getutxent() and friends live in <utmp.h>
+        set(HAVE_UTMPX OFF)
+    else()
+        CHECK_INCLUDE_FILE("utmpx.h" HAVE_UTMPX)
+    endif()
     if(HAVE_UTMPX)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_UTMPX=1)
     endif()
