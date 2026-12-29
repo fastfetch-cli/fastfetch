@@ -1416,7 +1416,7 @@ elseif(WIN32)
         src/detection/npu/npu_windows.c
         src/detection/uptime/uptime_windows.c
         src/detection/users/users_windows.c
-        src/detection/wallpaper/wallpaper_windows.c
+        src/detection/wallpaper/wallpaper_windows.cpp
         src/detection/wifi/wifi_windows.c
         src/detection/wm/wm_windows.c
         src/detection/de/de_nosupport.c

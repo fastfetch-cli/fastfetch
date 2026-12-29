@@ -91,11 +91,6 @@ static void detectPlasma(FFQtResult* result) {
             foundAFile = true;
         }
 
-        ffStrbufSet(&baseDir, configDir);
-        ffStrbufAppendS(&baseDir, "plasma-org.kde.plasma.desktop-appletsrc");
-
-        ffParsePropFile(baseDir.chars, "Image=", &result->wallpaper);
-
         if (allValuesSet(result)) {
             return;
         }

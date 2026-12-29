@@ -92,11 +92,25 @@ static const char* detectLegacyWallpaper(FFstrbuf* result) {
     return "Failed to detect wallpaper from SpringBoard preferences";
 }
 
-const char* ffDetectWallpaper(FFstrbuf* result) {
+static const char* detectWallpaperPath(FFstrbuf* result) {
     NSString* name = detectPosterWallpaper();
     if (name.length > 0) {
         ffStrbufSetS(result, name.UTF8String);
         return nullptr;
     }
     return detectLegacyWallpaper(result);
+}
+
+const char* ffDetectWallpaper(FFlist* results) {
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    const char* error = detectWallpaperPath(&path);
+    if (error != nullptr) {
+        return error;
+    }
+
+    FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
+    ffStrbufInit(&entry->monitorName);
+    ffStrbufInitMove(&entry->path, &path);
+    ffStrbufInit(&entry->name);
+    return nullptr;
 }

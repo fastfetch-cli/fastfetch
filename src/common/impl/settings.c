@@ -334,6 +334,51 @@ FFvariant ffSettingsGetXFConfFirstMatch(const char* channelName, const char* pro
     dbus.lib->ffdbus_message_unref(reply);
     return FF_VARIANT_NULL;
 }
+
+void ffSettingsGetXFConfProperties(const char* channelName, const char* propertyPrefix, FFXfconfPropValueCallback* cb, void* data) {
+    FF_DBUS_AUTO_DESTROY_DATA FFDBusData dbus = {};
+    if (ffDBusLoadData(DBUS_BUS_SESSION, &dbus) != nullptr) {
+        return;
+    }
+
+    DBusMessage* reply = ffDBusGetMethodReply(&dbus, "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", "GetAllProperties", channelName, propertyPrefix);
+    if (!reply) {
+        return;
+    }
+
+    DBusMessageIter rootIterator;
+    if (!dbus.lib->ffdbus_message_iter_init(reply, &rootIterator)) {
+        dbus.lib->ffdbus_message_unref(reply);
+        return;
+    }
+
+    DBusMessageIter arrayIterator;
+    dbus.lib->ffdbus_message_iter_recurse(&rootIterator, &arrayIterator);
+
+    while (true) {
+        if (dbus.lib->ffdbus_message_iter_get_arg_type(&arrayIterator) != DBUS_TYPE_DICT_ENTRY) {
+            FF_DBUS_ITER_CONTINUE(dbus, &arrayIterator)
+        }
+
+        DBusMessageIter dictIterator;
+        dbus.lib->ffdbus_message_iter_recurse(&arrayIterator, &dictIterator);
+
+        const char* key;
+        dbus.lib->ffdbus_message_iter_get_basic(&dictIterator, &key);
+        dbus.lib->ffdbus_message_iter_next(&dictIterator);
+
+        FFstrbuf value = ffStrbufCreate();
+        bool gotValue = ffDBusGetString(&dbus, &dictIterator, &value);
+        bool cont = gotValue ? cb(data, key, value.chars) : true;
+        ffStrbufDestroy(&value);
+        if (!cont) {
+            break;
+        }
+        dbus.lib->ffdbus_message_iter_next(&arrayIterator);
+    }
+
+    dbus.lib->ffdbus_message_unref(reply);
+}
 #else  // FF_HAVE_DBUS
 FFvariant ffSettingsGetXFConf(const char* channelName, const char* propertyName, FFvarianttype type) {
     FF_UNUSED(channelName, propertyName, type)
@@ -343,7 +388,21 @@ FFvariant ffSettingsGetXFConfFirstMatch(const char* channelName, const char* pro
     FF_UNUSED(channelName, propertyPrefix, type, data, cb);
     return FF_VARIANT_NULL;
 }
+void ffSettingsGetXFConfProperties(const char*, const char*, FFXfconfPropValueCallback*, void*) {}
 #endif // FF_HAVE_DBUS
+
+bool ffSettingsGetPlasmaCurrentActivity(FFstrbuf* result) {
+#ifdef FF_HAVE_DBUS
+    FF_DBUS_AUTO_DESTROY_DATA FFDBusData dbus = {};
+    if (ffDBusLoadData(DBUS_BUS_SESSION, &dbus) != nullptr) {
+        return false;
+    }
+    return ffDBusGetPropertyString(&dbus, "org.kde.ActivityManager", "/ActivityManager/Activities", "org.kde.ActivityManager.Activities", "CurrentActivity", result);
+#else
+    FF_UNUSED(result)
+    return false;
+#endif
+}
 
 #ifdef FF_HAVE_SQLITE3
     #include <sqlite3.h>

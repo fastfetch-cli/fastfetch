@@ -1028,6 +1028,51 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
     return nullptr;
 }
 
+#if __riscv__ || __riscv
+// Open source cores have a marchid from the RISC-V registry. It names the core when the kernel gives no uarch line,
+// as on an ACPI boot.
+static void detectRiscvName(FFstrbuf* cpuinfo, FFCPUResult* cpu) {
+    uint64_t archId = UINT64_MAX;
+    uint64_t impId = UINT64_MAX;
+    char* line = nullptr;
+    size_t len = 0;
+    while (ffStrbufGetline(&line, &len, cpuinfo)) {
+        if (ffStrStartsWith(line, "marchid\t\t: ")) {
+            archId = strtoull(line + strlen("marchid\t\t: "), nullptr, 16);
+        } else if (ffStrStartsWith(line, "mimpid\t\t: ")) {
+            impId = strtoull(line + strlen("mimpid\t\t: "), nullptr, 16);
+        }
+        if (archId != UINT64_MAX && impId != UINT64_MAX) {
+            ffStrbufGetlineRestore(&line, &len, cpuinfo);
+            break;
+        }
+    }
+
+    switch (archId) {
+        case 49: {
+            // River by Lilith Semiconductor. mimpid is the version in bits 23:16, the tier in bits 15:8 and the
+            // revision in bits 7:0.
+            static const char* const tiers[] = { "n", "mi", "s", "f", "ma" };
+            uint32_t version = (uint32_t) (impId >> 16) & 0xFF;
+            uint32_t tier = (uint32_t) (impId >> 8) & 0xFF;
+            uint32_t revision = (uint32_t) impId & 0xFF;
+            if (impId == UINT64_MAX || version == 0 || tier == 0 || tier > ARRAY_SIZE(tiers)) {
+                ffStrbufSetStatic(&cpu->name, "River");
+            } else {
+                ffStrbufSetF(&cpu->name, "River RC%u.%s", version, tiers[tier - 1]);
+                if (revision > 0) {
+                    ffStrbufAppendF(&cpu->name, " r%u", revision);
+                }
+            }
+            if (cpu->vendor.length == 0) {
+                ffStrbufSetStatic(&cpu->vendor, "Lilith Semiconductor");
+            }
+            break;
+        }
+    }
+}
+#endif
+
 [[maybe_unused]] static void parseIsa(FFstrbuf* cpuIsa) {
     // Always use the last part of the ISA string. Ref: #590 #1204
     ffStrbufSubstrAfterLastC(cpuIsa, ' ');
@@ -1237,6 +1282,10 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
         }
     #elif __riscv__ || __riscv
         if (cpu->name.length == 0) {
+            // A core known by its marchid gets its own name and no ISA string.
+            if (cpuUarch.length == 0) {
+                detectRiscvName(&cpuinfo, cpu);
+            }
             if (cpuUarch.length > 0) {
                 if (cpu->name.length > 0) {
                     ffStrbufAppendC(&cpu->name, ' ');
@@ -1244,7 +1293,7 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
                 ffStrbufAppend(&cpu->name, &cpuUarch);
             }
 
-            if (cpuIsa.length > 0) {
+            if (cpuIsa.length > 0 && (cpuUarch.length > 0 || cpu->name.length == 0)) {
                 parseIsa(&cpuIsa);
                 if (cpu->name.length > 0) {
                     ffStrbufAppendC(&cpu->name, ' ');

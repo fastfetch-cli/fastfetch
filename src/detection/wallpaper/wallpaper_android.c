@@ -143,19 +143,7 @@ static const char* getWallpaperFile(FFBinder* binder, uint32_t handle, const cha
     return nullptr;
 }
 
-const char* ffDetectWallpaper(FFstrbuf* result) {
-    // The binder route below reads Android's own wallpaper, which is the one behind the launcher
-    // only while SurfaceFlinger is the display server. A Termux:X11 or Wayland session runs a real
-    // compositor on top of the device, and the wallpaper visible there belongs to that desktop, not
-    // to Android -- so that case is handed to the Linux implementation, which knows GTK and Qt
-    // settings. Wallpaper is only reported for one of the two, never merged.
-    const FFDisplayServerResult* wm = ffConnectDisplayServer();
-    if (!ffStrbufIgnCaseEqualS(&wm->wmProtocolName, FF_WM_PROTOCOL_SURFACEFLINGER)) {
-        FF_DEBUG("The display server is \"%s\", so the Linux implementation answers", wm->wmProtocolName.chars);
-        const char* ffDetectWallpaperLinux(FFstrbuf* result);
-        return ffDetectWallpaperLinux(result);
-    }
-
+static const char* detectWallpaperAndroid(FFstrbuf* result) {
     char package[FF_WALLPAPER_ANDROID_PACKAGE_SIZE];
     if (!ffAndroidGetOwnPackage(package, sizeof(package))) {
         FF_DEBUG("Cannot determine the package name of this process");
@@ -203,4 +191,30 @@ const char* ffDetectWallpaper(FFstrbuf* result) {
 
     FF_DEBUG("The system wallpaper is not a file (%s), so the lock screen is asked for instead", error);
     return getWallpaperFile(&binder, service.handle, package, FF_WALLPAPER_ANDROID_WHICH_LOCK, transaction, result);
+}
+
+const char* ffDetectWallpaper(FFlist* results) {
+    // The binder route below reads Android's own wallpaper, which is the one behind the launcher
+    // only while SurfaceFlinger is the display server. A Termux:X11 or Wayland session runs a real
+    // compositor on top of the device, and the wallpaper visible there belongs to that desktop, not
+    // to Android -- so that case is handed to the Linux implementation, which knows GTK and Qt
+    // settings. Wallpaper is only reported for one of the two, never merged.
+    const FFDisplayServerResult* wm = ffConnectDisplayServer();
+    if (!ffStrbufIgnCaseEqualS(&wm->wmProtocolName, FF_WM_PROTOCOL_SURFACEFLINGER)) {
+        FF_DEBUG("The display server is \"%s\", so the Linux implementation answers", wm->wmProtocolName.chars);
+        const char* ffDetectWallpaperLinux(FFlist* results);
+        return ffDetectWallpaperLinux(results);
+    }
+
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    const char* error = detectWallpaperAndroid(&path);
+    if (error != nullptr) {
+        return error;
+    }
+
+    FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
+    ffStrbufInit(&entry->monitorName);
+    ffStrbufInitMove(&entry->path, &path);
+    ffStrbufInit(&entry->name);
+    return nullptr;
 }
