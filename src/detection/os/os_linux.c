@@ -1,5 +1,6 @@
 #include "os.h"
 #include "common/arrutil.h"
+#include "common/library.h"
 #include "common/properties.h"
 #include "common/parsing.h"
 #include "common/io.h"
@@ -378,6 +379,74 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
     }
 }
 
+#ifndef FF_DISABLE_DLOPEN
+typedef int (*FFGetParameterFn)(const char* key, const char* def, char* value, uint32_t len);
+
+static bool getHarmonyOSParameter(FFGetParameterFn getParameter, const char* key, FFstrbuf* result) {
+    char value[128];
+    int len = getParameter(key, "", value, sizeof(value));
+    if (len <= 0) {
+        return false;
+    }
+    ffStrbufSetS(result, value);
+    return true;
+}
+
+[[maybe_unused]] static bool detectHarmonyOS(FFOSResult* os) {
+    FF_LIBRARY_LOAD(begetutil, false, "libbegetutil.z.so", -1, "libparameter.so", -1)
+    FFGetParameterFn getParameter = (FFGetParameterFn) dlsym(begetutil, "GetParameter");
+    if (!getParameter) {
+        return false;
+    }
+
+    FF_STRBUF_AUTO_DESTROY osName = ffStrbufCreate();
+    if (!getHarmonyOSParameter(getParameter, "const.product.os.dist.name", &osName) ||
+        !ffStrbufEqualS(&osName, "HarmonyOS")) {
+        return false;
+    }
+
+    ffStrbufSetS(&os->id, "harmonyos");
+    ffStrbufSetS(&os->idLike, "harmonyos");
+    ffStrbufSetS(&os->name, "HarmonyOS");
+
+    FF_STRBUF_AUTO_DESTROY version = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY versionID = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY api = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY prettyName = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY buildID = ffStrbufCreate();
+
+    if (getHarmonyOSParameter(getParameter, "const.product.os.dist.version", &version)) {
+        ffStrbufSet(&os->version, &version);
+    }
+    if (!getHarmonyOSParameter(getParameter, "const.product.incremental.version", &versionID)) {
+        ffStrbufSet(&versionID, &version);
+    }
+    ffStrbufSet(&os->versionID, &versionID);
+
+    if (getHarmonyOSParameter(getParameter, "const.ohos.apiversion", &api)) {
+        ffStrbufSetF(&os->variant, "API %s", api.chars);
+    }
+
+    if (getHarmonyOSParameter(getParameter, "const.product.software.version.name", &prettyName)) {
+        if (versionID.length > 0) {
+            ffStrbufAppendC(&prettyName, ' ');
+            ffStrbufAppend(&prettyName, &versionID);
+        }
+        ffStrbufSet(&os->prettyName, &prettyName);
+    } else if (version.length > 0) {
+        ffStrbufSetF(&os->prettyName, "HarmonyOS %s", version.chars);
+    } else {
+        ffStrbufSetS(&os->prettyName, "HarmonyOS");
+    }
+
+    if (getHarmonyOSParameter(getParameter, "const.product.software.version", &buildID)) {
+        ffStrbufSet(&os->buildID, &buildID);
+    }
+
+    return true;
+}
+#endif
+
 static void detectOS(FFOSResult* os) {
 #ifdef FF_CUSTOM_OS_RELEASE_PATH
     parseOsRelease(FF_STR(FF_CUSTOM_OS_RELEASE_PATH), os);
@@ -405,6 +474,11 @@ static void detectOS(FFOSResult* os) {
     }
     if (os->id.length == 0 && os->name.length == 0 && os->prettyName.length == 0) {
         // HarmonyOS has no os-release file
+        #ifndef FF_DISABLE_DLOPEN
+        if (detectHarmonyOS(os)) {
+            return;
+        }
+        #endif
         if (ffStrbufEqualS(&instance.state.platform.sysinfo.name, "HarmonyOS")) {
             ffStrbufSetS(&os->id, "harmonyos");
             ffStrbufSetS(&os->idLike, "harmonyos");
