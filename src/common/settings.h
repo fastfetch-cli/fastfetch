@@ -26,6 +26,9 @@ FFvariant ffSettingsGetGnome(const char* dconfKey, const char* gsettingsSchemaNa
 FFvariant ffSettingsGetXFConf(const char* channelName, const char* propertyName, FFvarianttype type);
 typedef bool FFTestXfconfPropCallback(void* data, const char* propertyName); // Return false to break loop
 FFvariant ffSettingsGetXFConfFirstMatch(const char* channelName, const char* propertyPrefix, FFvarianttype type, void* data, FFTestXfconfPropCallback* cb);
+typedef bool FFXfconfPropValueCallback(void* data, const char* propertyName, const char* value); // Return false to stop iteration
+void ffSettingsGetXFConfProperties(const char* channelName, const char* propertyPrefix, FFXfconfPropValueCallback* cb, void* data);
+bool ffSettingsGetPlasmaCurrentActivity(FFstrbuf* result);
 
 int ffSettingsGetSQLite3Int(const char* dbPath, const char* query);
 bool ffSettingsGetSQLite3String(const char* dbPath, const char* query, FFstrbuf* result);
