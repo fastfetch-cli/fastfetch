@@ -7,6 +7,7 @@ Changes:
 * Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
 
 Features:
+* Added Keyboard, Mouse and Gamepad detection on HarmonyOS via `libohinput.so` and `libohgame_controller.z.so`, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Keyboard / Mouse / Gamepad, OHOS)
 * Added Sound detection on HarmonyOS via `libohaudio.so`, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Sound, OHOS)
 * Added Battery, Wifi and Camera detection on HarmonyOS via the NDK APIs, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Battery / Wifi / Camera, OHOS)
 * Added HarmonyOS (OHOS) platform support: OS / Host / Board / BIOS detection uses the `libdeviceinfo_ndk.z.so` NDK API, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Host / Board / BIOS / Display, OHOS)

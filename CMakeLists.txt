@@ -908,16 +908,17 @@ elseif(OHOS)
         src/detection/host/host_ohos.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_linux.c
+        src/detection/input/input_ohos.c
+        src/detection/keyboard/keyboard_ohos.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_linux.c
         src/detection/locale/locale_linux.c
         src/detection/localip/localip_linux.c
-        src/detection/gamepad/gamepad_linux.c
+        src/detection/gamepad/gamepad_ohos.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_linux.c
+        src/detection/mouse/mouse_ohos.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_ohos.c
@@ -2542,6 +2543,8 @@ elseif(OHOS)
         PRIVATE "ohcamera"
         PRIVATE "ohaudio"
         PRIVATE "deviceinfo_ndk.z"
+        PRIVATE "ohinput"
+        PRIVATE "ohgame_controller.z"
     )
 elseif(Haiku)
     target_link_libraries(libfastfetch
