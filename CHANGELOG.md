@@ -7,14 +7,6 @@ Changes:
 * Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
 
 Features:
-* Added Cursor detection on HarmonyOS via the `OH_Input_CursorInfo_*` NDK APIs, reporting pointer style, color and size level. (Cursor, OHOS)
-* Added Harmonybrew package counting on HarmonyOS from its Homebrew-style Cellar and Caskroom directories. (Packages, OHOS)
-* Added Keyboard, Mouse and Gamepad detection on HarmonyOS via `libohinput.so` and `libohgame_controller.z.so`, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Keyboard / Mouse / Gamepad, OHOS)
-* Added Sound detection on HarmonyOS via `libohaudio.so`, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Sound, OHOS)
-* Added Battery, Wifi and Camera detection on HarmonyOS via the NDK APIs, with weak-linked entry points and graceful fallback when permissions or newer APIs are unavailable. (Battery / Wifi / Camera, OHOS)
-* Added HarmonyOS (OHOS) platform support: OS / Host / Board / BIOS detection uses the `libdeviceinfo_ndk.z.so` NDK API, and Display detection uses the NDK `OH_NativeDisplayManager` API over IPC. (OS / Host / Board / BIOS / Display, OHOS)
-* Added SpringBoard as the window manager on iOS, with its version read from `SpringBoard.app/Info.plist`. (DisplayServer / WM, iOS)
-* Added iGhostVT terminal detection on iOS: pretty name, version from the app bundle's `Info.plist`, and terminal font family/size from its Ghostty preferences. (Terminal / TerminalFont, iOS)
 * Added `kitty-stream` logo type, which streams the image file to the terminal using the Kitty graphics protocol without decoding it. (Logo)
 * Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
@@ -24,6 +16,14 @@ Features:
     * Added `awww`, `hyprpaper` and `swaybg` wallpaper detection on Linux. (#2929, Linux)
     * Added multi-monitor detection on POSIX (XFCE4 and KDE Plasma only), Windows and macOS.
     * Added localized wallpaper name detection on macOS for built-in aerial wallpapers (macOS)
+* HarmonyOS support improvements
+    * Added HarmonyOS (OHOS) platform support with NDK-based OS, Host, Board, BIOS and Display detection.
+    * Added Battery, Wifi, Camera and Sound detection via NDK APIs.
+    * Added Keyboard, Mouse, Gamepad and Cursor detection via input NDK APIs.
+    * Added Harmonybrew package counting.
+* iOS support improvements
+    * Added iGhostVT terminal version and font detection.
+    * Added SpringBoard as the window manager
 
 Bugfixes:
 * Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)
