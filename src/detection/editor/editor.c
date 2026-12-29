@@ -61,9 +61,12 @@ const char* ffDetectEditor(FFEditorResult* result) {
         return notAnExecutable(isVisual);
     }
 
+#ifdef _WIN32
     if (ffIsAbsolutePath(result->name.chars)) {
         ffStrbufSet(&result->path, &result->name);
-    } else {
+    } else
+#endif
+    {
         const char* error = ffFindExecutableInPath(result->name.chars, &result->path);
         if (error) {
             // Reporting success here is what made `EDITOR="code -w"` print the raw value: the module
@@ -75,9 +78,7 @@ const char* ffDetectEditor(FFEditorResult* result) {
     {
         char buf[PATH_MAX + 1];
         if (!realpath(result->path.chars, buf)) {
-            // An absolute `$VISUAL`/`$EDITOR` is copied into `path` before it is verified, so a path
-            // that does not exist has to be reported here instead of being handed to the caller as
-            // if it had been checked.
+            // On Windows this is the first check that an absolute editor path exists.
             return notAnExecutable(isVisual);
         }
 

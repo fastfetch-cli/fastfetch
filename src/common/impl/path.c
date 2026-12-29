@@ -4,7 +4,22 @@
 #include "common/arrutil.h"
 
 #if !_WIN32
+static bool isExecutableFile(const char* path) {
+    struct stat st;
+    return access(path, X_OK) == 0 && stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
 const char* ffFindExecutableInPath(const char* name, FFstrbuf* result) {
+    // A command containing a slash names a file directly, even when the path is relative.
+    if (strchr(name, '/')) {
+        if (!isExecutableFile(name)) {
+            ffStrbufClear(result);
+            return "Executable not found";
+        }
+        ffStrbufSetS(result, name);
+        return nullptr;
+    }
+
     char* path = getenv("PATH");
     if (!path) {
         FF_DEBUG("The PATH environment variable is not set");
@@ -44,8 +59,7 @@ const char* ffFindExecutableInPath(const char* name, FFstrbuf* result) {
             continue;
         }
     #else
-        struct stat st;
-        if (access(result->chars, X_OK) != 0 || stat(result->chars, &st) != 0 || !S_ISREG(st.st_mode)) {
+        if (!isExecutableFile(result->chars)) {
             continue;
         }
     #endif
