@@ -878,7 +878,7 @@ elseif(OHOS)
         src/common/impl/binary_linux.c
         src/common/impl/kmod_linux.c
         src/common/linux/macsmc.c
-        src/detection/battery/battery_linux.c
+        src/detection/battery/battery_ohos.c
         src/detection/bios/bios_ohos.c
         src/detection/board/board_ohos.c
         src/detection/bootmgr/bootmgr_linux.c
@@ -939,11 +939,11 @@ elseif(OHOS)
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
         src/detection/wallpaper/wallpaper_linux.c
-        src/detection/wifi/wifi_linux.c
+        src/detection/wifi/wifi_ohos.c
         src/detection/wm/wm_linux.c
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
-        src/detection/camera/camera_linux.c
+        src/detection/camera/camera_ohos.c
     )
 elseif(FreeBSD)
     list(APPEND LIBFASTFETCH_SRC
@@ -2537,6 +2537,9 @@ elseif(OHOS)
     target_link_libraries(libfastfetch
         PRIVATE "m"
         PRIVATE "native_display_manager"
+        PRIVATE "wifi_ndk"
+        PRIVATE "ohbattery_info"
+        PRIVATE "ohcamera"
     )
 elseif(Haiku)
     target_link_libraries(libfastfetch
