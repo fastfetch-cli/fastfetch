@@ -1,6 +1,5 @@
 #include "terminalfont.h"
 #include "common/font.h"
-#include "common/properties.h"
 #include "detection/terminalshell/terminalshell.h"
 
 #include <stdlib.h>
@@ -56,87 +55,9 @@ static void detectNewTerm(FFTerminalFontResult* terminalFont) {
     ffFontInitValues(&terminalFont->font, fontName.UTF8String, size.chars);
 }
 
-static void detectIghostvt(FFTerminalFontResult* terminalFont) {
-    // iGhostVT keeps `Terminal.fontSize` (base size, default 10 on iOS) and
-    // `Terminal.customConfiguration` (user Ghostty lines) in UserDefaults of the iOS app,
-    // which lives in the rootfs home rather than the jailbreak bootstrap home. Per-tab zoom
-    // is a runtime session attribute and is not persisted to disk.
-    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
-    NSDictionary* dict = nil;
-
-    ffStrbufSetS(&path, "/var/mobile/Library/Preferences/wiki.qaq.iGhostVT.plist");
-    dict = [NSDictionary dictionaryWithContentsOfFile:@(path.chars)];
-
-    const char* homes[] = { getenv("HOME"), instance.state.platform.homeDir.chars };
-    for (uint32_t i = 0; i < sizeof(homes) / sizeof(homes[0]) && !dict; ++i) {
-        if (homes[i] == nullptr || *homes[i] == '\0') continue;
-        ffStrbufSetF(&path, "%s/Library/Preferences/wiki.qaq.iGhostVT.plist", homes[i]);
-        dict = [NSDictionary dictionaryWithContentsOfFile:@(path.chars)];
-    }
-
-    if (!dict && instance.state.platform.exePath.length > 0) {
-        ffStrbufSet(&path, &instance.state.platform.exePath);
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufAppendS(&path, "/var/mobile/Library/Preferences/wiki.qaq.iGhostVT.plist");
-        dict = [NSDictionary dictionaryWithContentsOfFile:@(path.chars)];
-    }
-
-    FF_STRBUF_AUTO_DESTROY fontName = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY fontNameFallback = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY fontSize = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
-    FF_STRBUF_AUTO_DESTROY temp = ffStrbufCreate();
-
-    NSNumber* sizeNumber = dict[@"Terminal.fontSize"];
-    if ([sizeNumber isKindOfClass:NSNumber.class]) {
-        ffStrbufSetF(&fontSize, "%g", sizeNumber.floatValue);
-    } else {
-        ffStrbufSetStatic(&fontSize, "10");
-    }
-
-    NSString* customConfig = dict[@"Terminal.customConfiguration"];
-    if ([customConfig isKindOfClass:NSString.class] && customConfig.length > 0) {
-        ffStrbufSetS(&config, customConfig.UTF8String);
-        char* line = nullptr;
-        size_t len = 0;
-        while (ffStrbufGetline(&line, &len, &config)) {
-            if (ffParsePropLine(line, "font-family =", &temp)) {
-                // Ghostty appends to a fallback list; the first entry is the primary font.
-                if (temp.length == 0) {
-                    ffStrbufClear(&fontName);
-                    ffStrbufClear(&fontNameFallback);
-                } else if (fontName.length == 0) {
-                    ffStrbufSet(&fontName, &temp);
-                } else if (fontNameFallback.length == 0) {
-                    ffStrbufSet(&fontNameFallback, &temp);
-                }
-                ffStrbufClear(&temp);
-            } else if (ffParsePropLine(line, "font-size =", &temp)) {
-                ffStrbufDestroy(&fontSize);
-                ffStrbufInitMove(&fontSize, &temp);
-            }
-        }
-    }
-
-    if (fontName.length == 0) {
-        ffStrbufSetStatic(&fontName, "JetBrainsMono Nerd Font");
-    }
-
-    ffFontInitMoveValues(&terminalFont->font, &fontName, &fontSize, nullptr);
-    if (fontNameFallback.length > 0) {
-        ffFontInitValues(&terminalFont->fallback, fontNameFallback.chars, nullptr);
-    }
-}
-
 bool ffDetectTerminalFontPlatform(const FFTerminalResult* terminal, FFTerminalFontResult* terminalFont) {
     if (ffStrbufIgnCaseEqualS(&terminal->processName, "NewTerm")) {
         detectNewTerm(terminalFont);
-    } else if (ffStrbufIgnCaseEqualS(&terminal->processName, "ighostvtd-io") ||
-               ffStrbufIgnCaseEqualS(&terminal->processName, "ighostvtd") ||
-               ffStrbufIgnCaseEqualS(&terminal->processName, "iGhostVT")) {
-        detectIghostvt(terminalFont);
     } else {
         return false;
     }
