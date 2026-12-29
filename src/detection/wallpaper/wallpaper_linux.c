@@ -19,8 +19,9 @@
 
 static void addWallpaperResult(FFlist* results, const char* name, const char* path) {
     FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
-    ffStrbufInitS(&entry->name, name ? name : "");
+    ffStrbufInitS(&entry->monitorName, name ? name : "");
     ffStrbufInitS(&entry->path, path);
+    ffStrbufInit(&entry->name);
 }
 
 static void addResultForAllDisplays(FFlist* results, const FFDisplayServerResult* wm, const char* path) {
@@ -42,8 +43,9 @@ static inline void wrapYyjsonFree(yyjson_doc** doc) {
 
 static void addWallpaperResultWithPath(FFlist* results, const char* name, const char* path) {
     FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
-    ffStrbufInitS(&entry->name, name ? name : "");
+    ffStrbufInitS(&entry->monitorName, name ? name : "");
     ffStrbufInit(&entry->path);
+    ffStrbufInit(&entry->name);
     if (ffIsAbsolutePath(path)) {
         ffStrbufAppendS(&entry->path, path);
     } else {
@@ -234,8 +236,9 @@ static void parseHyprpaperConfigFile(const char* configPath, FFlist* blocks, int
             if (line[0] == '}') {
                 if (wallpaperPath.length) {
                     FFWallpaperResult* block = FF_LIST_ADD(FFWallpaperResult, *blocks);
-                    ffStrbufInitS(&block->name, monitor.chars);
+                    ffStrbufInitS(&block->monitorName, monitor.chars);
                     ffStrbufInitS(&block->path, wallpaperPath.chars);
+                    ffStrbufInit(&block->name);
                 }
                 ffStrbufClear(&monitor);
                 ffStrbufClear(&wallpaperPath);
@@ -367,11 +370,11 @@ static const FFWallpaperResult* findHyprpaperBlock(const FFlist* blocks, const F
     const FFWallpaperResult* fallback = nullptr;
     for (uint32_t i = blocks->length; i > 0; --i) {
         const FFWallpaperResult* block = FF_LIST_GET(FFWallpaperResult, *blocks, i - 1);
-        if (block->name.length == 0 || ffStrbufEqualS(&block->name, "*")) {
+        if (block->monitorName.length == 0 || ffStrbufEqualS(&block->monitorName, "*")) {
             if (!fallback) {
                 fallback = block;
             }
-        } else if (ffStrbufEqual(&block->name, monitorName)) {
+        } else if (ffStrbufEqual(&block->monitorName, monitorName)) {
             return block;
         }
     }
@@ -408,13 +411,13 @@ static const char* detectHyprpaperConfig(const FFDisplayServerResult* wm, FFlist
             bool duplicate = false;
             for (uint32_t j = before; j < results->length; ++j) {
                 const FFWallpaperResult* added = FF_LIST_GET(FFWallpaperResult, *results, j);
-                if (ffStrbufEqual(&added->name, &block->name)) {
+                if (ffStrbufEqual(&added->monitorName, &block->monitorName)) {
                     duplicate = true;
                     break;
                 }
             }
             if (!duplicate) {
-                addWallpaperResult(results, block->name.chars, resolved.chars);
+                addWallpaperResult(results, block->monitorName.chars, resolved.chars);
             }
             ffStrbufClear(&resolved);
         }
@@ -745,7 +748,7 @@ static const char* detectSwaybg(const FFDisplayServerResult* wm, FFlist* results
             ffWallpaperDestroyResults(&best);
             best.length = 0;
             FF_LIST_FOR_EACH (FFWallpaperResult, result, candidate) {
-                addWallpaperResult(&best, result->name.chars, result->path.chars);
+                addWallpaperResult(&best, result->monitorName.chars, result->path.chars);
             }
         }
         ffWallpaperDestroyResults(&candidate);
@@ -758,7 +761,7 @@ static const char* detectSwaybg(const FFDisplayServerResult* wm, FFlist* results
     }
 
     FF_LIST_FOR_EACH (FFWallpaperResult, result, best) {
-        addWallpaperResult(results, result->name.chars, result->path.chars);
+        addWallpaperResult(results, result->monitorName.chars, result->path.chars);
     }
     ffWallpaperDestroyResults(&best);
     return nullptr;

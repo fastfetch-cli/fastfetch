@@ -3,8 +3,9 @@
 #include "fastfetch.h"
 
 typedef struct FFWallpaperResult {
-    FFstrbuf name; // monitor or output name; empty when unknown or shared by all monitors
+    FFstrbuf monitorName; // monitor or output name; empty when unknown or shared by all monitors
     FFstrbuf path; // file path or identifier of the wallpaper
+    FFstrbuf name; // localized wallpaper name; empty when unknown
 } FFWallpaperResult;
 
 // Appends one FFWallpaperResult per monitor/output (or a single unnamed one when only a
@@ -14,7 +15,8 @@ const char* ffDetectWallpaper(FFlist* result);
 
 static inline void ffWallpaperDestroyResults(FFlist* results) {
     FF_LIST_FOR_EACH (FFWallpaperResult, result, *results) {
-        ffStrbufDestroy(&result->name);
+        ffStrbufDestroy(&result->monitorName);
         ffStrbufDestroy(&result->path);
+        ffStrbufDestroy(&result->name);
     }
 }

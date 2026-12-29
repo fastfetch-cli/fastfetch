@@ -4,7 +4,7 @@ Changes:
 * Fastfetch on Windows no longer discovers configuration files in ProgramData due to security concerns. (Windows)
 * Replaced the Codec module's `useVulkan` boolean with an `api` string option supporting `auto` (default), `vulkan`, and platform-specific APIs: `va-api` / `vdpau` on Linux and other Unix platforms, `d3d12va` / `d3d11va` on Windows, `videotoolbox` on macOS, and `mediacodec` on Android. An explicit `api` disables fallback. (Codec)
 * Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "prefixLen", "type" }` objects instead of comma-joined strings. `addr` no longer carries the `/N` suffix (it is reported separately in `prefixLen` when `showPrefixLen` is enabled), `type` exposes the address scope and, for IPv6, its state flags, `flags` is now an array of strings instead of a comma-joined string, and `{ipv4}`, `{ipv6}` and `{flags}` are passed as string lists to custom `format` strings (Lua scripts receive them as tables, plain text joins them with `, `). (LocalIp)
-* Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "name", "path" }` objects instead of a single path string, and `{name}` is available in format and key strings. (Wallpaper)
+* Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
 
 Features:
 * Added SpringBoard as the window manager on iOS, with its version read from `SpringBoard.app/Info.plist`. (DisplayServer / WM, iOS)
@@ -17,6 +17,7 @@ Features:
 * Wallpaper module improvements
     * Added `awww`, `hyprpaper` and `swaybg` wallpaper detection on Linux. (#2929, Linux)
     * Added multi-monitor detection on POSIX (XFCE4 and KDE Plasma only), Windows and macOS.
+    * Added localized wallpaper name detection on macOS for built-in aerial wallpapers (macOS)
 
 Bugfixes:
 * Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)

@@ -109,7 +109,8 @@ const char* ffDetectWallpaper(FFlist* results) {
     }
 
     FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
-    ffStrbufInit(&entry->name);
+    ffStrbufInit(&entry->monitorName);
     ffStrbufInitMove(&entry->path, &path);
+    ffStrbufInit(&entry->name);
     return nullptr;
 }

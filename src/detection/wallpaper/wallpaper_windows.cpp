@@ -52,12 +52,13 @@ static BOOL CALLBACK detectMonitorWallpaper(HMONITOR hMonitor, HDC /*hdc*/, LPRE
 
         FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *context->results);
         if (displayName) {
-            ffStrbufInitCopy(&entry->name, displayName);
+            ffStrbufInitCopy(&entry->monitorName, displayName);
         } else {
             FF_DEBUG("No display matched HMONITOR %p, falling back to GDI name", static_cast<void*>(hMonitor));
-            ffStrbufInitWS(&entry->name, monitorInfo.szDevice);
+            ffStrbufInitWS(&entry->monitorName, monitorInfo.szDevice);
         }
         ffStrbufInitWS(&entry->path, wallpaper);
+        ffStrbufInit(&entry->name);
     }
 
     CoTaskMemFree(wallpaper);

@@ -39,7 +39,7 @@ bool ffPrintWallpaper(FFWallpaperOptions* options) {
     bool sameWallpaper = true;
     FFWallpaperResult* first = FF_LIST_FIRST(FFWallpaperResult, results);
     FF_LIST_FOR_EACH (FFWallpaperResult, result, results) {
-        if (!ffStrbufEqual(&first->path, &result->path)) {
+        if (!ffStrbufEqual(&first->path, &result->path) || !ffStrbufEqual(&first->name, &result->name)) {
             sameWallpaper = false;
             break;
         }
@@ -51,11 +51,12 @@ bool ffPrintWallpaper(FFWallpaperOptions* options) {
         FFWallpaperResult* result = FF_LIST_GET(FFWallpaperResult, results, i);
         uint32_t moduleIndex = count == 1 ? 0 : i + 1;
         const char* filename = getFileName(&result->path);
+        const char* name = result->name.length > 0 ? result->name.chars : filename;
 
         ffStrbufClear(&key);
         if (options->moduleArgs.key.length == 0) {
-            if (moduleIndex > 0 && result->name.length) {
-                ffStrbufAppendF(&key, "%s (%s)", FF_MODULE_GET_DISPLAY_NAME(Wallpaper), result->name.chars);
+            if (moduleIndex > 0 && result->monitorName.length) {
+                ffStrbufAppendF(&key, "%s (%s)", FF_MODULE_GET_DISPLAY_NAME(Wallpaper), result->monitorName.chars);
             } else if (moduleIndex > 0) {
                 ffStrbufAppendF(&key, "%s (%u)", FF_MODULE_GET_DISPLAY_NAME(Wallpaper), (unsigned) moduleIndex);
             } else {
@@ -64,6 +65,7 @@ bool ffPrintWallpaper(FFWallpaperOptions* options) {
         } else {
             FF_PARSE_FORMAT_STRING_CHECKED(&key, &options->moduleArgs.key, ((FFformatarg[]) {
                                                                                FF_ARG(moduleIndex, "index"),
+                                                                               FF_ARG(result->monitorName, "monitor-name"),
                                                                                FF_ARG(result->name, "name"),
                                                                                FF_ARG(options->moduleArgs.keyIcon, "icon"),
                                                                                FF_ARG(FF_MODULE_GET_DISPLAY_NAME(Wallpaper), "module-name"),
@@ -72,11 +74,12 @@ bool ffPrintWallpaper(FFWallpaperOptions* options) {
 
         if (options->moduleArgs.outputFormat.length == 0) {
             ffPrintLogoAndKey(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY);
-            puts(filename);
+            puts(name);
         } else {
             FF_PRINT_FORMAT_CHECKED(key.chars, 0, &options->moduleArgs, FF_PRINT_TYPE_NO_CUSTOM_KEY, ((FFformatarg[]) {
                                                                                                           FF_ARG(filename, "file-name"),
                                                                                                           FF_ARG(result->path, "full-path"),
+                                                                                                          FF_ARG(result->monitorName, "monitor-name"),
                                                                                                           FF_ARG(result->name, "name"),
                                                                                                       }));
         }
@@ -115,8 +118,9 @@ bool ffGenerateWallpaperJsonResult([[maybe_unused]] FFWallpaperOptions* options,
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, module, "result");
     FF_LIST_FOR_EACH (FFWallpaperResult, result, results) {
         yyjson_mut_val* obj = yyjson_mut_arr_add_obj(doc, arr);
-        yyjson_mut_obj_add_strbuf(doc, obj, "name", &result->name);
+        yyjson_mut_obj_add_strbuf(doc, obj, "monitorName", &result->monitorName);
         yyjson_mut_obj_add_strbuf(doc, obj, "path", &result->path);
+        yyjson_mut_obj_add_strbuf(doc, obj, "name", &result->name);
     }
 
     ffWallpaperDestroyResults(&results);
@@ -166,7 +170,8 @@ FFModuleBaseInfo ffWallpaperModuleInfo = {
     .formatArgs = FF_FORMAT_ARG_LIST(((FFModuleFormatArg[]) {
         { "File name", "file-name" },
         { "Full path", "full-path" },
-        { "Monitor name *", "name" },
+        { "Wallpaper name *", "name" },
+        { "Monitor name *", "monitor-name" },
     })),
     .defaultOrder = 280,
 };
