@@ -80,6 +80,20 @@ jobs:
     with:
       abi: ${{ matrix.abi }}
 
+  ohos:
+    needs: no-features-test
+    name: OHOS-${{ matrix.abi }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        abi:
+          - arm64-v8a
+          - x86_64
+    uses: ./.github/workflows/build-ohos.yml
+    with:
+      abi: ${{ matrix.abi }}
+
   macos-hosts:
     needs: no-features-test
     name: macOS-universal

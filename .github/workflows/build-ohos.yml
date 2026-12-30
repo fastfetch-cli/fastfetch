@@ -1,0 +1,81 @@
+name: Reusable OHOS
+
+on:
+  workflow_call:
+    inputs:
+      abi:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_TYPE: ${{ vars.CMAKE_BUILD_TYPE || 'RelWithDebInfo' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: setup OpenHarmony SDK
+        uses: openharmony-rs/setup-ohos-sdk@cfd996a9cff9e72a7e59827cb5424fcfae4ada3e # 7.0 support
+        with:
+          version: '7.0'
+          components: 'native;toolchains'
+
+      - name: configure project
+        env:
+          PKG_CONFIG_LIBDIR: /dev/null
+        run: |
+          cmake -S . -B build-ohos \
+            -DSET_TWEAK=OFF -DBUILD_TESTS=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="${OHOS_SDK_NATIVE}/build/cmake/ohos.toolchain.cmake" \
+            -DOHOS_ARCH="${{ inputs.abi }}"
+
+      - name: build project
+        run: cmake --build build-ohos --verbose -j4
+
+      - name: print ELF information
+        run: |
+          file build-ohos/fastfetch
+          readelf --wide -h build-ohos/fastfetch
+          readelf --wide -d build-ohos/fastfetch
+
+      - name: add hdc to PATH
+        if: inputs.abi == 'x86_64'
+        run: echo "$(dirname "${OHOS_SDK_NATIVE}")/toolchains" >> "$GITHUB_PATH"
+
+      - name: start Oniro emulator
+        if: inputs.abi == 'x86_64'
+        uses: openharmony-rs/emulator-action@07afed5305e89fbdac4f6e8a5560e61e3dcb77ae # v1
+        with:
+          release: v7.0
+
+      # hdc shell may return success even when a device command fails.
+      - name: run in OpenHarmony
+        if: inputs.abi == 'x86_64'
+        run: |
+          hdc -t 127.0.0.1:55555 file send build-ohos/fastfetch /data/local/tmp/fastfetch
+          hdc -t 127.0.0.1:55555 file send build-ohos/flashfetch /data/local/tmp/flashfetch
+          hdc -t 127.0.0.1:55555 file send presets/ci.jsonc /data/local/tmp/fastfetch-ci.jsonc
+          output="$(timeout 180 hdc -t 127.0.0.1:55555 shell '
+            chmod +x /data/local/tmp/fastfetch /data/local/tmp/flashfetch &&
+            /data/local/tmp/fastfetch --version &&
+            /data/local/tmp/fastfetch --list-features &&
+            /data/local/tmp/fastfetch -c /data/local/tmp/fastfetch-ci.jsonc --format json &&
+            /data/local/tmp/flashfetch &&
+            printf "\nFASTFETCH_OHOS_CI_SUCCESS\n"
+          ')" || { printf '%s\n' "$output"; exit 1; }
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | tr -d '\r' | grep -Fxq FASTFETCH_OHOS_CI_SUCCESS
+
+      - name: upload emulator log on failure
+        if: failure() && inputs.abi == 'x86_64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oniro-emulator-log
+          path: /tmp/oniro-emulator.log
+          if-no-files-found: ignore
