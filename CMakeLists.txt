@@ -3038,6 +3038,10 @@ if(APPLE)
     else()
         string(TOLOWER "${CMAKE_PROJECT_NAME}-macos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME) # use macos instead of darwin
     endif()
+elseif(OHOS)
+    # OHOS forces IS_MUSL on, so it has to be tested before IS_MUSL, or the package would be
+    # named like the musl Linux build.
+    string(TOLOWER "${CMAKE_PROJECT_NAME}-ohos-${CMAKE_SYSTEM_PROCESSOR}" CPACK_PACKAGE_FILE_NAME)
 elseif(IS_MUSL)
     string(TOLOWER "${CMAKE_PROJECT_NAME}-musl-${CMAKE_SYSTEM_PROCESSOR}" CPACK_PACKAGE_FILE_NAME)
 else()

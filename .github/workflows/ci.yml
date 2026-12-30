@@ -216,6 +216,7 @@ jobs:
       - linux-vms
       - musl-amd64
       - android
+      - ohos
       - macos-hosts
       - ios
       - freebsd-amd64
