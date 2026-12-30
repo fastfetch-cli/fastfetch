@@ -67,6 +67,13 @@ static const char* tryNonThreadingFastPath(FFNetworkingState* state) {
             "+ MSG_NOSIGNAL "
         #endif
         "to send %u bytes of data", state->command.length);
+    // sendto() with MSG_FASTOPEN performs an implicit connect(), which would block on a
+    // blackholed route; keep it non-blocking and restore the flags before recv().
+    int flags = fcntl(state->sockfd, F_GETFL, 0);
+    if (flags == -1 || fcntl(state->sockfd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        FF_DEBUG("fcntl(O_NONBLOCK) failed: %s", strerror(errno));
+        return "fcntl(O_NONBLOCK) failed";
+    }
     ssize_t sent = sendto(state->sockfd,
         state->command.chars,
         state->command.length,
@@ -79,6 +86,13 @@ static const char* tryNonThreadingFastPath(FFNetworkingState* state) {
             0,
         state->addr->ai_addr,
         state->addr->ai_addrlen);
+    // Capture errno before restoring the flags, since a successful fcntl() is not required
+    // to preserve it
+    int sendErrno = sent == -1 ? errno : 0;
+    if (fcntl(state->sockfd, F_SETFL, flags) == -1) {
+        FF_DEBUG("fcntl(restore flags) failed: %s", strerror(errno));
+        return "fcntl(restore flags) failed";
+    }
     #else
     if (fcntl(state->sockfd, F_SETFL, O_NONBLOCK) == -1) {
         FF_DEBUG("fcntl(F_SETFL) failed: %s", strerror(errno));
@@ -103,16 +117,18 @@ static const char* tryNonThreadingFastPath(FFNetworkingState* state) {
             nullptr) != 0) {
         sent = 0;
     }
+    int sendErrno = sent > 0 ? 0 : errno;
     if (fcntl(state->sockfd, F_SETFL, 0) == -1) {
         FF_DEBUG("fcntl(F_SETFL) failed: %s", strerror(errno));
         return "fcntl(F_SETFL) failed";
     }
     #endif
-    if (sent > 0 || (errno == EAGAIN || errno == EWOULDBLOCK
+    if (sent > 0 || (sendErrno == EAGAIN || sendErrno == EWOULDBLOCK
     #ifdef __APPLE__
                         // On macOS EINPROGRESS means the connection cannot be completed immediately
-                        // On Linux, it means the TFO cookie is not available locally
-                        || errno == EINPROGRESS
+                        // On Linux, it means the TFO cookie is not available locally, and the
+                        // request has not been sent yet, so it has to fall back to connectAndSend()
+                        || sendErrno == EINPROGRESS
     #endif
                         )) {
         FF_DEBUG(
@@ -122,9 +138,9 @@ static const char* tryNonThreadingFastPath(FFNetworkingState* state) {
             "sendto()"
     #endif
             " %s (sent=%zd, %s)",
-            errno == 0 ? "succeeded" : "was in progress",
+            sendErrno == 0 ? "succeeded" : "was in progress",
             sent,
-            strerror(errno));
+            strerror(sendErrno));
         freeaddrinfo(state->addr);
         state->addr = nullptr;
         ffStrbufDestroy(&state->command);
@@ -138,7 +154,7 @@ static const char* tryNonThreadingFastPath(FFNetworkingState* state) {
         "sendto()"
     #endif
         " failed: %s",
-        strerror(errno));
+        strerror(sendErrno));
     #ifdef __APPLE__
     return "connectx() failed";
     #else
@@ -156,13 +172,52 @@ static const char* connectAndSend(FFNetworkingState* state) {
     const char* ret = nullptr;
     FF_DEBUG("Using traditional connection method to connect");
 
-    FF_DEBUG("Attempting connect() to server...");
-    if (connect(state->sockfd, state->addr->ai_addr, state->addr->ai_addrlen) == -1) {
-        FF_DEBUG("connect() failed: %s", strerror(errno));
-        ret = "connect() failed";
+    // connect() on a blocking socket can stall indefinitely (e.g. a blackholed route in a
+    // VM). The worker thread is joined without a timeout, so bound connect() itself instead.
+    int flags = fcntl(state->sockfd, F_GETFL, 0);
+    if (flags == -1 || fcntl(state->sockfd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        FF_DEBUG("fcntl(O_NONBLOCK) failed: %s", strerror(errno));
+        ret = "fcntl(O_NONBLOCK) failed";
         goto error;
     }
+
+    FF_DEBUG("Attempting connect() to server...");
+    if (connect(state->sockfd, state->addr->ai_addr, state->addr->ai_addrlen) == -1) {
+        if (errno != EINPROGRESS) {
+            FF_DEBUG("connect() failed: %s", strerror(errno));
+            ret = "connect() failed";
+            goto error;
+        }
+        struct pollfd pfd = { .fd = state->sockfd, .events = POLLOUT };
+        int pollRes;
+        do {
+            pollRes = poll(&pfd, 1, state->timeout > 0 ? (int) state->timeout : -1);
+        } while (pollRes == -1 && errno == EINTR);
+        if (pollRes <= 0) {
+            if (pollRes == 0) {
+                FF_DEBUG("connect() timed out after %u ms", state->timeout);
+                ret = "connect() timeout";
+            } else {
+                FF_DEBUG("poll() failed: %s", strerror(errno));
+                ret = "poll() failed";
+            }
+            goto error;
+        }
+        int soError = 0;
+        socklen_t soErrorLen = sizeof(soError);
+        if (getsockopt(state->sockfd, SOL_SOCKET, SO_ERROR, &soError, &soErrorLen) != 0 || soError != 0) {
+            FF_DEBUG("connect() failed: %s", strerror(soError ? soError : errno));
+            ret = "connect() failed";
+            goto error;
+        }
+    }
     FF_DEBUG("connect() succeeded");
+
+    if (fcntl(state->sockfd, F_SETFL, flags) == -1) {
+        FF_DEBUG("fcntl(restore flags) failed: %s", strerror(errno));
+        ret = "fcntl(restore flags) failed";
+        goto error;
+    }
 
     FF_DEBUG("Attempting to send %u bytes of data...", state->command.length);
     int sendFlags = 0;
@@ -287,6 +342,12 @@ static const char* initNetworkingState(FFNetworkingState* state, const char* hos
 
     if (state->timeout > 0) {
         FF_DEBUG("Setting connection timeout: %u ms", state->timeout);
+        struct timeval timev = {
+            .tv_sec = state->timeout / 1000,
+            .tv_usec = (typeof(timev.tv_usec)) ((state->timeout % 1000) * 1000)
+        };
+        setsockopt(state->sockfd, SOL_SOCKET, SO_SNDTIMEO, &timev, sizeof(timev));
+
         [[maybe_unused]] uint32_t sec = state->timeout / 1000;
         if (sec == 0) {
             sec = 1;
@@ -367,11 +428,8 @@ const char* ffNetworkingRecvHttpResponse(FFNetworkingState* state, FFstrbuf* buf
 
 #ifdef FF_HAVE_THREADS
     if (state->thread) {
-        FF_DEBUG("Connection thread is running, waiting for it to complete (timeout=%u ms)", timeout);
-        if (!ffThreadJoin(state->thread, timeout)) {
-            FF_DEBUG("Thread join failed or timed out");
-            return "ffThreadJoin() failed or timeout";
-        }
+        FF_DEBUG("Connection thread is running, waiting for it to complete");
+        ffThreadJoin(state->thread);
         FF_DEBUG("Thread completed successfully");
         state->thread = 0;
     }
