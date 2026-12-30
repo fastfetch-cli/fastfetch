@@ -1,4 +1,4 @@
-#include "keyboard.h"
+#include "detection/input/input.h"
 #include "common/debug.h"
 #include "common/io.h"
 
@@ -14,6 +14,8 @@
     #include <bus/u4b/usb_ioctl.h> // DragonFly
 #endif
 
+#define MAX_UHID_DEVICES 64
+
 static const char* detectByIoctl(FFlist* devices) {
     keyboard_info_t kbdInfo;
     if (ioctl(STDIN_FILENO, KDGKBINFO, &kbdInfo) != 0) {
@@ -21,7 +23,7 @@ static const char* detectByIoctl(FFlist* devices) {
         return "ioctl(KDGKBINFO) failed";
     }
 
-    FFKeyboardDevice* device = FF_LIST_ADD(FFKeyboardDevice, *devices);
+    FFInputDevice* device = FF_LIST_ADD(FFInputDevice, *devices);
 
     switch (kbdInfo.kb_type) {
         case KB_84:
@@ -41,11 +43,11 @@ static const char* detectByIoctl(FFlist* devices) {
     return nullptr;
 }
 
-#define MAX_UHID_KBDS 64
-
-static const char* detectByUsbhid(FFlist* devices) {
+static const char* detectByUsbhid(FFlist* devices, FFInputDeviceType type) {
     char path[16];
-    for (int i = 0; i < MAX_UHID_KBDS; i++) {
+    const uint32_t usage = type == FF_INPUT_DEVICE_MOUSE ? 2 : 6;
+
+    for (int i = 0; i < MAX_UHID_DEVICES; i++) {
         snprintf(path, ARRAY_SIZE(path), "/dev/uhid%d", i);
         FF_AUTO_CLOSE_FD int fd = open(path, O_RDONLY | O_CLOEXEC);
         if (fd < 0) {
@@ -61,18 +63,17 @@ static const char* detectByUsbhid(FFlist* devices) {
         }
 
         int reportId = hid_get_report_id(fd);
-
         struct hid_data* hData = hid_start_parse(repDesc, 0, reportId);
         if (hData) {
             struct hid_item hItem;
             while (hid_get_item(hData, &hItem) > 0) {
-                if (HID_PAGE(hItem.usage) != 1 || HID_USAGE(hItem.usage) != 6) {
+                if (HID_PAGE(hItem.usage) != 1 || HID_USAGE(hItem.usage) != usage) {
                     continue;
                 }
 
                 struct usb_device_info di;
                 if (ioctl(fd, USB_GET_DEVICEINFO, &di) != -1) {
-                    FFKeyboardDevice* device = FF_LIST_ADD(FFKeyboardDevice, *devices);
+                    FFInputDevice* device = FF_LIST_ADD(FFInputDevice, *devices);
                     ffStrbufInitS(&device->serial, di.udi_serial);
                     ffStrbufInitS(&device->name, di.udi_product);
                 }
@@ -86,10 +87,14 @@ static const char* detectByUsbhid(FFlist* devices) {
     return nullptr;
 }
 
-const char* ffDetectKeyboard(FFlist* devices /* List of FFKeyboardDevice */) {
-    detectByUsbhid(devices);
-    if (devices->length > 0) {
-        return nullptr;
+const char* ffInputEnumerateDevices(FFlist* devices, FFInputDeviceType type) {
+    switch (type) {
+        case FF_INPUT_DEVICE_MOUSE:
+            return detectByUsbhid(devices, type);
+        case FF_INPUT_DEVICE_KEYBOARD:
+            detectByUsbhid(devices, type);
+            return devices->length > 0 ? nullptr : detectByIoctl(devices);
+        default:
+            return "Invalid input device type";
     }
-    return detectByIoctl(devices);
 }

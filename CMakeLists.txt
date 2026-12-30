@@ -636,6 +636,7 @@ set(LIBFASTFETCH_SRC
     src/detection/font/font.c
     src/detection/gpu/gpu.c
     src/detection/host/host_mac.c
+    src/detection/input/input.c
     src/detection/media/media.c
     src/detection/netio/netio.c
     src/detection/opencl/opencl.c
@@ -736,7 +737,7 @@ if(LINUX)
         src/detection/host/host_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_linux.c
+        src/detection/input/input_linux.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_linux.c
@@ -745,7 +746,6 @@ if(LINUX)
         src/detection/gamepad/gamepad_linux.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_linux.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_linux.c
@@ -827,7 +827,7 @@ elseif(ANDROID)
         src/detection/host/host_android.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_android.c
         src/detection/lm/lm_nosupport.c
         src/detection/loadavg/loadavg_linux.c
@@ -837,7 +837,6 @@ elseif(ANDROID)
         src/detection/media/media_android.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_android.c
@@ -909,7 +908,6 @@ elseif(OHOS)
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
         src/detection/input/input_ohos.c
-        src/detection/keyboard/keyboard_ohos.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_linux.c
@@ -918,7 +916,6 @@ elseif(OHOS)
         src/detection/gamepad/gamepad_ohos.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_ohos.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_ohos.c
@@ -998,7 +995,7 @@ elseif(FreeBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_bsd.c
+        src/detection/input/input_bsd.c
         src/detection/libc/libc_bsd.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -1006,7 +1003,6 @@ elseif(FreeBSD)
         src/detection/gamepad/gamepad_bsd.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_bsd.c
-        src/detection/mouse/mouse_bsd.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_bsd.c
@@ -1097,7 +1093,7 @@ elseif(NetBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -1105,7 +1101,6 @@ elseif(NetBSD)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_nbsd.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_nbsd.c
@@ -1187,7 +1182,7 @@ elseif(OpenBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -1195,7 +1190,6 @@ elseif(OpenBSD)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_obsd.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_obsd.c
@@ -1284,8 +1278,7 @@ elseif(iOS)
             src/detection/dns/dns_nosupport.c
             src/detection/font/font_nosupport.c
             src/detection/gamepad/gamepad_nosupport.c
-            src/detection/keyboard/keyboard_nosupport.c
-            src/detection/mouse/mouse_nosupport.c
+            src/detection/input/input_nosupport.c
             src/detection/netio/netio_nosupport.c
             src/detection/npu/npu_nosupport.c
             src/detection/physicalmemory/physicalmemory_nosupport.c
@@ -1311,8 +1304,7 @@ elseif(iOS)
             src/detection/dns/dns_ios.c
             src/detection/font/font_ios.m
             src/detection/gamepad/gamepad_ios.m
-            src/detection/keyboard/keyboard_apple.c
-            src/detection/mouse/mouse_apple.c
+            src/detection/input/input_apple.c
             src/detection/netio/netio_ios.c
             src/detection/npu/npu_apple.c
             src/detection/physicalmemory/physicalmemory_apple.m
@@ -1367,7 +1359,7 @@ elseif(APPLE)
         src/detection/gpu/gpu_apple.m
         src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_apple.c
+        src/detection/input/input_apple.c
         src/detection/lm/lm_apple.m
         src/detection/loadavg/loadavg_bsd.c
         src/detection/libc/libc_apple.c
@@ -1377,7 +1369,6 @@ elseif(APPLE)
         src/detection/gamepad/gamepad_apple.m
         src/detection/media/media_apple.m
         src/detection/memory/memory_apple.c
-        src/detection/mouse/mouse_apple.c
         src/detection/netio/netio_apple.c
         src/detection/opengl/opengl_apple.c
         src/detection/os/os_apple.m
@@ -1471,7 +1462,7 @@ elseif(WIN32)
         src/detection/host/host_windows.c
         src/detection/icons/icons_windows.c
         src/detection/initsystem/initsystem_windows.c
-        src/detection/keyboard/keyboard_windows.c
+        src/detection/input/input_windows.c
         src/detection/libc/libc_windows.cpp
         src/detection/lm/lm_windows.c
         src/detection/loadavg/loadavg_nosupport.c
@@ -1480,7 +1471,6 @@ elseif(WIN32)
         src/detection/gamepad/gamepad_windows.c
         src/detection/media/media_windows.cpp
         src/detection/memory/memory_windows.c
-        src/detection/mouse/mouse_windows.c
         src/detection/physicalmemory/physicalmemory_shared.c
         src/detection/netio/netio_windows.c
         src/detection/opengl/opengl_windows.c
@@ -1562,7 +1552,7 @@ elseif(SunOS)
         src/detection/host/host_windows.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_sunos.c
@@ -1571,7 +1561,6 @@ elseif(SunOS)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_sunos.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_sunos.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_sunos.c
@@ -1636,7 +1625,7 @@ elseif(Haiku)
         src/detection/host/host_windows.c
         src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_haiku.c
-        src/detection/keyboard/keyboard_haiku.cpp
+        src/detection/input/input_haiku.cpp
         src/detection/libc/libc_nosupport.c
         src/detection/lm/lm_nosupport.c
         src/detection/locale/locale_linux.c
@@ -1644,7 +1633,6 @@ elseif(Haiku)
         src/detection/gamepad/gamepad_haiku.cpp
         src/detection/media/media_linux.c
         src/detection/memory/memory_haiku.c
-        src/detection/mouse/mouse_haiku.cpp
         src/detection/netio/netio_haiku.cpp
         src/detection/opengl/opengl_haiku.cpp
         src/detection/os/os_haiku.c
@@ -1722,7 +1710,7 @@ elseif(GNU)
         src/detection/host/host_nosupport.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_sunos.c
@@ -1731,7 +1719,6 @@ elseif(GNU)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_nosupport.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_linux.c

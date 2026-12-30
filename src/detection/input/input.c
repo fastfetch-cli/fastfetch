@@ -1,13 +1,6 @@
-#pragma once
+#include "detection/input/input.h"
 
-#include "fastfetch.h"
-
-typedef struct FFInputDevice {
-    FFstrbuf serial;
-    FFstrbuf name;
-} FFInputDevice;
-
-static inline void ffInputDevicesDeduplicate(FFlist* devices) {
+void ffInputDeduplicateDevices(FFlist* devices) {
     FF_LIST_AUTO_DESTROY keys = ffListCreate();
     uint32_t i = 0;
     while (i < devices->length) {

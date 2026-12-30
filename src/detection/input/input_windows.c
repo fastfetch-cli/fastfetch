@@ -1,6 +1,6 @@
 #define INITGUID
 
-#include "mouse.h"
+#include "detection/input/input.h"
 #include "common/debug.h"
 #include "common/io.h"
 #include "common/mallocHelper.h"
@@ -11,7 +11,19 @@
 #include <cfgmgr32.h>
 #include <devpkey.h>
 
-const char* ffDetectMouse(FFlist* devices /* List of FFMouseDevice */) {
+const char* ffInputEnumerateDevices(FFlist* devices, FFInputDeviceType type) {
+    DWORD rawType;
+    switch (type) {
+        case FF_INPUT_DEVICE_MOUSE:
+            rawType = RIM_TYPEMOUSE;
+            break;
+        case FF_INPUT_DEVICE_KEYBOARD:
+            rawType = RIM_TYPEKEYBOARD;
+            break;
+        default:
+            return "Invalid input device type";
+    }
+
     UINT nDevices = 0;
     if (GetRawInputDeviceList(nullptr, &nDevices, sizeof(RAWINPUTDEVICELIST))) {
         FF_DEBUG("GetRawInputDeviceList(nullptr) failed: %s", ffDebugWin32Error(GetLastError()));
@@ -28,7 +40,7 @@ const char* ffDetectMouse(FFlist* devices /* List of FFMouseDevice */) {
     }
 
     for (UINT i = 0; i < nDevices; ++i) {
-        if (pRawInputDeviceList[i].dwType != RIM_TYPEMOUSE) {
+        if (pRawInputDeviceList[i].dwType != rawType) {
             continue;
         }
 
@@ -46,7 +58,7 @@ const char* ffDetectMouse(FFlist* devices /* List of FFMouseDevice */) {
             continue;
         }
 
-        FFMouseDevice* device = FF_LIST_ADD(FFMouseDevice, *devices);
+        FFInputDevice* device = FF_LIST_ADD(FFInputDevice, *devices);
         ffStrbufInit(&device->serial);
         ffStrbufInit(&device->name);
 

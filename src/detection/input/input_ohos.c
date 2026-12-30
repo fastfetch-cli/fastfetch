@@ -1,9 +1,26 @@
-#include "detection/input/input_ohos.h"
 #include "common/debug.h"
 
 // OHOS NDK oh_input_manager.h uses OH_PixelmapNative without providing its typedef in C mode
 typedef struct OH_PixelmapNative OH_PixelmapNative;
 #include <multimodalinput/oh_input_manager.h>
+
+// Bits of libinput's evdev_device_udev_tags, returned by OH_Input_GetCapabilities()
+// (OHOS InputDevice::GetType() -> libinput_device_get_tags()).
+enum FFOHOSInputTag
+{
+    FF_OHOS_INPUT_TAG_INPUT         = 1 << 0,
+    FF_OHOS_INPUT_TAG_KEYBOARD      = 1 << 1,
+    FF_OHOS_INPUT_TAG_MOUSE         = 1 << 2,
+    FF_OHOS_INPUT_TAG_TOUCHPAD      = 1 << 3,
+    FF_OHOS_INPUT_TAG_TOUCHSCREEN   = 1 << 4,
+    FF_OHOS_INPUT_TAG_TABLET        = 1 << 5,
+    FF_OHOS_INPUT_TAG_JOYSTICK      = 1 << 6,
+    FF_OHOS_INPUT_TAG_ACCELEROMETER = 1 << 7,
+    FF_OHOS_INPUT_TAG_TABLET_PAD    = 1 << 8,
+    FF_OHOS_INPUT_TAG_POINTINGSTICK = 1 << 9,
+    FF_OHOS_INPUT_TAG_TRACKBALL     = 1 << 10,
+    FF_OHOS_INPUT_TAG_SWITCH        = 1 << 11,
+};
 
 // Weak references keep fastfetch startable on OHOS versions older than API 13.
 // Every call site checks the function pointer before calling it.
@@ -15,8 +32,26 @@ __attribute__((weak)) Input_Result OH_Input_GetCapabilities(Input_DeviceInfo* de
 __attribute__((weak)) Input_Result OH_Input_GetDeviceName(Input_DeviceInfo* deviceInfo, char** name);
 __attribute__((weak)) Input_Result OH_Input_GetDeviceAddress(Input_DeviceInfo* deviceInfo, char** address);
 
-const char* ffOHOSInputEnumerateDevices(int32_t requiredTags, FFOHOSInputDeviceCallback callback, void* userData)
+const char* ffInputEnumerateDevices(FFlist* devices, FFInputDeviceType type)
 {
+    int32_t requiredTags;
+    switch (type)
+    {
+        case FF_INPUT_DEVICE_MOUSE:
+            requiredTags =
+                FF_OHOS_INPUT_TAG_MOUSE |
+                FF_OHOS_INPUT_TAG_TOUCHPAD |
+                FF_OHOS_INPUT_TAG_TABLET_PAD |
+                FF_OHOS_INPUT_TAG_POINTINGSTICK |
+                FF_OHOS_INPUT_TAG_TRACKBALL;
+            break;
+        case FF_INPUT_DEVICE_KEYBOARD:
+            requiredTags = FF_OHOS_INPUT_TAG_KEYBOARD;
+            break;
+        default:
+            return "Invalid input device type";
+    }
+
     if (!OH_Input_GetDeviceIds || !OH_Input_CreateDeviceInfo || !OH_Input_DestroyDeviceInfo ||
         !OH_Input_GetDevice || !OH_Input_GetCapabilities || !OH_Input_GetDeviceName ||
         !OH_Input_GetDeviceAddress)
@@ -46,7 +81,9 @@ const char* ffOHOSInputEnumerateDevices(int32_t requiredTags, FFOHOSInputDeviceC
                 {
                     char* address = nullptr;
                     if (OH_Input_GetDeviceAddress(info, &address) != INPUT_SUCCESS || !address) address = nullptr;
-                    callback(name, address ? address : "", userData);
+                    FFInputDevice* device = FF_LIST_ADD(FFInputDevice, *devices);
+                    ffStrbufInitS(&device->name, name);
+                    ffStrbufInitS(&device->serial, address ?: "");
                 }
             }
         }
