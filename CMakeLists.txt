@@ -2160,6 +2160,19 @@ ff_lib_enable(DRM
     "libdrm"
     "Libdrm"
 )
+
+include(CheckStructHasMember)
+if(DRM_FOUND)
+    set(CMAKE_REQUIRED_INCLUDES ${DRM_INCLUDE_DIRS})
+    CHECK_STRUCT_HAS_MEMBER("struct drm_amdgpu_info_device" pcie_gen "amdgpu_drm.h" HAVE_DRM_AMDGPU_PCIE_GEN LANGUAGE C)
+else()
+    CHECK_STRUCT_HAS_MEMBER("struct drm_amdgpu_info_device" pcie_gen "drm/amdgpu_drm.h" HAVE_DRM_AMDGPU_PCIE_GEN LANGUAGE C)
+endif()
+unset(CMAKE_REQUIRED_INCLUDES)
+if(HAVE_DRM_AMDGPU_PCIE_GEN)
+    target_compile_definitions(libfastfetch PUBLIC FF_HAVE_DRM_AMDGPU_PCIE_GEN=1)
+endif()
+
 ff_lib_enable(VADRM
     "libva-drm"
     "Libva-drm"
