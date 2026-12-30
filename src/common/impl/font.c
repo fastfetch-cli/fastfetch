@@ -125,6 +125,16 @@ exit:
     fontInitPretty(font);
 }
 
+static bool fontPangoAtEnd(const char* data) {
+    // Only trailing @variations and #features are outside the family, styles and size.
+    data += strspn(data, " \t");
+    while (*data == '@' || *data == '#') {
+        data += strcspn(data, " \t`\\");
+        data += strspn(data, " \t");
+    }
+    return *data == '\0' || *data == '`' || *data == '\\';
+}
+
 static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* alternativeBuffer) {
     while (**data == ' ' || **data == '\t' || **data == ',') {
         ++(*data);
@@ -141,7 +151,7 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
         return;
     }
 
-    if (**data == '\0' || **data == '`' || **data == '\\') {
+    if (fontPangoAtEnd(*data)) {
         // Keep the "px" suffix: "Sans 12px" is a size in pixels, "Sans 12" is in points
         ffStrbufAppendNS(&font->size, wordLength, wordStart);
 
@@ -200,7 +210,7 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
 void ffFontInitPango(FFfont* font, const char* data) {
     ffFontInit(font);
 
-    while (*data != '\0' && *data != '`' && *data != '\\') {
+    while (!fontPangoAtEnd(data)) {
         fontPangoParseWord(&data, font, nullptr);
     }
 
