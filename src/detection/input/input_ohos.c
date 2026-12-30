@@ -1,3 +1,4 @@
+#include "detection/input/input.h"
 #include "common/debug.h"
 
 // OHOS NDK oh_input_manager.h uses OH_PixelmapNative without providing its typedef in C mode
