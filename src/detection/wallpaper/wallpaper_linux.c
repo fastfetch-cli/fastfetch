@@ -12,9 +12,11 @@
 
 #ifndef __ANDROID__
     #include <dirent.h>
-    #include <glob.h>
     #include <sys/stat.h>
     #include <unistd.h>
+    #if FF_HAVE_GLOB
+        #include <glob.h>
+    #endif
 #endif
 
 static void addWallpaperResult(FFlist* results, const char* name, const char* path) {
@@ -300,6 +302,7 @@ static void parseHyprpaperConfigFile(const char* configPath, FFlist* blocks, int
                 }
             }
 
+    #if FF_HAVE_GLOB
             if (strpbrk(includePath.chars, "*?[") != nullptr) {
                 glob_t matches;
                 if (glob(includePath.chars, GLOB_NOSORT, nullptr, &matches) == 0) {
@@ -311,7 +314,9 @@ static void parseHyprpaperConfigFile(const char* configPath, FFlist* blocks, int
                     }
                     globfree(&matches);
                 }
-            } else {
+            } else
+    #endif
+            {
                 parseHyprpaperConfigFile(includePath.chars, blocks, depth + 1);
             }
         }

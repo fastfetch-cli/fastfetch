@@ -1,4 +1,5 @@
 #include "packages.h"
+#include "common/debug.h"
 #include "common/io.h"
 #include "common/mallocHelper.h"
 #include "common/parsing.h"
@@ -7,7 +8,11 @@
 #include "common/strutil.h"
 #include "detection/os/os.h"
 
-#include <fnmatch.h>
+#if !FF_HAVE_GLOB
+    #include <fnmatch.h>
+#else
+    #include <glob.h>
+#endif
 
 static uint32_t getNumElements(FFstrbuf* baseDir, const char* dirname, bool isdir) {
     uint32_t baseDirLength = baseDir->length;
@@ -496,10 +501,15 @@ typedef struct PacmanConfig {
 static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth);
 
 static int comparePacmanPaths(const void* left, const void* right) {
+#if !FF_HAVE_GLOB
     return ffStrbufComp(left, right);
+#else
+    return strcmp(*(const char* const*) left, *(const char* const*) right);
+#endif
 }
 
 static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned depth) {
+#if !FF_HAVE_GLOB
     FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateF("%s%s", *value == '/' ? config->baseDir : "", value);
     const char* slash = strrchr(value, '/');
     const char* pattern = slash ? slash + 1 : value;
@@ -507,7 +517,6 @@ static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned 
         return readPacmanConfig(config, path.chars, depth);
     }
 
-    // glob64 requires glibc 2.27, newer than our Linux release targets.
     ffStrbufSubstrBefore(&path, path.length - (uint32_t) strlen(pattern));
     FF_AUTO_CLOSE_DIR DIR* dir = opendir(path.length ? path.chars : ".");
     if (!dir) {
@@ -532,6 +541,40 @@ static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned 
         ffStrbufDestroy(match);
     }
     return keepReading;
+#else
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    if (*value == '/') {
+        for (const char* ch = config->baseDir; *ch; ++ch) {
+            if (ffStrContainsC("*?[\\", *ch)) {
+                ffStrbufAppendC(&path, '\\');
+            }
+            ffStrbufAppendC(&path, *ch);
+        }
+    }
+    ffStrbufAppendS(&path, value);
+
+    glob_t matches = {};
+    int status = glob(path.chars, GLOB_NOSORT, nullptr, &matches);
+    if (status != 0) {
+        if (status != GLOB_NOMATCH) {
+            FF_DEBUG("glob(\"%s\") failed: %d", path.chars, status);
+        }
+        globfree(&matches);
+        return true;
+    }
+    if (matches.gl_pathc > 1) {
+        qsort(matches.gl_pathv, matches.gl_pathc, sizeof(*matches.gl_pathv), comparePacmanPaths);
+    }
+    bool keepReading = true;
+    for (size_t i = 0; i < matches.gl_pathc; ++i) {
+        if (!readPacmanConfig(config, matches.gl_pathv[i], depth)) {
+            keepReading = false;
+            break;
+        }
+    }
+    globfree(&matches);
+    return keepReading;
+#endif
 }
 
 // Includes inherit the current section and may change it for subsequent lines.

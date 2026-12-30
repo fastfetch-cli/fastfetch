@@ -2608,14 +2608,14 @@ if(NOT WIN32)
             set(ENABLE_WORDEXP OFF)
         endif()
     endif()
+    # bionic declares glob() and globfree() only from API 28, so check the symbol rather than
+    # just the header. Other callers need glob even when wordexp is enabled.
+    check_symbol_exists("glob" "glob.h" HAVE_GLOB)
+    if(HAVE_GLOB)
+        target_compile_definitions(libfastfetch PUBLIC FF_HAVE_GLOB=1)
+    endif()
     if(NOT ENABLE_WORDEXP)
-        # wordexp.h is not the only thing that can be missing. bionic declares glob() and globfree()
-        # only from API 28, so an NDK build aimed at 24 has neither and a fallback that assumed glob
-        # would have nothing to call. The symbol is what has to be checked, not the header: <glob.h>
-        # is present at every level, it just declares nothing below 28.
-        check_symbol_exists("glob" "glob.h" HAVE_GLOB)
         if(HAVE_GLOB)
-            target_compile_definitions(libfastfetch PUBLIC FF_HAVE_GLOB=1)
             message(STATUS "wordexp.h not found or disabled, glob used instead")
         else()
             message(STATUS "neither wordexp.h nor glob.h is usable, config paths will not be expanded")
