@@ -26,6 +26,7 @@ Features:
     * Added SpringBoard as the window manager
 
 Bugfixes:
+* Fixed the Command module defaulting to a nonexistent `/bin/sh` on iOS; the bootstrap root is now derived and validated once in `FFPlatform` and shared by iOS detections. (Command / Packages / Terminal / TerminalFont, iOS)
 * Fixed PublicIp and Weather modules hanging on a stalled TCP connection when a timeout is configured. (Common / PublicIp / Weather)
 * Fixed building with Linux kernel headers older than 6.3. (GPU, Linux)
 * Fixed `kitty-stream` and fixed-size `kitty-direct` image logos not displaying through tmux passthrough due to incorrectly escaped terminators. (Logo)

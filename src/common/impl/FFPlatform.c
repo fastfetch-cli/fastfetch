@@ -9,6 +9,9 @@ void ffPlatformInit(FFPlatform* platform) {
     ffListInit(&platform->configDirs);
     ffListInit(&platform->dataDirs);
     ffStrbufInit(&platform->exePath);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    ffStrbufInit(&platform->bootstrapRoot);
+#endif
     ffStrbufInit(&platform->cwd);
 
     ffStrbufInit(&platform->userName);
@@ -54,6 +57,9 @@ void ffPlatformDestroy(FFPlatform* platform) {
     }
     ffListDestroy(&platform->dataDirs);
     ffStrbufDestroy(&platform->exePath);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    ffStrbufDestroy(&platform->bootstrapRoot);
+#endif
     ffStrbufDestroy(&platform->cwd);
 
     ffStrbufDestroy(&platform->userName);

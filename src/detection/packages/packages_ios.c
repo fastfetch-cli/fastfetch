@@ -37,16 +37,16 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
         return;
     }
 
-    // Derive <bootstrap> from <bootstrap>/usr/bin/fastfetch so one arm64 binary
-    // works on rootless (/var/jb), RootHide (randomized jbroot), and rootful (/).
-    // Probe both Procursus (var/lib/dpkg) and legacy (Library/dpkg) locations.
-    FF_STRBUF_AUTO_DESTROY varLibPath = ffStrbufCreateCopy(&instance.state.platform.exePath);
-    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
-    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
-    ffStrbufSubstrBeforeLastC(&varLibPath, '/');
-    FF_STRBUF_AUTO_DESTROY libraryPath = ffStrbufCreateCopy(&varLibPath);
-    ffStrbufAppendS(&varLibPath, "/var/lib/dpkg/status");
-    ffStrbufAppendS(&libraryPath, "/Library/dpkg/status");
+    // The bootstrap prefix is derived by FFPlatform (rootless /var/jb, RootHide randomized jbroot,
+    // or rootful /). Probe both Procursus (var/lib/dpkg) and legacy (Library/dpkg) locations.
+    FF_STRBUF_AUTO_DESTROY varLibPath = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY libraryPath = ffStrbufCreate();
+    if (instance.state.platform.bootstrapRoot.length > 0) {
+        ffStrbufSet(&varLibPath, &instance.state.platform.bootstrapRoot);
+        ffStrbufSet(&libraryPath, &instance.state.platform.bootstrapRoot);
+        ffStrbufAppendS(&varLibPath, "var/lib/dpkg/status");
+        ffStrbufAppendS(&libraryPath, "Library/dpkg/status");
+    }
 
     const char* candidates[] = {
         varLibPath.chars,
@@ -57,6 +57,9 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
         "/Library/dpkg/status",
     };
     for (uint32_t i = 0; i < ARRAY_SIZE(candidates); ++i) {
+        if (!*candidates[i]) {
+            continue;
+        }
         result->dpkg = countDpkgPackages(candidates[i]);
         if (result->dpkg > 0) {
             break;

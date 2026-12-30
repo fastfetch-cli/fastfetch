@@ -3,6 +3,10 @@
 #include "modules/command/command.h"
 #include "detection/command/command.h"
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+#endif
+
 #if defined(_WIN32)
 // `ffStrbufGetline()` splits on `\n` only, so a CRLF line keeps its trailing `\r`. That is what every
 // `cmd.exe` builtin and most native Windows tools produce, and the leftover carriage return makes the
@@ -182,13 +186,24 @@ bool ffGenerateCommandJsonResult([[maybe_unused]] FFCommandOptions* options, yyj
 void ffInitCommandOptions(FFCommandOptions* options) {
     ffOptionInitModuleArg(&options->moduleArgs, "");
 
-    ffStrbufInitStatic(&options->shell,
 #ifdef _WIN32
-        "cmd.exe"
+    ffStrbufInitStatic(&options->shell, "cmd.exe");
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+    // iOS has no /bin/sh on the system rootfs: custom firmware installs the bootstrap into a
+    // prefix (/var/jb on rootless, a randomized jbroot on RootHide, / on rootful), so the shell
+    // lives at <bootstrap>/bin/sh. Use the bootstrap root FFPlatform validated, and only fall
+    // back to PATH when it is unknown: PATH is virtual under RootHide's libvroot and does not
+    // resolve for binaries that are not linked with it.
+    const FFstrbuf* bootstrapRoot = &instance.state.platform.bootstrapRoot;
+    if (bootstrapRoot->length > 0) {
+        ffStrbufInitS(&options->shell, bootstrapRoot->chars);
+        ffStrbufAppendS(&options->shell, "bin/sh");
+    } else {
+        ffStrbufInitStatic(&options->shell, "sh");
+    }
 #else
-        "/bin/sh"
+    ffStrbufInitStatic(&options->shell, "/bin/sh");
 #endif
-    );
     ffStrbufInitStatic(&options->param,
 #ifdef _WIN32
         "/d/c"

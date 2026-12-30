@@ -5,6 +5,7 @@
 #include "common/io.h"
 #include "common/path.h"
 #include "common/mallocHelper.h"
+#include "common/debug.h"
 
 #include <unistd.h>
 #include <pwd.h>
@@ -240,6 +241,49 @@ static void getCacheDir(FFPlatform* platform) {
     }
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+static void getBootstrapRoot(FFPlatform* platform) {
+    // Custom-firmware iOS installs into a bootstrap (/var/jb on rootless, a randomized jbroot on
+    // RootHide, or / on rootful), and its shell lives at <bootstrap>/bin/sh. The binary is
+    // normally installed at <bootstrap>/usr/bin/fastfetch, but it may be run from anywhere else.
+    // Try in order: the candidate derived from exePath validated against <bootstrap>/bin/sh, the
+    // rootless /var/jb prefix, then `sh` located in PATH with the bootstrap derived from its path.
+    FF_STRBUF_AUTO_DESTROY shPath = ffStrbufCreate();
+    if (platform->exePath.length > 0) {
+        ffStrbufAppend(&shPath, &platform->exePath);
+        ffStrbufSubstrBeforeLastC(&shPath, '/');
+        ffStrbufSubstrBeforeLastC(&shPath, '/');
+        ffStrbufSubstrBeforeLastC(&shPath, '/');
+        ffStrbufAppendS(&shPath, "/bin/sh");
+        if (ffPathExists(shPath.chars, FF_PATHTYPE_FILE) && access(shPath.chars, X_OK) == 0) {
+            ffStrbufSubstrBeforeLastC(&shPath, '/'); // sh
+            ffStrbufSubstrBeforeLastC(&shPath, '/'); // bin
+            ffStrbufSet(&platform->bootstrapRoot, &shPath);
+            ffStrbufEnsureEndsWithC(&platform->bootstrapRoot, '/');
+            return;
+        }
+    }
+
+    if (ffPathExists("/var/jb/bin/sh", FF_PATHTYPE_FILE) && access("/var/jb/bin/sh", X_OK) == 0) {
+        ffStrbufSetStatic(&platform->bootstrapRoot, "/var/jb/");
+        return;
+    }
+
+    if (ffFindExecutableInPath("sh", &shPath) != nullptr) {
+        return;
+    }
+
+    // `<bootstrap>/bin/sh` or `<bootstrap>/usr/bin/sh`: strip `sh`, `bin` and an optional `usr`
+    ffStrbufSubstrBeforeLastC(&shPath, '/');
+    ffStrbufSubstrBeforeLastC(&shPath, '/');
+    if (ffStrbufEndsWithS(&shPath, "/usr")) {
+        ffStrbufSubstrBeforeLastC(&shPath, '/');
+    }
+    ffStrbufSet(&platform->bootstrapRoot, &shPath);
+    ffStrbufEnsureEndsWithC(&platform->bootstrapRoot, '/');
+}
+#endif
+
 static void getConfigDirs(FFPlatform* platform) {
     // Always make sure `${XDG_CONFIG_HOME:-$HOME/.config}` is the first entry
     platformPathAddEnv(&platform->configDirs, "XDG_CONFIG_HOME");
@@ -261,15 +305,9 @@ static void getConfigDirs(FFPlatform* platform) {
 #endif
 
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-    // Custom-firmware iOS installs into a bootstrap (/var/jb on rootless, a
-    // randomized jbroot on RootHide, or / on rootful). Derive <bootstrap>/etc/
-    // from <bootstrap>/usr/bin/fastfetch instead of hardcoding one layout.
-    if (platform->exePath.length > 0) {
-        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateCopy(&platform->exePath);
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufSubstrBeforeLastC(&path, '/');
-        ffStrbufAppendS(&path, "/etc/");
+    if (platform->bootstrapRoot.length > 0) {
+        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateCopy(&platform->bootstrapRoot);
+        ffStrbufAppendS(&path, "etc/");
         ffPlatformPathAddAbsolute(&platform->configDirs, path.chars);
     }
 #endif
@@ -372,6 +410,10 @@ void ffPlatformInitImpl(FFPlatform* platform) {
     }
 
     getExePath(platform);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    getBootstrapRoot(platform);
+    FF_DEBUG("Bootstrap root: %s", platform->bootstrapRoot.chars);
+#endif
     getCwd(platform);
     getHomeDir(platform, pwd);
     getCacheDir(platform);

@@ -514,12 +514,9 @@ static void detectIghostvt(FFTerminalFontResult* terminalFont) {
                 break;
         }
 #if TARGET_OS_IPHONE
-        if (!found && instance.state.platform.exePath.length > 0) {
-            ffStrbufSet(&path, &instance.state.platform.exePath);
-            ffStrbufSubstrBeforeLastC(&path, '/'); // ighostvtd-io
-            ffStrbufSubstrBeforeLastC(&path, '/'); // libexec
-            ffStrbufSubstrBeforeLastC(&path, '/'); // <bootstrap>
-            ffStrbufAppendS(&path, "/var/mobile/Library/Preferences/wiki.qaq.iGhostVT.plist");
+        if (!found && instance.state.platform.bootstrapRoot.length > 0) {
+            ffStrbufSet(&path, &instance.state.platform.bootstrapRoot);
+            ffStrbufAppendS(&path, "var/mobile/Library/Preferences/wiki.qaq.iGhostVT.plist");
             detectIghostvtPlist(path.chars, &fontName, &fontNameFallback, &fontSize, defaultSize);
         }
 #endif

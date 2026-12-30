@@ -967,11 +967,9 @@ static bool getTerminalVersionConEmu(FFstrbuf* exe, FFstrbuf* version) {
     // iGhostVT's spawn helper (/usr/libexec/ighostvtd-io) has no --version. Its version is the
     // CFBundleShortVersionString of <bootstrap>/Applications/iGhostVT.app/Info.plist.
     FF_STRBUF_AUTO_DESTROY appExe = ffStrbufCreateCopy(exe);
-    if (ffStrbufContainS(&appExe, "/usr/libexec/ighostvtd")) {
-        ffStrbufSubstrBeforeLastC(&appExe, '/'); // ighostvtd-io
-        ffStrbufSubstrBeforeLastC(&appExe, '/'); // libexec
-        ffStrbufSubstrBeforeLastC(&appExe, '/'); // <bootstrap>
-        ffStrbufAppendS(&appExe, "/Applications/iGhostVT.app/iGhostVT");
+    if (ffStrbufContainS(&appExe, "/usr/libexec/ighostvtd") && instance.state.platform.bootstrapRoot.length > 0) {
+        ffStrbufSet(&appExe, &instance.state.platform.bootstrapRoot);
+        ffStrbufAppendS(&appExe, "Applications/iGhostVT.app/iGhostVT");
     }
     return ffGetAppNameAndVersion(appExe.chars, nullptr, version) && version->length > 0;
 }
