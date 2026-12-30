@@ -27,6 +27,7 @@ Features:
 
 Bugfixes:
 * Fixed building with Linux kernel headers older than 6.3. (GPU, Linux)
+* Fixed `kitty-stream` and fixed-size `kitty-direct` image logos not displaying through tmux passthrough due to incorrectly escaped terminators. (Logo)
 * Fixed the Mouse and Keyboard modules listing the same device multiple times by deduplicating devices with matching names and serial numbers. (#2937, Mouse / Keyboard)
 * Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)
 * Fixed WM Theme detection on iOS always reporting Light by reading the `uikitservices` appearance preference instead of the CLI process's trait collection; Automatic mode reports `Auto` when no resolved style is available. (WMTheme, iOS)

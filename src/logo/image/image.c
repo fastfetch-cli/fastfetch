@@ -26,6 +26,16 @@ static void resolveImageAutoPosition(uint32_t logoWidth) {
     ffLogoResolveAutoPosition(logoWidth + options->paddingLeft + options->paddingRight);
 }
 
+static void appendKittyTerminator(FFstrbuf* buffer, bool inTmux) {
+    if (inTmux) {
+        ffStrbufAppendC(buffer, '\e');
+    }
+    ffStrbufAppendS(buffer, "\e\\");
+    if (inTmux) {
+        ffStrbufAppendS(buffer, "\e\\");
+    }
+}
+
 static bool printImageIterm(bool printError) {
     const FFOptionsLogo* options = &instance.config.logo;
     FF_STRBUF_AUTO_DESTROY buf = ffStrbufCreate();
@@ -388,13 +398,7 @@ static bool printImageKittyDirect(bool printError) {
         } else {
             ffStrbufAppendF(&buf, "\e_Ga=T,f=100,t=f;%s", base64.chars);
         }
-        if (inTmux) {
-            ffStrbufAppendC(&buf, '\e');
-        }
-        ffStrbufAppendS(&buf, "\e\\");
-        if (inTmux) {
-            ffStrbufAppendS(&buf, "\e\\");
-        }
+        appendKittyTerminator(&buf, inTmux);
 
         ffWriteFDBuffer(FFUnixFD2NativeFD(STDOUT_FILENO), &buf);
 
@@ -432,10 +436,8 @@ static bool printImageKittyDirect(bool printError) {
             ffStrbufAppendS(&buf, "\ePtmux;\e");
         }
 
-        ffStrbufAppendF(&buf, "\e_Ga=T,f=100,t=f,c=%u,r=%u;%s\e\\", (unsigned) options->width, (unsigned) options->height, base64.chars);
-        if (inTmux) {
-            ffStrbufAppendS(&buf, "\e\\");
-        }
+        ffStrbufAppendF(&buf, "\e_Ga=T,f=100,t=f,c=%u,r=%u;%s", (unsigned) options->width, (unsigned) options->height, base64.chars);
+        appendKittyTerminator(&buf, inTmux);
         ffStrbufAppendC(&buf, '\n');
         if (options->position == FF_LOGO_POSITION_LEFT) {
             instance.state.logoWidth = options->width + options->paddingLeft + options->paddingRight;
@@ -473,10 +475,7 @@ static void appendKittyStreamChunk(FFstrbuf* result, const char** blob, size_t* 
     ffStrbufAppendS(result, chunkSize != *length ? "m=1" : "m=0");
     ffStrbufAppendC(result, ';');
     ffStrbufAppendNS(result, chunkSize, *blob);
-    ffStrbufAppendS(result, "\e\\");
-    if (inTmux) {
-        ffStrbufAppendS(result, "\e\\");
-    }
+    appendKittyTerminator(result, inTmux);
 
     *length -= chunkSize;
     *blob += chunkSize;
