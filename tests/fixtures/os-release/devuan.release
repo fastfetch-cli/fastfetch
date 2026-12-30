@@ -1,0 +1,7 @@
+NAME="Devuan GNU/Linux"
+VERSION="5 (daedalus)"
+ID=devuan
+ID_LIKE=debian
+PRETTY_NAME="Devuan GNU/Linux 5 (daedalus)"
+VERSION_ID="5"
+HOME_URL="https://www.devuan.org/"

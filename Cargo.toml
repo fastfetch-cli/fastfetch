@@ -1,0 +1,39 @@
+[package]
+name = "fastfetch"
+version = "2.73.1"
+edition = "2024"
+rust-version = "1.88"
+description = "A system information tool written in Rust"
+license = "MIT"
+repository = "https://github.com/fastfetch-cli/fastfetch"
+
+[[bin]]
+name = "fastfetch"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+# Safe-API replacements for direct libc calls. The crate denies unsafe
+# code by default (see `deny(unsafe_code)` in main.rs); only the
+# quarantined settings/FFI submodules opt back in explicitly.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event", "fs", "net", "param", "process", "system", "termios", "time"] }
+signal-hook = { version = "0.3", features = ["iterator"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_system_properties = "0.1"
+
+[dev-dependencies]
+rustix = { version = "1", features = ["event", "pty", "process", "termios"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = "symbols"

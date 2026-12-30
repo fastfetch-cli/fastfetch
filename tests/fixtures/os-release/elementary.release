@@ -1,0 +1,7 @@
+NAME="elementary OS"
+VERSION="8.0"
+ID=elementary
+ID_LIKE=ubuntu
+PRETTY_NAME="elementary OS 8.0"
+VERSION_ID="8.0"
+HOME_URL="https://elementary.io"

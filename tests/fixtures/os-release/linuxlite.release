@@ -1,0 +1,7 @@
+NAME="Ubuntu"
+VERSION="24.04 LTS (Noble Numbat)"
+ID=ubuntu
+ID_LIKE=debian
+PRETTY_NAME="Linux Lite 7.2"
+VERSION_ID="24.04"
+VERSION_CODENAME=noble

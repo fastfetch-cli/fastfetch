@@ -1,6 +1,6 @@
 # Fastfetch
 
-Fastfetch 是一款类似 neofetch 的系统信息展示工具，主要用 C 编写，强调性能和可定制性。支持 Linux、macOS、Windows 7+、Android、iOS / iPadOS / tvOS（越狱设备）、FreeBSD、OpenBSD、NetBSD、DragonFly、Haiku、SunOS。
+Fastfetch 是一款类似 neofetch 的系统信息展示工具，使用 Rust 编写，强调性能和可定制性。目前的 Rust 实现面向 Linux。
 
 示例配置见 presets/examples，更多截图与平台说明见 Wiki。
 
@@ -37,7 +37,13 @@ Nightly 构建：
 
 ## 源码构建
 
-基本上是 `cmake . && make`。详见 Wiki：https://github.com/fastfetch-cli/fastfetch/wiki/Building
+使用 Cargo 构建（需要 Rust 1.88 或更新版本）：
+
+```sh
+cargo build --locked --release
+cargo test --locked
+cargo clippy --all-targets --locked -- -D warnings
+```
 
 ## 使用
 

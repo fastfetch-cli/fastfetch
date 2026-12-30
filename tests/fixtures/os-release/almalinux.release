@@ -1,0 +1,7 @@
+NAME="AlmaLinux"
+VERSION="9.4 (Electric Cheetah)"
+ID="almalinux"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="9.4"
+PRETTY_NAME="AlmaLinux 9.4 (Electric Cheetah)"
+HOME_URL="https://almalinux.org/"

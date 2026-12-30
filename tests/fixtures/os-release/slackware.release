@@ -1,0 +1,6 @@
+NAME="Slackware"
+VERSION="15.0"
+ID=slackware
+PRETTY_NAME="Slackware 15.0"
+VERSION_ID="15.0"
+HOME_URL="http://slackware.com/"

@@ -9,7 +9,7 @@ Example: python3 gen-man.py > fastfetch.1
 
 The command options are generated using a JSON file.
 For the JSON file format, see:
-https://github.com/fastfetch-cli/fastfetch/blob/dev/src/data/help.json
+https://github.com/fastfetch-cli/fastfetch/blob/dev/doc/help.json
 """
 
 from json import load
@@ -45,7 +45,7 @@ todayDate = datetime.fromtimestamp(
     tz=timezone.utc,
 ).strftime("%b %d %Y")
 # file to fastfetch version (left footer)
-pathToVersionFile = path.join(pathToCurrentDir, "../CMakeLists.txt")
+pathToVersionFile = path.join(pathToCurrentDir, "../Cargo.toml")
 
 
 ###### Sections Text ######
@@ -55,8 +55,8 @@ nameSection = r"fastfetch \- A fast and feature-rich system information tool sim
 
 # text displayed in the "DESCRIPTION" section
 descriptionSection = r"""
-Fastfetch is a tool for displaying system information in a visually appealing way. Written primarily in C, it focuses on performance and customizability while providing functionality similar to neofetch.
-It supports Linux, Android, FreeBSD, macOS, and Windows 7 or newer.
+Fastfetch is a tool for displaying system information in a visually appealing way. Written in Rust, it focuses on performance and customizability while providing functionality similar to neofetch.
+The current Rust implementation targets Linux.
 """
 
 # text displayed at the beginning of the "OPTIONS" section
@@ -200,7 +200,7 @@ def main():
 
         # research version number in file with regex
         for line in versionFile:
-            researchVersion = search(r"^\s*VERSION (\d+\.\d+\.\d+)$", line)
+            researchVersion = search(r"^version\s*=\s*\"(\d+\.\d+\.\d+)\"$", line)
             if (researchVersion):
                 print(f"\"Fastfetch {researchVersion.group(1)}\"", end=" ")
                 break

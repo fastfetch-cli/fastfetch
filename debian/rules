@@ -1,7 +1,13 @@
 #!/usr/bin/make -f
 
 %:
-	dh $@ --buildsystem=cmake+ninja
+	dh $@
 
-override_dh_ctest_configure:
-	dh_ctest_configure -- -DSET_TWEAK=OFF -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+	cargo test --release --locked
+
+override_dh_auto_install:
+	install -Dm755 target/release/fastfetch debian/fastfetch/usr/bin/fastfetch

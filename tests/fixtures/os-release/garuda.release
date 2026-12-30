@@ -1,0 +1,6 @@
+NAME="Garuda Linux"
+PRETTY_NAME="Garuda Linux"
+ID=garuda
+ID_LIKE="arch"
+BUILD_ID=rolling
+HOME_URL="https://garudalinux.org/"

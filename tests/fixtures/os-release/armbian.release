@@ -1,0 +1,7 @@
+NAME="Armbian OS"
+VERSION="24.11"
+ID=armbian
+ID_LIKE=debian
+PRETTY_NAME="Armbian OS 24.11 (Noble)"
+VERSION_ID="24.11"
+HOME_URL="https://www.armbian.com"

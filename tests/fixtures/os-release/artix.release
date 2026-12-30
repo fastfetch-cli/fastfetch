@@ -1,0 +1,6 @@
+NAME="Artix Linux"
+PRETTY_NAME="Artix Linux"
+ID=artix
+ID_LIKE="arch"
+BUILD_ID=rolling
+HOME_URL="https://artixlinux.org"

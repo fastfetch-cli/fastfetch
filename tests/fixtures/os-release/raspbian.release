@@ -1,0 +1,7 @@
+PRETTY_NAME="Raspbian GNU/Linux 12 (bookworm)"
+NAME="Raspbian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+ID=raspbian
+ID_LIKE=debian
+HOME_URL="https://www.raspbian.org/"
