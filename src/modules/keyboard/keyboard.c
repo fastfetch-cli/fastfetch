@@ -27,6 +27,8 @@ bool ffPrintKeyboard(FFKeyboardOptions* options) {
         return false;
     }
 
+    ffInputDevicesDeduplicate(&result);
+
     if (!result.length) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Keyboard), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "No devices detected");
         return false;
@@ -113,6 +115,8 @@ bool ffGenerateKeyboardJsonResult([[maybe_unused]] FFKeyboardOptions* options, y
         yyjson_mut_obj_add_str(doc, module, "error", error);
         return false;
     }
+
+    ffInputDevicesDeduplicate(&result);
 
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, module, "result");
     FF_LIST_FOR_EACH (FFKeyboardDevice, device, result) {

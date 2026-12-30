@@ -27,6 +27,8 @@ bool ffPrintMouse(FFMouseOptions* options) {
         return false;
     }
 
+    ffInputDevicesDeduplicate(&result);
+
     if (!result.length) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Mouse), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "No devices detected");
         return false;
@@ -112,6 +114,8 @@ bool ffGenerateMouseJsonResult([[maybe_unused]] FFMouseOptions* options, yyjson_
         yyjson_mut_obj_add_str(doc, module, "error", error);
         return false;
     }
+
+    ffInputDevicesDeduplicate(&result);
 
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, module, "result");
     FF_LIST_FOR_EACH (FFMouseDevice, device, result) {

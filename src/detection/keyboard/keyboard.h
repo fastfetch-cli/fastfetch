@@ -1,8 +1,6 @@
 #include "fastfetch.h"
+#include "detection/input/input_device.h"
 
-typedef struct FFKeyboardDevice {
-    FFstrbuf serial;
-    FFstrbuf name;
-} FFKeyboardDevice;
+typedef FFInputDevice FFKeyboardDevice;
 
 const char* ffDetectKeyboard(FFlist* devices /* List of FFKeyboardDevice */);
