@@ -26,7 +26,7 @@ Features:
     * Added SpringBoard as the window manager
 
 Bugfixes:
-* Fixed the Mouse and Keyboard modules listing the same device multiple times by deduplicating devices with matching names and serial numbers, or names when serial numbers are unavailable. (#2937, Mouse / Keyboard)
+* Fixed the Mouse and Keyboard modules listing the same device multiple times by deduplicating devices with matching names and serial numbers. (#2937, Mouse / Keyboard)
 * Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)
 * Fixed WM Theme detection on iOS always reporting Light by reading the `uikitservices` appearance preference instead of the CLI process's trait collection; Automatic mode reports `Auto` when no resolved style is available. (WMTheme, iOS)
 * Fixed iOS config directory and dpkg package count detection on RootHide and rootful layouts by deriving the bootstrap path from the executable path. (Common / Packages, iOS)

@@ -41,8 +41,16 @@ const char* ffInputEnumerateDevices(FFlist* devices, FFInputDeviceType type) {
         return "IOHIDManagerOpen() failed";
     }
 
-    FF_CFTYPE_AUTO_RELEASE CFDictionaryRef matching = CFDictionaryCreate(kCFAllocatorDefault, (const void**) (CFStringRef[]) { CFSTR(kIOHIDDeviceUsagePageKey), CFSTR(kIOHIDDeviceUsageKey) }, (const void**) (CFNumberRef[]) { ffCfCreateInt(kHIDPage_GenericDesktop), ffCfCreateInt(usage) }, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    // clang-format off
+    FF_CFTYPE_AUTO_RELEASE CFDictionaryRef matching = CFDictionaryCreate(kCFAllocatorDefault, (const void**) (CFStringRef[]){
+        CFSTR(kIOHIDDeviceUsagePageKey),
+        CFSTR(kIOHIDDeviceUsageKey)
+    }, (const void**) (CFNumberRef[]) {
+        ffCfCreateInt(kHIDPage_GenericDesktop),
+        ffCfCreateInt((int) usage)
+    }, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     IOHIDManagerSetDeviceMatching(manager, matching);
+    // clang-format on
 
     FF_CFTYPE_AUTO_RELEASE CFSetRef set = IOHIDManagerCopyDevices(manager);
     if (set) {
