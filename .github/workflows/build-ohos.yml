@@ -54,14 +54,44 @@ jobs:
         with:
           release: v7.0
 
+      # The emulator action only waits for hdc to attach. Under TCG (no KVM on hosted runners),
+      # OHOS system services needed by the NDK APIs can still be starting, which makes early
+      # detection calls block indefinitely inside the guest.
+      - name: wait for OpenHarmony boot
+        if: inputs.abi == 'x86_64'
+        run: |
+          for _ in $(seq 1 60); do
+            # A missing parameter makes `param get` print `Get parameter "..." fail` to stdout,
+            # so an empty-or-fail message must not be taken as the boot having completed.
+            value="$(timeout 10 hdc -t 127.0.0.1:55555 shell 'param get ohos.boot.time.boot.completed' 2>/dev/null | tr -d '\r')"
+            case "$value" in
+              ''|*fail*|*Fail*) ;;
+              *)
+                echo "OpenHarmony boot completed"
+                exit 0
+                ;;
+            esac
+            sleep 2
+          done
+          echo "Warning: boot completion parameter not observed; continuing anyway"
+
       # hdc shell may return success even when a device command fails.
       - name: run in OpenHarmony
         if: inputs.abi == 'x86_64'
         run: |
-          hdc -t 127.0.0.1:55555 file send build-ohos/fastfetch /data/local/tmp/fastfetch
-          hdc -t 127.0.0.1:55555 file send build-ohos/flashfetch /data/local/tmp/flashfetch
-          hdc -t 127.0.0.1:55555 file send presets/ci.jsonc /data/local/tmp/fastfetch-ci.jsonc
-          output="$(timeout 180 hdc -t 127.0.0.1:55555 shell '
+          hdc_send() {
+            for attempt in 1 2 3; do
+              if timeout 30 hdc -t 127.0.0.1:55555 file send "$1" "$2"; then
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          hdc_send build-ohos/fastfetch /data/local/tmp/fastfetch || exit 1
+          hdc_send build-ohos/flashfetch /data/local/tmp/flashfetch || exit 1
+          hdc_send presets/ci.jsonc /data/local/tmp/fastfetch-ci.jsonc || exit 1
+          output="$(timeout 300 hdc -t 127.0.0.1:55555 shell '
             chmod +x /data/local/tmp/fastfetch /data/local/tmp/flashfetch &&
             /data/local/tmp/fastfetch --version &&
             /data/local/tmp/fastfetch --list-features &&
