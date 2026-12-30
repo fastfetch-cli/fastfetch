@@ -4,6 +4,7 @@ Changes:
 * Fastfetch on Windows no longer discovers configuration files in ProgramData due to security concerns. (Windows)
 * Replaced the Codec module's `useVulkan` boolean with an `api` string option supporting `auto` (default), `vulkan`, and platform-specific APIs: `va-api` / `vdpau` on Linux and other Unix platforms, `d3d12va` / `d3d11va` on Windows, `videotoolbox` on macOS, and `mediacodec` on Android. An explicit `api` disables fallback. (Codec)
 * Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "prefixLen", "type" }` objects instead of comma-joined strings. `addr` no longer carries the `/N` suffix (it is reported separately in `prefixLen` when `showPrefixLen` is enabled), `type` exposes the address scope and, for IPv6, its state flags, `flags` is now an array of strings instead of a comma-joined string, and `{ipv4}`, `{ipv6}` and `{flags}` are passed as string lists to custom `format` strings (Lua scripts receive them as tables, plain text joins them with `, `). (LocalIp)
+* Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
 
 Features:
 * Rewrote fastfetch in Rust. The CLI and all modules are now built with Cargo (`cargo build --release`). (Global)
@@ -12,9 +13,27 @@ Features:
 * Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
 * Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
 * Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
+* Wallpaper module improvements
+    * Added `awww`, `hyprpaper` and `swaybg` wallpaper detection on Linux. (#2929, Linux)
+    * Added multi-monitor detection on POSIX (XFCE4 and KDE Plasma only), Windows and macOS.
+    * Added localized wallpaper name detection on macOS for built-in aerial wallpapers (macOS)
+* HarmonyOS support improvements
+    * Added HarmonyOS (OHOS) platform support with NDK-based OS, Host, Board, BIOS and Display detection.
+    * Added Battery, Wifi, Camera and Sound detection via NDK APIs.
+    * Added Keyboard, Mouse, Gamepad and Cursor detection via input NDK APIs.
+    * Added Harmonybrew package counting.
+* iOS support improvements
+    * Added iGhostVT terminal version and font detection.
+    * Added SpringBoard as the window manager
 
 Bugfixes:
+* Fixed building with Linux kernel headers older than 6.3. (GPU, Linux)
+* Fixed the Mouse and Keyboard modules listing the same device multiple times by deduplicating devices with matching names and serial numbers. (#2937, Mouse / Keyboard)
+* Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)
+* Fixed WM Theme detection on iOS always reporting Light by reading the `uikitservices` appearance preference instead of the CLI process's trait collection; Automatic mode reports `Auto` when no resolved style is available. (WMTheme, iOS)
+* Fixed iOS config directory and dpkg package count detection on RootHide and rootful layouts by deriving the bootstrap path from the executable path. (Common / Packages, iOS)
 * Fixed `PATH` executable lookup matching directories as executables on Unix. (Common)
+* Fixed the Editor module accepting non-executable absolute paths and searching `PATH` for explicit relative paths such as `./vim`. (#2925, Editor, Unix)
 * Fixed the Editor module reporting `alts` or `busybox` when `$VISUAL` / `$EDITOR` points to a libalternatives or BusyBox link, e.g. `EDITOR=vim` on openSUSE Tumbleweed or `EDITOR=vi` on Alpine. (Editor, Linux)
 * Fixed the Users module reading past user names, host names and session names that fill their whole utmp field, which has no terminating NUL then; e.g. a 32-character user name was followed by the host name. (Users)
 * Fixed CPU usage missing logical CPUs when the CPU lines in `/proc/stat` exceed 32 KiB. (#2909, CPUUsage, Linux)
@@ -85,7 +104,9 @@ Bugfixes:
 * Fixed GPUs being listed more than once when a virtual display is installed. (Codec, Windows)
 * Fixed `{days-of-year}` and `{years-fraction}` showing values such as `49710` days and `136.82` years shortly before an anniversary, and `{years}` being one too high or too low around it. (Disk / Uptime / Users)
 * Fixed font sizes set in pixels being shown as points (GTK, e.g. `12px`) or as `-1pt` (Qt), and font styles not being shown with Qt 6.11+. (Font / TerminalFont, Linux)
+* Fixed Pango font variations and features being included in the family name and hiding the font size. (Font / TerminalFont, Linux)
 * Fixed `{week}` changing on the weekday of 1 January instead of on Monday, e.g. Monday, 28 December 2026 shown as week 52. It is the ISO 8601 week now. (DateTime)
+* Fixed terminal font detection for Muxy Beta on macOS. (TerminalFont, macOS)
 
 Logos:
 * Added Fedora Aurora
