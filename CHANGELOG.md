@@ -1,4 +1,4 @@
-# Unreleased
+# 2.74.0
 
 Changes:
 * Fastfetch on Windows no longer discovers configuration files in ProgramData due to security concerns. (Windows)
