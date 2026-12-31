@@ -1,5 +1,8 @@
 # Unreleased
 
+Changes:
+* Improved the Spanish display names of the Host and Weather modules. (Host / Weather)
+
 Bugfixes:
 * Fixed Pango font families that end with a comma being split into family and styles, e.g. `Times New Roman, 12` shown as `Times New (12pt, Roman)`. (Font / TerminalFont, Linux)
 * Fixed the `Medium` and `Heavy` styles of Pango fonts being shown as part of the family name. (Font / TerminalFont, Linux)
