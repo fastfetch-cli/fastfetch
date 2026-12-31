@@ -154,25 +154,22 @@ static void logoLineCacheBuild(FFLogoLineCacheState* cache, const char* data, bo
                         continue;
                     }
 
-                    if (!instance.config.display.pipe) {
-                        int index = *data - '1';
-                        if (index >= 0 && index < FASTFETCH_LOGO_MAX_COLORS) {
+                    int index = *data - '1';
+                    if (index >= 0 && index < FASTFETCH_LOGO_MAX_COLORS) {
+                        if (!instance.config.display.pipe) {
                             if (keepCarryColor) {
                                 ffStrbufSetF(&carryColor, "\e[%sm", options->colors[index].chars);
                                 ffStrbufAppend(&line, &carryColor);
                             } else {
                                 ffStrbufAppendF(&line, "\e[%sm", options->colors[index].chars);
                             }
-                            ++data;
-                            continue;
                         }
-
-                        ffStrbufAppendC(&line, '$');
-                        ++lineWidth;
-                    } else {
                         ++data;
                         continue;
                     }
+
+                    ffStrbufAppendC(&line, '$');
+                    ++lineWidth;
                 }
 
                 uint8_t charWidth;
