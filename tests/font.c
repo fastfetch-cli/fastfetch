@@ -50,6 +50,17 @@ int main(void) {
     VERIFY_PANGO("Noto Sans Bold 13.5px", "13.5px", "Noto Sans (13.5px, Bold)");
     VERIFY_PANGO("Cantarell", "", "Cantarell");
 
+    // Pango writes a comma after the family if its last word looks like a style or a size
+    VERIFY_PANGO("Times New Roman, 12", "12", "Times New Roman (12pt)");
+    VERIFY_PANGO("Arial Black, Bold 11", "11", "Arial Black (11pt, Bold)");
+    VERIFY_PANGO("Fira Sans Light, Medium 11", "11", "Fira Sans Light (11pt, Medium)");
+    VERIFY_PANGO("Fira Sans Light, Heavy Italic 11", "11", "Fira Sans Light (11pt, Heavy, Italic)");
+    VERIFY_PANGO("Exo 2,", "", "Exo 2");
+    VERIFY_PANGO("Noto Sans,  10", "10", "Noto Sans (10pt)");
+    VERIFY_PANGO("Fira Sans Light, 10 @wght=200,wdth=90", "10", "Fira Sans Light (10pt)");
+    VERIFY_PANGO("Arial Black,Noto Sans,Hack Bold 11", "11", "Arial Black, Noto Sans, Hack (11pt, Bold)");
+    VERIFY_PANGO("Bold 12", "12", "default (12pt, Bold)");
+
     // Pango variations and features follow the optional size.
     VERIFY_PANGO("Cantarell Italic Light 15 @wght=200 #tnum=1", "15", "Cantarell (15pt, Italic, Light)");
     VERIFY_PANGO("Noto Sans 13.5px @wght=500,wdth=90", "13.5px", "Noto Sans (13.5px)");

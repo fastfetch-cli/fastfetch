@@ -174,7 +174,9 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
         ffStrStartsWithIgnCase(wordStart, "Italic") ||
         ffStrStartsWithIgnCase(wordStart, "Thin") ||
         ffStrStartsWithIgnCase(wordStart, "Light") ||
+        ffStrStartsWithIgnCase(wordStart, "Medium") ||
         ffStrStartsWithIgnCase(wordStart, "Bold") ||
+        ffStrStartsWithIgnCase(wordStart, "Heavy") ||
         ffStrStartsWithIgnCase(wordStart, "Black") ||
         ffStrStartsWithIgnCase(wordStart, "Condensed") ||
         ffStrStartsWithIgnCase(wordStart, "Expanded")) {
@@ -210,8 +212,30 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
 void ffFontInitPango(FFfont* font, const char* data) {
     ffFontInit(font);
 
+    // Styles and size come after the last comma. Everything before it is the family list,
+    // even if a word looks like a style or a size, e.g. "Times New Roman, 12"
+    for (const char* p = data; !fontPangoAtEnd(p); ++p) {
+        if (*p == ',') {
+            FF_STRBUF_AUTO_DESTROY family = ffStrbufCreateNS((uint32_t) (p - data), data);
+            ffStrbufTrimSpace(&family);
+            if (family.length > 0) {
+                if (font->name.length > 0) {
+                    ffStrbufAppendS(&font->name, ", ");
+                }
+                ffStrbufAppend(&font->name, &family);
+            }
+            data = p + 1;
+        }
+    }
+    const uint32_t listLength = font->name.length;
+
     while (!fontPangoAtEnd(data)) {
         fontPangoParseWord(&data, font, nullptr);
+    }
+
+    if (listLength > 0 && font->name.length > listLength) {
+        // The last family of the list isn't terminated by a comma
+        ffStrbufInsertNC(&font->name, listLength, 1, ',');
     }
 
     fontInitPretty(font);
