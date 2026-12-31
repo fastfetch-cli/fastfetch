@@ -1,3 +1,16 @@
+
+fastfetch (2.74.0~#UBUNTU_CODENAME#) #UBUNTU_CODENAME#; urgency=medium
+
+  * Update to 2.74.0
+
+ -- Carter Li <zhangsongcui@live.cn>  Thu, 31 Dec 2026 10:37:23 +0800
+
+fastfetch (2.73.1~#UBUNTU_CODENAME#) #UBUNTU_CODENAME#; urgency=medium
+
+  * Update to 2.73.1
+
+ -- Carter Li <zhangsongcui@live.cn>  Mon, 21 Dec 2026 16:08:46 +0800
+
 fastfetch (2.72.0~#UBUNTU_CODENAME#) #UBUNTU_CODENAME#; urgency=medium
 
   * Update to 2.72.0
