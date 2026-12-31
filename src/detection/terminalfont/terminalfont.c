@@ -3,6 +3,7 @@
 #include "common/properties.h"
 #include "common/processing.h"
 #include "common/debug.h"
+#include "common/strutil.h"
 #include "detection/terminalshell/terminalshell.h"
 
 #if __APPLE__
@@ -10,7 +11,11 @@
     #include "common/apple/cf_helpers.h"
 #endif
 
-static void parseAlacrittyConfig(FFstrbuf* config, FFstrbuf* fontFamily, FFstrbuf* fontStyle, FFstrbuf* fontSize) {
+// `prefix` is the table of the font options, `normal` is the table in it for the normal font.
+// If `commonFamily` is set, it receives the `family` of the `prefix` table itself.
+static void parseTomlFontConfig(FFstrbuf* config, const char* prefix, const char* normal, FFstrbuf* fontFamily, FFstrbuf* fontStyle, FFstrbuf* fontSize, FFstrbuf* commonFamily) {
+    const uint32_t prefixLength = (uint32_t) strlen(prefix);
+    const uint32_t normalLength = (uint32_t) strlen(normal);
     FF_STRBUF_AUTO_DESTROY table = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
 
@@ -38,18 +43,29 @@ static void parseAlacrittyConfig(FFstrbuf* config, FFstrbuf* fontFamily, FFstrbu
         ffStrbufRemoveStrings(&key, 2, (const char*[]) { " ", "\t" });
         ++value;
 
-        if (ffStrbufEqualS(&key, "font.size")) {
+        if (!ffStrbufStartsWithS(&key, prefix)) {
+            continue;
+        }
+        const char* option = key.chars + prefixLength;
+        const char* normalOption = ffStrStartsWith(option, normal) ? option + normalLength : nullptr;
+
+        if (ffStrEquals(option, "size")) {
             ffStrbufClear(fontSize);
             ffParsePropLine(value, "", fontSize);
             ffStrbufSubstrBeforeFirstC(fontSize, '#'); // Trailing comment
             ffStrbufTrimRightSpace(fontSize);
-        } else if (ffStrbufEqualS(&key, "font.normal.family")) {
+        } else if (commonFamily && ffStrEquals(option, "family")) {
+            ffStrbufClear(commonFamily);
+            ffParsePropLine(value, "", commonFamily);
+        } else if (!normalOption) {
+            continue;
+        } else if (ffStrEquals(normalOption, ".family")) {
             ffStrbufClear(fontFamily);
             ffParsePropLine(value, "", fontFamily);
-        } else if (ffStrbufEqualS(&key, "font.normal.style")) {
+        } else if (ffStrEquals(normalOption, ".style")) {
             ffStrbufClear(fontStyle);
             ffParsePropLine(value, "", fontStyle);
-        } else if (ffStrbufEqualS(&key, "font.normal")) {
+        } else if (ffStrEquals(normalOption, "")) {
             // { family = "Fira Code", style = "Medium" }
             FF_STRBUF_AUTO_DESTROY inlineTable = ffStrbufCreateS(value);
             ffStrbufSubstrBeforeFirstC(&inlineTable, '}');
@@ -77,7 +93,7 @@ static void detectAlacritty(FFTerminalFontResult* terminalFont) {
         FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
         FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
         if (ffSearchUserConfigFile(&instance.state.platform.configDirs, paths[i], &path) && ffAppendFileBuffer(path.chars, &config)) {
-            parseAlacrittyConfig(&config, &fontFamily, &fontStyle, &fontSize);
+            parseTomlFontConfig(&config, "font.", "normal", &fontFamily, &fontStyle, &fontSize, nullptr);
             break;
         }
     }
@@ -412,22 +428,29 @@ static bool detectContour(const FFstrbuf* exe, FFTerminalFontResult* result) {
 }
 
 static bool detectRio(FFTerminalFontResult* terminalFont) {
+    // Doc: https://rioterm.com/docs/config#fonts
     FF_STRBUF_AUTO_DESTROY fontName = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY fontStyle = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontSize = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY commonName = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
 
-    FFpropquery fontQueryToml[] = {
-        { "family =", &fontName },
-        { "size =", &fontSize },
-    };
+    if (ffSearchUserConfigFile(&instance.state.platform.configDirs, "rio/config.toml", &path) && ffAppendFileBuffer(path.chars, &config)) {
+        parseTomlFontConfig(&config, "fonts.", "regular", &fontName, &fontStyle, &fontSize, &commonName);
+    }
 
-    ffParsePropFileConfigValues("rio/config.toml", 2, fontQueryToml);
+    // `family` in `[fonts]` overrides the family of all styles
+    if (commonName.length > 0) {
+        ffStrbufSet(&fontName, &commonName);
+    }
 
     if (fontName.length == 0) {
         ffStrbufAppendS(&fontName, "Cascadia Code");
     }
 
     if (fontSize.length == 0) {
-        ffStrbufAppendS(&fontSize, "18");
+        ffStrbufAppendS(&fontSize, "14");
     }
 
     ffFontInitValues(&terminalFont->font, fontName.chars, fontSize.chars);
