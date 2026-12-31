@@ -653,6 +653,7 @@ static const char* detectOf([[maybe_unused]] const FFGPUOptions* options, FFlist
     detectDriverFromSysfs(&gpu->driver, drmDir, buffer, drmKey);
 
 #ifdef __aarch64__
+    // "aurora" uses the Asahi-compatible UAPI, while "drm_aurora" is a separate driver with its own UAPI (aurora_drm.h)
     if (ffStrbufEqualS(&gpu->driver, "asahi") || ffStrbufEqualS(&gpu->driver, "aurora")) {
         drmDetectAsahiSpecific(gpu, name, buffer, drmKey);
         gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
