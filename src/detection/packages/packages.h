@@ -50,6 +50,7 @@ typedef struct FFPackagesResult {
     uint32_t snap;
     uint32_t soar;
     uint32_t sorcery;
+    uint32_t tce;
     uint32_t winget;
     uint32_t xbps;
 
@@ -71,9 +72,7 @@ bool ffPackagesWriteCache(FFstrbuf* cacheDir, FFstrbuf* cacheContent, uint32_t n
 
 #if defined(__linux__) || defined(__APPLE__) || defined(__GNU__)
 uint32_t ffPackagesGetNix(FFstrbuf* baseDir, const char* dirname);
-#endif
-#if defined(__linux__) || defined(__GNU__)
-uint32_t ffPackagesGetPacman(FFstrbuf* baseDir);
+uint32_t ffPackagesGetNixUser(void);
 #endif
 #ifndef _WIN32
 uint32_t ffPackagesGetNumElements(const char* dirname, bool isdir);

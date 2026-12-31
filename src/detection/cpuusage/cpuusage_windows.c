@@ -9,37 +9,71 @@
 #include "common/windows/nt.h"
 
 static const char* getInfoByNqsi(FFlist* cpuTimes) {
-    ULONG size = 0;
-    NTSTATUS status = NtQuerySystemInformation(SystemProcessorPerformanceInformation, nullptr, 0, &size);
-    if (status != STATUS_INFO_LENGTH_MISMATCH) {
-        FF_DEBUG("NtQuerySystemInformation(SystemProcessorPerformanceInformation, nullptr) failed: %s", ffDebugNtStatus(status));
-        return "NtQuerySystemInformation(SystemProcessorPerformanceInformation, nullptr) failed";
-    }
+    // NtQuerySystemInformation(SystemProcessorPerformanceInformation) only covers the processor
+    // group of the calling thread, which is not guaranteed to be group 0. Query every processor
+    // group through NtQuerySystemInformationEx, starting from group 0, until the kernel rejects
+    // the group number (STATUS_INVALID_PARAMETER).
+    // A processor group holds at most 64 logical processors and Windows has at most 64 groups,
+    // so this fixed buffer never truncates. Note the kernel reports a too-small buffer as
+    // success with a truncated length instead of STATUS_INFO_LENGTH_MISMATCH.
+    SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION pinfo[64];
+    for (uint16_t group = 0; group < 64; ++group) {
+        ULONG size = 0;
+        NTSTATUS status = NtQuerySystemInformationEx(SystemProcessorPerformanceInformation, &group, sizeof(group), pinfo, sizeof(pinfo), &size);
+        if (!NT_SUCCESS(status)) {
+            if (group == 0) {
+                FF_DEBUG("NtQuerySystemInformationEx(SystemProcessorPerformanceInformation) failed: %s", ffDebugNtStatus(status));
+                return "NtQuerySystemInformationEx(SystemProcessorPerformanceInformation) failed";
+            }
+            break; // no more processor groups
+        }
 
-    FF_AUTO_FREE SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION* pinfo = (SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION*) malloc(size);
-    status = NtQuerySystemInformation(SystemProcessorPerformanceInformation, pinfo, size, &size);
-    if (!NT_SUCCESS(status)) {
-        FF_DEBUG("NtQuerySystemInformation(SystemProcessorPerformanceInformation, size) failed: %s", ffDebugNtStatus(status));
-        return "NtQuerySystemInformation(SystemProcessorPerformanceInformation, size) failed";
-    }
+        uint32_t count = size / sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION);
+        if (count == 0) {
+            break;
+        }
 
-    for (uint32_t i = 0; i < size / sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION); ++i) {
-        SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION* coreInfo = pinfo + i;
+        for (uint32_t i = 0; i < count; ++i) {
+            SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION* coreInfo = pinfo + i;
 
-        // KernelTime includes IdleTime and DpcTime.
-        coreInfo->KernelTime.QuadPart -= coreInfo->IdleTime.QuadPart;
+            // KernelTime includes IdleTime and DpcTime.
+            coreInfo->KernelTime.QuadPart -= coreInfo->IdleTime.QuadPart;
 
-        uint64_t inUse = (uint64_t) (coreInfo->UserTime.QuadPart + coreInfo->KernelTime.QuadPart);
-        uint64_t total = inUse + (uint64_t) coreInfo->IdleTime.QuadPart;
+            uint64_t inUse = (uint64_t) (coreInfo->UserTime.QuadPart + coreInfo->KernelTime.QuadPart);
+            uint64_t total = inUse + (uint64_t) coreInfo->IdleTime.QuadPart;
 
-        FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
-        *info = (FFCpuUsageInfo) {
-            .inUseAll = inUse,
-            .totalAll = total,
-        };
+            FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
+            *info = (FFCpuUsageInfo) {
+                .inUseAll = inUse,
+                .totalAll = total,
+            };
+        }
     }
 
     return nullptr;
+}
+
+typedef struct FFCpuUsagePerflibInfo {
+    uint32_t index;
+    FFCpuUsageInfo usage;
+} FFCpuUsagePerflibInfo;
+
+static int comparePerflibInfo(const void* a, const void* b) {
+    const FFCpuUsagePerflibInfo* x = (const FFCpuUsagePerflibInfo*) a;
+    const FFCpuUsagePerflibInfo* y = (const FFCpuUsagePerflibInfo*) b;
+    return (x->index > y->index) - (x->index < y->index);
+}
+
+// Perflib returns instances in reverse registration order (`_Total`, `0,_Total`, `0,23`, ..., `0,0`).
+// Parse `group,index` from the instance name to map each instance back to its logical core.
+static uint32_t parsePerflibInstanceIndex(const wchar_t* name) {
+    wchar_t* end = nullptr;
+    unsigned long group = wcstoul(name, &end, 10);
+    if (*end == L',') {
+        unsigned long core = wcstoul(end + 1, nullptr, 10);
+        return (uint32_t) (group * 64 + core);
+    }
+    return (uint32_t) group;
 }
 
 static const char* getInfoByPerflib(FFlist* cpuTimes) {
@@ -128,6 +162,7 @@ static const char* getInfoByPerflib(FFlist* cpuTimes) {
     }
 
     PERF_INSTANCE_HEADER* pInstanceHeader = (PERF_INSTANCE_HEADER*) (pMultiInstances + 1);
+    FF_LIST_AUTO_DESTROY cores = ffListCreate();
     for (DWORD iInstance = 0; iInstance < pMultiInstances->dwInstances; ++iInstance) {
         const wchar_t* instanceName = (const wchar_t*) ((BYTE*) pInstanceHeader + sizeof(*pInstanceHeader));
 
@@ -157,14 +192,23 @@ static const char* getInfoByPerflib(FFlist* cpuTimes) {
                 return "Counter \"% Processor Utility\" are not supported";
             }
 
-            FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
-            *info = (FFCpuUsageInfo) {
-                .inUseAll = processorUtility,
-                .totalAll = utilityBase,
+            FFCpuUsagePerflibInfo* info = FF_LIST_ADD(FFCpuUsagePerflibInfo, cores);
+            *info = (FFCpuUsagePerflibInfo) {
+                .index = parsePerflibInstanceIndex(instanceName),
+                .usage = {
+                    .inUseAll = processorUtility,
+                    .totalAll = utilityBase,
+                },
             };
         }
 
         pInstanceHeader = (PERF_INSTANCE_HEADER*) pCounterData;
+    }
+
+    ffListSort(&cores, sizeof(FFCpuUsagePerflibInfo), comparePerflibInfo);
+    FF_LIST_FOR_EACH (FFCpuUsagePerflibInfo, core, cores) {
+        FFCpuUsageInfo* info = FF_LIST_ADD(FFCpuUsageInfo, *cpuTimes);
+        *info = core->usage;
     }
 
     return nullptr;

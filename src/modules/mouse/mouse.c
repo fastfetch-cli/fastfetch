@@ -2,10 +2,10 @@
 #include "common/printing.h"
 #include "common/jsonconfig.h"
 #include "common/strutil.h"
-#include "detection/mouse/mouse.h"
+#include "detection/input/input.h"
 #include "modules/mouse/mouse.h"
 
-static void printDevice(FFMouseOptions* options, const FFMouseDevice* device, uint8_t index) {
+static void printDevice(FFMouseOptions* options, const FFInputDevice* device, uint8_t index) {
     if (options->moduleArgs.outputFormat.length == 0) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(Mouse), index, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
         ffStrbufPutTo(&device->name, stdout);
@@ -20,12 +20,14 @@ static void printDevice(FFMouseOptions* options, const FFMouseDevice* device, ui
 bool ffPrintMouse(FFMouseOptions* options) {
     FF_LIST_AUTO_DESTROY result = ffListCreate();
 
-    const char* error = ffDetectMouse(&result);
+    const char* error = ffInputEnumerateDevices(&result, FF_INPUT_DEVICE_MOUSE);
 
     if (error) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Mouse), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "%s", error);
         return false;
     }
+
+    ffInputDeduplicateDevices(&result);
 
     if (!result.length) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Mouse), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "No devices detected");
@@ -33,7 +35,7 @@ bool ffPrintMouse(FFMouseOptions* options) {
     }
 
     FF_LIST_AUTO_DESTROY filtered = ffListCreate();
-    FF_LIST_FOR_EACH (FFMouseDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         bool ignored = false;
         FF_LIST_FOR_EACH (FFstrbuf, ignore, options->ignores) {
             if (ffStrbufStartsWithIgnCase(&device->name, ignore)) {
@@ -42,7 +44,7 @@ bool ffPrintMouse(FFMouseOptions* options) {
             }
         }
         if (!ignored) {
-            FFMouseDevice** ptr = FF_LIST_ADD(FFMouseDevice*, filtered);
+            FFInputDevice** ptr = FF_LIST_ADD(FFInputDevice*, filtered);
             *ptr = device;
         }
     }
@@ -53,13 +55,13 @@ bool ffPrintMouse(FFMouseOptions* options) {
         ret = false;
     } else {
         uint8_t index = 0;
-        FF_LIST_FOR_EACH (FFMouseDevice*, pdevice, filtered) {
-            FFMouseDevice* device = *pdevice;
+        FF_LIST_FOR_EACH (FFInputDevice*, pdevice, filtered) {
+            FFInputDevice* device = *pdevice;
             printDevice(options, device, filtered.length > 1 ? ++index : 0);
         }
     }
 
-    FF_LIST_FOR_EACH (FFMouseDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         ffStrbufDestroy(&device->serial);
         ffStrbufDestroy(&device->name);
     }
@@ -106,15 +108,17 @@ void ffGenerateMouseJsonConfig(FFMouseOptions* options, yyjson_mut_doc* doc, yyj
 bool ffGenerateMouseJsonResult([[maybe_unused]] FFMouseOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
     FF_LIST_AUTO_DESTROY result = ffListCreate();
 
-    const char* error = ffDetectMouse(&result);
+    const char* error = ffInputEnumerateDevices(&result, FF_INPUT_DEVICE_MOUSE);
 
     if (error) {
         yyjson_mut_obj_add_str(doc, module, "error", error);
         return false;
     }
 
+    ffInputDeduplicateDevices(&result);
+
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, module, "result");
-    FF_LIST_FOR_EACH (FFMouseDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         yyjson_mut_val* obj = yyjson_mut_arr_add_obj(doc, arr);
         yyjson_mut_obj_add_strbuf(doc, obj, "serial", &device->serial);
         yyjson_mut_obj_add_strbuf(doc, obj, "name", &device->name);
@@ -129,7 +133,7 @@ bool ffGenerateMouseJsonResult([[maybe_unused]] FFMouseOptions* options, yyjson_
         yyjson_mut_obj_add_bool(doc, obj, "ignored", ignored);
     }
 
-    FF_LIST_FOR_EACH (FFMouseDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         ffStrbufDestroy(&device->serial);
         ffStrbufDestroy(&device->name);
     }

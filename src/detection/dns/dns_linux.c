@@ -11,6 +11,13 @@
     #define RESOLV_CONF "/etc/resolv.conf"
 #endif
 
+static void clearResults(FFlist* results) {
+    FF_LIST_FOR_EACH (FFstrbuf, item, *results) {
+        ffStrbufDestroy(item);
+    }
+    ffListClear(results);
+}
+
 static const char* detectDnsFromConf(const char* path, FFDNSOptions* options, FFlist* results) {
     FF_DEBUG("Attempting to read DNS config from %s", path);
 
@@ -22,10 +29,7 @@ static const char* detectDnsFromConf(const char* path, FFDNSOptions* options, FF
 
     if (results->length > 0) {
         FF_DEBUG("Clearing existing DNS entries (%u entries)", results->length);
-        FF_LIST_FOR_EACH (FFstrbuf, item, *results) {
-            ffStrbufDestroy(item);
-        }
-        ffListClear(results);
+        clearResults(results);
     }
 
     FF_AUTO_FREE char* line = nullptr;
@@ -72,6 +76,13 @@ const char* ffDetectDNS(FFDNSOptions* options, FFlist* results) {
     }
 
 #if __linux__ && !__ANDROID__
+    const bool findStub = results->length == 0 && options->showType == FF_DNS_TYPE_IPV6_BIT;
+    if (findStub) {
+        FF_DEBUG("No IPv6 DNS servers found, checking for a local stub, which is an IPv4 address");
+        FFDNSOptions stubOptions = { .showType = FF_DNS_TYPE_IPV4_BIT };
+        detectDnsFromConf(FASTFETCH_TARGET_DIR_ROOT RESOLV_CONF, &stubOptions, results);
+    }
+
     // Handle different DNS management services
     if (results->length == 1) {
         const FFstrbuf* firstEntry = FF_LIST_FIRST(FFstrbuf, *results);
@@ -89,6 +100,10 @@ const char* ffDetectDNS(FFDNSOptions* options, FFlist* results) {
                 return nullptr;
             }
         }
+    }
+
+    if (findStub) {
+        clearResults(results);
     }
 
     // Check other possible DNS configuration files

@@ -361,6 +361,8 @@ static void setTerminalInfoDetails(FFTerminalResult* result) {
 
 #elif defined(__APPLE__)
 
+    else if (ffStrbufIgnCaseEqualS(&result->processName, "ighostvtd-io") || ffStrbufIgnCaseEqualS(&result->processName, "ighostvtd") || ffStrbufEqualS(&result->processName, "iGhostVT"))
+        ffStrbufInitStatic(&result->prettyName, "iGhostVT");
     else if (ffStrbufEqualS(&result->processName, "iTerm.app") || ffStrbufStartsWithS(&result->processName, "iTermServer-"))
         ffStrbufInitStatic(&result->prettyName, "iTerm");
     else if (ffStrbufEndsWithS(&result->exePath, "Terminal.app/Contents/MacOS/Terminal")) {

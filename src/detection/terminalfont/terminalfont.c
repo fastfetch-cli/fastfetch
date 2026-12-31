@@ -5,48 +5,81 @@
 #include "common/debug.h"
 #include "detection/terminalshell/terminalshell.h"
 
-static void detectAlacritty(FFTerminalFontResult* terminalFont) {
-    // Maybe using a toml parser to read the config file is better?
-    // https://github.com/cktan/tomlc17
+#if __APPLE__
+    #include <TargetConditionals.h>
+    #include "common/apple/cf_helpers.h"
+#endif
 
+static void parseAlacrittyConfig(FFstrbuf* config, FFstrbuf* fontFamily, FFstrbuf* fontStyle, FFstrbuf* fontSize) {
+    FF_STRBUF_AUTO_DESTROY table = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY key = ffStrbufCreate();
+
+    char* rawLine = nullptr;
+    size_t len = 0;
+    while (ffStrbufGetline(&rawLine, &len, config)) {
+        const char* line = rawLine + strspn(rawLine, " \t");
+
+        if (*line == '[') {
+            // [font.normal]
+            ffStrbufClear(&table);
+            ffStrbufAppendSUntilC(&table, line + 1, ']');
+            ffStrbufAppendC(&table, '.');
+            continue;
+        }
+
+        const char* value = strchr(line, '=');
+        if (*line == '#' || !value) {
+            continue;
+        }
+
+        // `normal.family` in `[font]` is the same as `family` in `[font.normal]`
+        ffStrbufSet(&key, &table);
+        ffStrbufAppendNS(&key, (uint32_t) (value - line), line);
+        ffStrbufRemoveStrings(&key, 2, (const char*[]) { " ", "\t" });
+        ++value;
+
+        if (ffStrbufEqualS(&key, "font.size")) {
+            ffStrbufClear(fontSize);
+            ffParsePropLine(value, "", fontSize);
+            ffStrbufSubstrBeforeFirstC(fontSize, '#'); // Trailing comment
+            ffStrbufTrimRightSpace(fontSize);
+        } else if (ffStrbufEqualS(&key, "font.normal.family")) {
+            ffStrbufClear(fontFamily);
+            ffParsePropLine(value, "", fontFamily);
+        } else if (ffStrbufEqualS(&key, "font.normal.style")) {
+            ffStrbufClear(fontStyle);
+            ffParsePropLine(value, "", fontStyle);
+        } else if (ffStrbufEqualS(&key, "font.normal")) {
+            // { family = "Fira Code", style = "Medium" }
+            FF_STRBUF_AUTO_DESTROY inlineTable = ffStrbufCreateS(value);
+            ffStrbufSubstrBeforeFirstC(&inlineTable, '}');
+            ffStrbufTrimSpace(&inlineTable);
+            ffStrbufTrimLeft(&inlineTable, '{');
+            ffStrbufReplaceAllC(&inlineTable, ',', '\n'); // Assume no commas in font names
+
+            ffStrbufClear(fontFamily);
+            ffStrbufClear(fontStyle);
+            ffParsePropLines(inlineTable.chars, "family =", fontFamily);
+            ffParsePropLines(inlineTable.chars, "style =", fontStyle);
+        }
+    }
+}
+
+static void detectAlacritty(FFTerminalFontResult* terminalFont) {
     // Doc: https://alacritty.org/config-alacritty.html#s26
-    FF_STRBUF_AUTO_DESTROY fontNormal = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontFamily = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontStyle = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY fontSize = ffStrbufCreate();
 
-    do {
-        FFpropquery fontQueryToml[] = {
-            { "normal =", &fontNormal },
-            { "family =", &fontFamily },
-            { "size =", &fontSize },
-        };
-
-        // alacritty parses config files in this order
-        if (ffParsePropFileConfigValues("alacritty/alacritty.toml", 3, fontQueryToml)) {
+    // Alacritty only reads the first config file it finds, in this order
+    const char* paths[] = { "alacritty/alacritty.toml", "alacritty.toml", ".alacritty.toml" };
+    for (uint32_t i = 0; i < ARRAY_SIZE(paths); ++i) {
+        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+        FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
+        if (ffSearchUserConfigFile(&instance.state.platform.configDirs, paths[i], &path) && ffAppendFileBuffer(path.chars, &config)) {
+            parseAlacrittyConfig(&config, &fontFamily, &fontStyle, &fontSize);
             break;
         }
-        if (ffParsePropFileConfigValues("alacritty.toml", 3, fontQueryToml)) {
-            break;
-        }
-        if (ffParsePropFileConfigValues(".alacritty.toml", 3, fontQueryToml)) {
-            break;
-        }
-    } while (false);
-
-    if (fontNormal.length > 0) {
-        ffStrbufClear(&fontFamily); // If both `normal` and `family` are specified, `normal` takes precedence
-
-        // { family = "Fira Code", style = "Medium" }
-        ffStrbufTrimSpace(&fontNormal);
-        ffStrbufTrimRight(&fontNormal, '}');
-        ffStrbufTrimLeft(&fontNormal, '{');
-        ffStrbufTrimSpace(&fontNormal);
-
-        // family = "Fira Code", style = "Medium"
-        ffStrbufReplaceAllC(&fontNormal, ',', '\n'); // Assume no commas in font names
-        ffParsePropLines(fontNormal.chars, "family =", &fontFamily);
-        ffParsePropLines(fontNormal.chars, "style =", &fontStyle);
     }
 
     if (fontFamily.length == 0) {
@@ -69,35 +102,16 @@ static void detectAlacritty(FFTerminalFontResult* terminalFont) {
     ffFontInitMoveValues(&terminalFont->font, &fontFamily, &fontSize, &fontStyle);
 }
 
-static void parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fontNameFallback, FFstrbuf* fontSize, FFlist* configFiles /* list of FFstrbuf */) {
+static void parseGhosttyLines(FFstrbuf* config, const char* path, FFstrbuf* fontName, FFstrbuf* fontNameFallback, FFstrbuf* fontSize, FFlist* configFiles /* list of FFstrbuf */) {
     // Maximum number of `config-file` directives to follow, guarding against runaway includes
     enum { FF_GHOSTTY_MAX_CONFIG_FILES = 16 };
 
-    FF_DEBUG("parsing config: %s", path->chars);
-
-    FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY temp = ffStrbufCreate();
-    if (!ffAppendFileBuffer(path->chars, &buffer)) {
-        FF_DEBUG("cannot read config: %s", path->chars);
-        if (ffStrbufEndsWithS(path, ".ghostty")) {
-            FF_DEBUG("Trying to load config without .ghostty extension");
-            path->chars[path->length - strlen(".ghostty")] = '\0';
-            bool ok = ffAppendFileBuffer(path->chars, &buffer);
-            path->chars[path->length - strlen(".ghostty")] = '.';
-            if (!ok) {
-                FF_DEBUG("cannot read config: %s", path->chars);
-                return;
-            }
-        } else {
-            return;
-        }
-    }
-
     char* line = nullptr;
     size_t len = 0;
-    while (ffStrbufGetline(&line, &len, &buffer)) {
+    while (ffStrbufGetline(&line, &len, config)) {
         if (ffParsePropLine(line, "font-family =", &temp)) {
-            FF_DEBUG("found font-family='%s' in %s", temp.chars, path->chars);
+            FF_DEBUG("found font-family='%s' in %s", temp.chars, path ?: "<lines>");
             // Ghostty appends to a fallback list; the first entry is the primary font.
             // An empty value resets the list.
             if (temp.length == 0) {
@@ -110,11 +124,11 @@ static void parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fon
             }
             ffStrbufClear(&temp);
         } else if (ffParsePropLine(line, "font-size =", &temp)) {
-            FF_DEBUG("found font-size='%s' in %s", temp.chars, path->chars);
+            FF_DEBUG("found font-size='%s' in %s", temp.chars, path ?: "<lines>");
             // Latter overrides former
             ffStrbufDestroy(fontSize);
             ffStrbufInitMove(fontSize, &temp);
-        } else if (ffParsePropLine(line, "config-file =", &temp)) {
+        } else if (path && ffParsePropLine(line, "config-file =", &temp)) {
             // Doc: https://ghostty.org/docs/config/reference#config-file
             // A leading `?` suppresses errors if the file doesn't exist; missing files are skipped here either way
             ffStrbufTrimLeft(&temp, '?');
@@ -125,7 +139,7 @@ static void parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fon
 
             if (!ffStrbufStartsWithC(&temp, '/')) {
                 // Relative paths are relative to the file containing the `config-file` directive
-                FF_STRBUF_AUTO_DESTROY absolutePath = ffStrbufCreateCopy(path);
+                FF_STRBUF_AUTO_DESTROY absolutePath = ffStrbufCreateS(path);
                 ffStrbufSubstrBeforeLastC(&absolutePath, '/');
                 ffStrbufAppendC(&absolutePath, '/');
                 ffStrbufAppend(&absolutePath, &temp);
@@ -134,7 +148,7 @@ static void parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fon
             }
 
             // Each unique file is only loaded once, which also prevents include cycles
-            bool loaded = ffStrbufEqual(&temp, path);
+            bool loaded = ffStrbufEqualS(&temp, path);
             if (!loaded) {
                 FF_LIST_FOR_EACH(FFstrbuf, it, *configFiles) {
                     if (ffStrbufEqual(it, &temp)) {
@@ -149,12 +163,36 @@ static void parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fon
             } else if (configFiles->length >= FF_GHOSTTY_MAX_CONFIG_FILES) {
                 FF_DEBUG("too many config-file directives, ignoring '%s'", temp.chars);
             } else {
-                FF_DEBUG("found config-file='%s' in %s", temp.chars, path->chars);
+                FF_DEBUG("found config-file='%s' in %s", temp.chars, path);
                 ffStrbufInitMove(FF_LIST_ADD(FFstrbuf, *configFiles), &temp);
             }
             ffStrbufClear(&temp);
         }
     }
+}
+
+static bool parseGhosttyConfig(FFstrbuf* path, FFstrbuf* fontName, FFstrbuf* fontNameFallback, FFstrbuf* fontSize, FFlist* configFiles /* list of FFstrbuf */) {
+    FF_DEBUG("parsing config: %s", path->chars);
+
+    FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
+    if (!ffAppendFileBuffer(path->chars, &buffer)) {
+        FF_DEBUG("cannot read config: %s", path->chars);
+        if (ffStrbufEndsWithS(path, ".ghostty")) {
+            FF_DEBUG("Trying to load config without .ghostty extension");
+            path->chars[path->length - strlen(".ghostty")] = '\0';
+            bool ok = ffAppendFileBuffer(path->chars, &buffer);
+            path->chars[path->length - strlen(".ghostty")] = '.';
+            if (!ok) {
+                FF_DEBUG("cannot read config: %s", path->chars);
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    parseGhosttyLines(&buffer, path->chars, fontName, fontNameFallback, fontSize, configFiles);
+    return true;
 }
 
 static void detectGhostty(FFTerminalFontResult* terminalFont, [[maybe_unused]] const char* configPathMac, const char* configPathUnix) {
@@ -397,6 +435,109 @@ static bool detectRio(FFTerminalFontResult* terminalFont) {
     return true;
 }
 
+#if __APPLE__
+static CFPropertyListRef ffIghostvtLoadPlist(const char* path) {
+    FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
+    if (!ffAppendFileBuffer(path, &buffer)) return nullptr;
+    FF_CFTYPE_AUTO_RELEASE CFDataRef data = CFDataCreate(kCFAllocatorDefault, (const UInt8*) buffer.chars, (CFIndex) buffer.length);
+    if (!data) return nullptr;
+    return CFPropertyListCreateWithData(kCFAllocatorDefault, data, kCFPropertyListImmutable, nullptr, nullptr);
+}
+
+static bool detectIghostvtPlist(const char* path, FFstrbuf* fontName, FFstrbuf* fontNameFallback, FFstrbuf* fontSize, const char* defaultSize) {
+    FF_CFTYPE_AUTO_RELEASE CFPropertyListRef plist = ffIghostvtLoadPlist(path);
+    if (!plist || CFGetTypeID(plist) != CFDictionaryGetTypeID()) return false;
+    CFDictionaryRef dict = (CFDictionaryRef) plist;
+
+    double size = 0;
+    if (ffCfDictGetDouble(dict, CFSTR("Terminal.fontSize"), &size) == nullptr) {
+        ffStrbufSetF(fontSize, "%g", size);
+    } else {
+        ffStrbufSetS(fontSize, defaultSize);
+    }
+
+    FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
+    FF_LIST_AUTO_DESTROY configFiles = ffListCreate();
+    if (ffCfDictGetString(dict, CFSTR("Terminal.customConfiguration"), &config) == nullptr) {
+        // No file path to resolve `config-file` includes against, so only font directives are parsed
+        parseGhosttyLines(&config, nullptr, fontName, fontNameFallback, fontSize, &configFiles);
+    }
+
+    return true;
+}
+
+static void detectIghostvt(FFTerminalFontResult* terminalFont) {
+    // Since iGhostVT 1.7.7-479, the app may export its effective Ghostty config for other programs
+    // to read. On iOS roothide and rootless both see the literal `/var/mobile` path in shell,
+    // while `$HOME` / homeDir differ between root and mobile, so don't derive it from them.
+    const char* defaultSize =
+#if TARGET_OS_IPHONE
+        "10";
+#else
+        "13";
+#endif
+    FF_STRBUF_AUTO_DESTROY fontName = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY fontNameFallback = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY fontSize = ffStrbufCreate();
+    FF_LIST_AUTO_DESTROY configFiles = ffListCreate();
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+
+#if TARGET_OS_IPHONE
+    ffStrbufSetS(&path, "/var/mobile/Library/Application Support/iGhostVT/config.ghostty");
+#else
+    ffStrbufSet(&path, &instance.state.platform.homeDir);
+    ffStrbufAppendS(&path, "Library/Application Support/iGhostVT/config.ghostty");
+#endif
+    bool found = parseGhosttyConfig(&path, &fontName, &fontNameFallback, &fontSize, &configFiles);
+    if (found) {
+        for (uint32_t i = 0; i < configFiles.length; ++i) {
+            ffStrbufSet(&path, FF_LIST_GET(FFstrbuf, configFiles, i));
+            parseGhosttyConfig(&path, &fontName, &fontNameFallback, &fontSize, &configFiles);
+        }
+    } else {
+        // Older versions (and macOS 1.7.7-479) keep `Terminal.fontSize` and
+        // `Terminal.customConfiguration` in UserDefaults of the iOS/macOS app.
+        const char* roots[] = {
+#if TARGET_OS_IPHONE
+            "/var/mobile",
+            getenv("HOME"),
+            instance.state.platform.homeDir.chars,
+#else
+            instance.state.platform.homeDir.chars,
+#endif
+        };
+
+        for (uint32_t i = 0; i < sizeof(roots) / sizeof(roots[0]); ++i) {
+            if (!roots[i] || !*roots[i]) continue;
+            ffStrbufSetF(&path, "%s/Library/Preferences/wiki.qaq.iGhostVT.plist", roots[i]);
+            if ((found = detectIghostvtPlist(path.chars, &fontName, &fontNameFallback, &fontSize, defaultSize)))
+                break;
+        }
+#if TARGET_OS_IPHONE
+        if (!found && instance.state.platform.bootstrapRoot.length > 0) {
+            ffStrbufSet(&path, &instance.state.platform.bootstrapRoot);
+            ffStrbufAppendS(&path, "var/mobile/Library/Preferences/wiki.qaq.iGhostVT.plist");
+            detectIghostvtPlist(path.chars, &fontName, &fontNameFallback, &fontSize, defaultSize);
+        }
+#endif
+    }
+
+    FF_LIST_FOR_EACH(FFstrbuf, it, configFiles) {
+        ffStrbufDestroy(it);
+    }
+
+    // `font-family` is only written when a font is selected; otherwise iGhostVT uses SF Mono
+    if (fontName.length == 0)
+        ffStrbufSetStatic(&fontName, "SF Mono");
+    if (fontSize.length == 0)
+        ffStrbufSetS(&fontSize, defaultSize);
+
+    ffFontInitMoveValues(&terminalFont->font, &fontName, &fontSize, nullptr);
+    if (fontNameFallback.length > 0)
+        ffFontInitValues(&terminalFont->fallback, fontNameFallback.chars, nullptr);
+}
+#endif
+
 bool ffDetectTerminalFontPlatform(const FFTerminalResult* terminal, FFTerminalFontResult* terminalFont);
 
 static bool detectTerminalFontCommon(const FFTerminalResult* terminal, FFTerminalFontResult* terminalFont) {
@@ -411,10 +552,20 @@ static bool detectTerminalFontCommon(const FFTerminalResult* terminal, FFTermina
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "ghostty")) {
         detectGhostty(terminalFont, "com.mitchellh.ghostty/config.ghostty", "ghostty/config.ghostty");
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "Muxy")) {
-        detectGhostty(terminalFont, "Muxy/ghostty.conf", "muxy/ghostty.conf");
+        if (ffStrbufContainS(&terminal->exePath, "/Muxy Beta.app/")) {
+            detectGhostty(terminalFont, "Muxy Beta/ghostty.conf", "muxy beta/ghostty.conf");
+        } else {
+            detectGhostty(terminalFont, "Muxy/ghostty.conf", "muxy/ghostty.conf");
+        }
     } else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "rio")) {
         detectRio(terminalFont);
     }
+#if __APPLE__
+    else if (ffStrbufStartsWithIgnCaseS(&terminal->processName, "ighostvtd") ||
+             ffStrbufIgnCaseEqualS(&terminal->processName, "iGhostVT")) {
+        detectIghostvt(terminalFont);
+    }
+#endif
 #ifndef _WIN32
     else if (ffStrbufStartsWithIgnCaseS(&terminal->exe, "/dev/pts/")) {
         ffStrbufAppendS(&terminalFont->error, "Terminal font detection is not supported on PTS");

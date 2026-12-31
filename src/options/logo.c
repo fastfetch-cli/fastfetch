@@ -13,6 +13,7 @@ static bool logoTypeIsImage(FFLogoType type) {
         case FF_LOGO_TYPE_IMAGE_SIXEL:
         case FF_LOGO_TYPE_IMAGE_KITTY:
         case FF_LOGO_TYPE_IMAGE_KITTY_DIRECT:
+        case FF_LOGO_TYPE_IMAGE_KITTY_STREAM:
         case FF_LOGO_TYPE_IMAGE_KITTY_ICAT:
         case FF_LOGO_TYPE_IMAGE_ITERM:
         case FF_LOGO_TYPE_IMAGE_CHAFA:
@@ -32,14 +33,14 @@ static float logoParseFloat(const char* key, const char* value, float min, float
     }
     char* end = nullptr;
     double parsed = strtod(value, &end);
-    if (end == value || *end != '\0' || parsed < min || parsed > max) {
+    if (end == value || *end != '\0' || !(parsed >= min && parsed <= max)) {
         fprintf(stderr, "Error: %s must be a number between %g and %g\n", key, min, max);
         exit(477);
     }
     return (float) parsed;
 }
 
-// --sixel, --kitty, --kitty-direct, --kitty-icat and --iterm. They keep a branch of their own in
+// --sixel, --kitty, --kitty-direct, --kitty-stream, --kitty-icat and --iterm. They keep a branch of their own in
 // every build so that the error a build without image logos gives names the flag that was used,
 // rather than it being rejected as an unknown option. --chafa is not among them: it is gated on
 // FF_HAVE_CHAFA, which a build without image logos turns off as well, and it keeps the message it
@@ -134,6 +135,7 @@ bool ffOptionsParseLogoCommandLine(FFOptionsLogo* options, const char* key, cons
                                                                            { "sixel", FF_LOGO_TYPE_IMAGE_SIXEL },
                                                                            { "kitty", FF_LOGO_TYPE_IMAGE_KITTY },
                                                                            { "kitty-direct", FF_LOGO_TYPE_IMAGE_KITTY_DIRECT },
+                                                                           { "kitty-stream", FF_LOGO_TYPE_IMAGE_KITTY_STREAM },
                                                                            { "kitty-icat", FF_LOGO_TYPE_IMAGE_KITTY_ICAT },
                                                                            { "iterm", FF_LOGO_TYPE_IMAGE_ITERM },
                                                                            { "chafa", FF_LOGO_TYPE_IMAGE_CHAFA },
@@ -242,6 +244,8 @@ bool ffOptionsParseLogoCommandLine(FFOptionsLogo* options, const char* key, cons
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY);
     } else if (ffStrEqualsIgnCase(key, "--kitty-direct")) {
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_DIRECT);
+    } else if (ffStrEqualsIgnCase(key, "--kitty-stream")) {
+        logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_STREAM);
     } else if (ffStrEqualsIgnCase(key, "--kitty-icat")) {
         logoParseImageFlag(options, key, value, FF_LOGO_TYPE_IMAGE_KITTY_ICAT);
     } else if (ffStrEqualsIgnCase(key, "--iterm")) {
@@ -348,6 +352,7 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
                                                                        { "sixel", FF_LOGO_TYPE_IMAGE_SIXEL },
                                                                        { "kitty", FF_LOGO_TYPE_IMAGE_KITTY },
                                                                        { "kitty-direct", FF_LOGO_TYPE_IMAGE_KITTY_DIRECT },
+                                                                       { "kitty-stream", FF_LOGO_TYPE_IMAGE_KITTY_STREAM },
                                                                        { "kitty-icat", FF_LOGO_TYPE_IMAGE_KITTY_ICAT },
                                                                        { "iterm", FF_LOGO_TYPE_IMAGE_ITERM },
                                                                        { "chafa", FF_LOGO_TYPE_IMAGE_CHAFA },
@@ -390,8 +395,8 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             if (yyjson_is_null(val)) {
                 options->width = 0;
             } else {
-                uint32_t value = (uint32_t) yyjson_get_uint(val);
-                if (value == 0) {
+                uint32_t value;
+                if (!ffJsonConfigParseUInt32(val, &value, UINT32_MAX) || value == 0) {
                     return "Logo width must be a positive integer";
                 }
                 options->width = value;
@@ -401,8 +406,8 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             if (yyjson_is_null(val)) {
                 options->height = 0;
             } else {
-                uint32_t value = (uint32_t) yyjson_get_uint(val);
-                if (value == 0) {
+                uint32_t value;
+                if (!ffJsonConfigParseUInt32(val, &value, UINT32_MAX) || value == 0) {
                     return "Logo height must be a positive integer";
                 }
                 options->height = value;
@@ -413,12 +418,11 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
                 return "Logo padding must be an object";
             }
 
-#define FF_PARSE_PADDING_POSITON(pos, paddingPos)                   \
-    yyjson_val* pos = yyjson_obj_get(val, #pos);                    \
-    if (pos) {                                                      \
-        if (!yyjson_is_uint(pos))                                   \
-            return "Logo padding values must be positive integers"; \
-        options->paddingPos = (uint32_t) yyjson_get_uint(pos);      \
+#define FF_PARSE_PADDING_POSITON(pos, paddingPos)                            \
+    yyjson_val* pos = yyjson_obj_get(val, #pos);                             \
+    if (pos) {                                                               \
+        if (!ffJsonConfigParseUInt32(pos, &options->paddingPos, UINT32_MAX)) \
+            return "Logo padding values must be positive integers";          \
     }
             FF_PARSE_PADDING_POSITON(left, paddingLeft);
             FF_PARSE_PADDING_POSITON(top, paddingTop);
@@ -461,10 +465,9 @@ const char* ffOptionsParseLogoJsonConfig(FFOptionsLogo* options, yyjson_val* roo
             options->position = (FFLogoPosition) value;
             continue;
         } else if (unsafe_yyjson_equals_str(key, "animationFrame")) {
-            if (!yyjson_is_int(val)) {
-                return "Property 'logo.animationFrame' must be an integer";
+            if (!ffJsonConfigParseInt32(val, &options->animationFrame)) {
+                return "Property 'logo.animationFrame' must be a 32-bit integer";
             }
-            options->animationFrame = (int32_t) yyjson_get_sint(val);
             continue;
         } else if (unsafe_yyjson_equals_str(key, "spin")) {
             if (!yyjson_is_obj(val)) {
@@ -628,6 +631,9 @@ void ffOptionsGenerateLogoJsonConfig(FFdata* data, FFOptionsLogo* options) {
             break;
         case FF_LOGO_TYPE_IMAGE_KITTY_DIRECT:
             yyjson_mut_obj_add_str(doc, obj, "type", "kitty-direct");
+            break;
+        case FF_LOGO_TYPE_IMAGE_KITTY_STREAM:
+            yyjson_mut_obj_add_str(doc, obj, "type", "kitty-stream");
             break;
         case FF_LOGO_TYPE_IMAGE_KITTY_ICAT:
             yyjson_mut_obj_add_str(doc, obj, "type", "kitty-icat");

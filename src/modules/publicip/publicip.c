@@ -10,8 +10,18 @@ bool ffPrintPublicIp(FFPublicIPOptions* options) {
     ffStrbufInit(&result.location);
     const char* error = ffDetectPublicIp(options, &result);
 
-    if (error) {
-        ffPrintError(FF_MODULE_GET_DISPLAY_NAME(PublicIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "%s", error);
+    // Reject server-provided control characters and malformed UTF-8 before any terminal output.
+    // The JSON result path intentionally keeps the raw response.
+    bool unsafeOutput = error == nullptr && (
+        !ffUtf8StrIsTerminalSafe(result.ip.chars, result.ip.length, false) ||
+        !ffUtf8StrIsTerminalSafe(result.location.chars, result.location.length, false)
+    );
+
+    if (error || unsafeOutput) {
+        ffPrintError(FF_MODULE_GET_DISPLAY_NAME(PublicIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT,
+                     "%s", error ? error : "Invalid or non-printable characters in server response");
+        ffStrbufDestroy(&result.ip);
+        ffStrbufDestroy(&result.location);
         return false;
     }
 
@@ -49,7 +59,9 @@ void ffParsePublicIpJsonObject(FFPublicIPOptions* options, yyjson_val* module) {
         }
 
         if (unsafe_yyjson_equals_str(key, "timeout")) {
-            options->timeout = (uint32_t) yyjson_get_uint(val);
+            if (!ffJsonConfigParseUInt32(val, &options->timeout, UINT32_MAX)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(PublicIP), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Property 'timeout' must be a non-negative integer no greater than 4294967295");
+            }
             continue;
         }
 

@@ -135,6 +135,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
         FF_PRINT_PACKAGE(snap)
         FF_PRINT_PACKAGE(soar)
         FF_PRINT_PACKAGE(sorcery)
+        FF_PRINT_PACKAGE(tce)
         FF_PRINT_PACKAGE(winget)
         FF_PRINT_PACKAGE(xbps)
 
@@ -143,6 +144,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
         output.chars[output.length - 1] = '\n';
         ffStrbufWriteTo(&output, stdout);
     } else {
+        // Always insert new package counts in alphabetical order; numeric FF_ARG indices are not guaranteed stable across releases.
         FF_PRINT_FORMAT_CHECKED(FF_MODULE_GET_DISPLAY_NAME(Packages),
             0,
             &options->moduleArgs,
@@ -195,6 +197,7 @@ bool ffPrintPackages(FFPackagesOptions* options) {
                 FF_ARG(counts.snap, "snap"),
                 FF_ARG(counts.soar, "soar"),
                 FF_ARG(counts.sorcery, "sorcery"),
+                FF_ARG(counts.tce, "tce"),
                 FF_ARG(counts.winget, "winget"),
                 FF_ARG(counts.xbps, "xbps"),
 
@@ -349,6 +352,11 @@ void ffParsePackagesJsonObject(FFPackagesOptions* options, yyjson_val* module) {
                             FF_TEST_PACKAGE_NAME(SOAR)
                             FF_TEST_PACKAGE_NAME(SORCERY)
                             break;
+                        case 'T':
+                            if (false)
+                                ;
+                            FF_TEST_PACKAGE_NAME(TCE)
+                            break;
                         case 'W':
                             if (false)
                                 ;
@@ -427,6 +435,7 @@ void ffGeneratePackagesJsonConfig(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_TEST_PACKAGE_NAME(SNAP)
     FF_TEST_PACKAGE_NAME(SOAR)
     FF_TEST_PACKAGE_NAME(SORCERY)
+    FF_TEST_PACKAGE_NAME(TCE)
     FF_TEST_PACKAGE_NAME(WINGET)
     FF_TEST_PACKAGE_NAME(XBPS)
     #undef FF_TEST_PACKAGE_NAME
@@ -498,6 +507,7 @@ bool ffGeneratePackagesJsonResult(FFPackagesOptions* options, yyjson_mut_doc* do
     FF_APPEND_PACKAGE_COUNT(snap)
     FF_APPEND_PACKAGE_COUNT(soar)
     FF_APPEND_PACKAGE_COUNT(sorcery)
+    FF_APPEND_PACKAGE_COUNT(tce)
     FF_APPEND_PACKAGE_COUNT(winget)
     FF_APPEND_PACKAGE_COUNT(xbps)
     if (counts.pacmanBranch.length > 0) {
@@ -600,6 +610,7 @@ FFModuleBaseInfo ffPackagesModuleInfo = {
         { "Number of snap packages", "snap" },
         { "Number of soar packages", "soar" },
         { "Number of sorcery packages", "sorcery" },
+        { "Number of loaded Tiny Core extensions", "tce" },
         { "Number of winget packages", "winget" },
         { "Number of xbps packages", "xbps" },
 

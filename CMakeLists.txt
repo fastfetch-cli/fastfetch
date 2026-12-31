@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21.0) # C_STANDARD C17 and C23
 
 project(fastfetch
-    VERSION 2.73.1
+    VERSION 2.74.0
     LANGUAGES C
     DESCRIPTION "Fast neofetch-like system information tool"
     HOMEPAGE_URL "https://github.com/fastfetch-cli/fastfetch"
@@ -21,6 +21,9 @@ message(STATUS "Build for system processor: ${CMAKE_SYSTEM_PROCESSOR}")
 # Target Platform #
 ###################
 if(ANDROID)
+    set(LINUX FALSE)
+elseif(OHOS OR "${CMAKE_SYSTEM_NAME}" STREQUAL "OHOS")
+    set(OHOS TRUE CACHE BOOL "..." FORCE) # OHOS means HarmonyOS / OpenHarmony, not a Linux distro
     set(LINUX FALSE)
 elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
     set(LINUX TRUE CACHE BOOL "..." FORCE) # LINUX means GNU/Linux, not just the kernel
@@ -123,7 +126,7 @@ endif()
 
 include(CMakeDependentOption)
 
-cmake_dependent_option(ENABLE_VULKAN "Enable vulkan" ON "LINUX OR APPLE OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_VULKAN "Enable vulkan" ON "LINUX OR APPLE OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR OHOS OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_WAYLAND "Enable wayland-client" ON "ANDROID OR LINUX OR FreeBSD OR OpenBSD OR NetBSD" OFF)
 cmake_dependent_option(ENABLE_XCB_RANDR "Enable xcb-randr" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_XRANDR "Enable xrandr" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
@@ -137,11 +140,11 @@ cmake_dependent_option(ENABLE_EET "Enable eet" ON "LINUX OR FreeBSD OR OpenBSD O
 cmake_dependent_option(ENABLE_DBUS "Enable dbus-1" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_SQLITE3 "Enable sqlite3" ON "LINUX OR FreeBSD OR APPLE OR OpenBSD OR NetBSD OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_RPM "Enable rpm" ON "LINUX OR GNU" OFF)
-cmake_dependent_option(ENABLE_EGL "Enable egl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR WIN32 OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_EGL "Enable egl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR OHOS OR WIN32 OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_GLX "Enable glx" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
-cmake_dependent_option(ENABLE_OPENCL "Enable opencl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_OPENCL "Enable opencl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR WIN32 OR ANDROID OR OHOS OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_FREETYPE "Enable freetype" ON "ANDROID" OFF)
-cmake_dependent_option(ENABLE_ELF "Enable libelf" ON "LINUX OR ANDROID OR DragonFly OR Haiku OR GNU" OFF)
+cmake_dependent_option(ENABLE_ELF "Enable libelf" ON "LINUX OR ANDROID OR OHOS OR DragonFly OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_THREADS "Enable multithreading" ON "Threads_FOUND" OFF)
 
 option(ENABLE_IMAGE_LOGO "Enable image logos (sixel / kitty / iTerm / chafa)" ON)
@@ -161,6 +164,8 @@ option(ENABLE_SYSTEM_YYJSON "Use system provided (instead of fastfetch embedded)
 option(ENABLE_ASAN "Build fastfetch with ASAN (address sanitizer)" OFF)
 option(ENABLE_TRACER "Build fastfetch with function tracing" OFF)
 option(ENABLE_LTO "Enable link-time optimization in release mode if supported" ON)
+# fast-math assumes no NaN/Infinity: project code must not use or produce them
+option(ENABLE_FAST_MATH "Enable -ffast-math compiler optimizations (project code must not use or produce NaN/Infinity)" OFF)
 option(BUILD_FLASHFETCH "Build flashfetch" ON) # Also build the flashfetch binary
 option(BUILD_TESTS "Build tests" OFF) # Also create test executables
 option(SET_TWEAK "Add tweak to project version" ON) # This is set to off by github actions for release builds
@@ -261,8 +266,11 @@ endif()
 
 set(WARNING_FLAGS "-Wall -Wextra -Wconversion -Werror=uninitialized -Werror=return-type -Werror=vla")
 
-if(LINUX)
-    if(NOT IS_MUSL) # `NOT DEFINED IS_MUSL` doesn't work
+if(LINUX OR OHOS)
+    if(OHOS)
+        # OHOS uses musl on every architecture it supports
+        set(IS_MUSL ON CACHE BOOL "Build with musl libc" FORCE)
+    elseif(NOT IS_MUSL) # `NOT DEFINED IS_MUSL` doesn't work
         execute_process(
             COMMAND ${CMAKE_C_COMPILER} -print-file-name=libc.so
             OUTPUT_VARIABLE LIBC_PATH
@@ -327,6 +335,12 @@ if(ENABLE_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     if(IPO_SUPPORTED)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
     endif()
+endif()
+
+if(ENABLE_FAST_MATH)
+    message(STATUS "Enabling fast-math")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffast-math")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffast-math")
 endif()
 
 # Release and MinSizeRel drop the symbol table and the unwind metadata; Debug and RelWithDebInfo keep
@@ -622,6 +636,7 @@ set(LIBFASTFETCH_SRC
     src/detection/font/font.c
     src/detection/gpu/gpu.c
     src/detection/host/host_mac.c
+    src/detection/input/input.c
     src/detection/media/media.c
     src/detection/netio/netio.c
     src/detection/opencl/opencl.c
@@ -678,6 +693,7 @@ if(LINUX)
         src/common/impl/FFPlatform_unix.c
         src/common/impl/binary_linux.c
         src/common/impl/kmod_linux.c
+        src/common/linux/macsmc.c
         src/detection/battery/battery_linux.c
         src/detection/bios/bios_linux.c
         src/detection/board/board_linux.c
@@ -721,7 +737,7 @@ if(LINUX)
         src/detection/host/host_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_linux.c
+        src/detection/input/input_linux.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_linux.c
@@ -730,7 +746,6 @@ if(LINUX)
         src/detection/gamepad/gamepad_linux.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_linux.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_linux.c
@@ -812,7 +827,7 @@ elseif(ANDROID)
         src/detection/host/host_android.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_android.c
         src/detection/lm/lm_nosupport.c
         src/detection/loadavg/loadavg_linux.c
@@ -822,7 +837,6 @@ elseif(ANDROID)
         src/detection/media/media_android.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_android.c
@@ -851,6 +865,74 @@ elseif(ANDROID)
         src/detection/de/de_linux.c
         src/detection/wmtheme/wmtheme_linux.c
         src/detection/camera/camera_android.c
+    )
+elseif(OHOS)
+    list(APPEND LIBFASTFETCH_SRC
+        src/common/impl/io_unix.c
+        src/common/impl/netif_linux.c
+        src/common/impl/networking_linux.c
+        src/common/impl/processing_linux.c
+        src/common/impl/FFPlatform_unix.c
+        src/common/impl/binary_linux.c
+        src/common/impl/kmod_nosupport.c
+        src/detection/battery/battery_ohos.c
+        src/detection/bios/bios_ohos.c
+        src/detection/board/board_ohos.c
+        src/detection/bootmgr/bootmgr_nosupport.c
+        src/detection/brightness/brightness_nosupport.c
+        src/detection/btrfs/btrfs_nosupport.c
+        src/detection/chassis/chassis_nosupport.c
+        src/detection/codec/codec_nosupport.c
+        src/detection/cpu/cpu_linux.c
+        src/detection/cpucache/cpucache_linux.c
+        src/detection/cpuusage/cpuusage_linux.c
+        src/detection/cursor/cursor_ohos.c
+        src/detection/bluetooth/bluetooth_nosupport.c
+        src/detection/bluetoothradio/bluetoothradio_nosupport.c
+        src/detection/disk/disk_linux.c
+        src/detection/dns/dns_linux.c
+        src/detection/physicaldisk/physicaldisk_linux.c
+        src/detection/physicalmemory/physicalmemory_nosupport.c
+        src/detection/diskio/diskio_linux.c
+        src/detection/displayserver/displayserver_ohos.c
+        src/detection/font/font_nosupport.c
+        src/detection/gpu/gpu_android.c
+        src/detection/host/host_ohos.c
+        src/detection/icons/icons_nosupport.c
+        src/detection/initsystem/initsystem_linux.c
+        src/detection/input/input_ohos.c
+        src/detection/libc/libc_linux.c
+        src/detection/lm/lm_nosupport.c
+        src/detection/loadavg/loadavg_linux.c
+        src/detection/locale/locale_linux.c
+        src/detection/localip/localip_linux.c
+        src/detection/gamepad/gamepad_ohos.c
+        src/detection/media/media_nosupport.c
+        src/detection/memory/memory_linux.c
+        src/detection/netio/netio_linux.c
+        src/detection/opengl/opengl_linux.c
+        src/detection/os/os_ohos.c
+        src/detection/packages/packages_ohos.c
+        src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
+        src/detection/processes/processes_linux.c
+        src/detection/sound/sound_ohos.c
+        src/detection/swap/swap_linux.c
+        src/detection/terminalfont/terminalfont_nosupport.c
+        src/detection/terminalshell/terminalshell_linux.c
+        src/detection/terminalsize/terminalsize_linux.c
+        src/detection/theme/theme_nosupport.c
+        src/detection/top/top_linux.c
+        src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
+        src/detection/uptime/uptime_linux.c
+        src/detection/users/users_linux.c
+        src/detection/wallpaper/wallpaper_nosupport.c
+        src/detection/wifi/wifi_ohos.c
+        src/detection/wm/wm_nosupport.c
+        src/detection/de/de_nosupport.c
+        src/detection/wmtheme/wmtheme_nosupport.c
+        src/detection/camera/camera_ohos.c
     )
 elseif(FreeBSD)
     list(APPEND LIBFASTFETCH_SRC
@@ -905,7 +987,7 @@ elseif(FreeBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_bsd.c
+        src/detection/input/input_bsd.c
         src/detection/libc/libc_bsd.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -913,7 +995,6 @@ elseif(FreeBSD)
         src/detection/gamepad/gamepad_bsd.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_bsd.c
-        src/detection/mouse/mouse_bsd.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_bsd.c
@@ -1004,7 +1085,7 @@ elseif(NetBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -1012,7 +1093,6 @@ elseif(NetBSD)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_nbsd.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_nbsd.c
@@ -1094,7 +1174,7 @@ elseif(OpenBSD)
         src/detection/lm/lm_linux.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/loadavg/loadavg_bsd.c
         src/detection/locale/locale_linux.c
@@ -1102,7 +1182,6 @@ elseif(OpenBSD)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_obsd.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_bsd.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_obsd.c
@@ -1132,7 +1211,7 @@ elseif(OpenBSD)
 elseif(iOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1175,7 +1254,6 @@ elseif(iOS)
         src/detection/uptime/uptime_bsd.c
         src/detection/users/users_linux.c
         src/detection/wifi/wifi_nosupport.c
-        src/detection/wm/wm_nosupport.c
         src/detection/de/de_nosupport.c
     )
     if(tvOS)
@@ -1192,8 +1270,7 @@ elseif(iOS)
             src/detection/dns/dns_nosupport.c
             src/detection/font/font_nosupport.c
             src/detection/gamepad/gamepad_nosupport.c
-            src/detection/keyboard/keyboard_nosupport.c
-            src/detection/mouse/mouse_nosupport.c
+            src/detection/input/input_nosupport.c
             src/detection/netio/netio_nosupport.c
             src/detection/npu/npu_nosupport.c
             src/detection/physicalmemory/physicalmemory_nosupport.c
@@ -1203,6 +1280,7 @@ elseif(iOS)
             src/detection/terminalfont/terminalfont_nosupport.c
             src/detection/theme/theme_nosupport.c
             src/detection/wallpaper/wallpaper_nosupport.c
+            src/detection/wm/wm_nosupport.c
             src/detection/wmtheme/wmtheme_nosupport.c
             src/detection/tpm/tpm_nosupport.c
         )
@@ -1218,8 +1296,7 @@ elseif(iOS)
             src/detection/dns/dns_ios.c
             src/detection/font/font_ios.m
             src/detection/gamepad/gamepad_ios.m
-            src/detection/keyboard/keyboard_apple.c
-            src/detection/mouse/mouse_apple.c
+            src/detection/input/input_apple.c
             src/detection/netio/netio_ios.c
             src/detection/npu/npu_apple.c
             src/detection/physicalmemory/physicalmemory_apple.m
@@ -1229,6 +1306,7 @@ elseif(iOS)
             src/detection/theme/theme_ios.c
             src/detection/terminalfont/terminalfont_ios.m
             src/detection/wallpaper/wallpaper_ios.m
+            src/detection/wm/wm_ios.c
             src/detection/wmtheme/wmtheme_ios.m
             src/detection/tpm/tpm_apple.c
         )
@@ -1241,7 +1319,7 @@ elseif(iOS)
 elseif(APPLE)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/sysctl.c
@@ -1273,7 +1351,7 @@ elseif(APPLE)
         src/detection/gpu/gpu_apple.m
         src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_apple.c
+        src/detection/input/input_apple.c
         src/detection/lm/lm_apple.m
         src/detection/loadavg/loadavg_bsd.c
         src/detection/libc/libc_apple.c
@@ -1283,7 +1361,6 @@ elseif(APPLE)
         src/detection/gamepad/gamepad_apple.m
         src/detection/media/media_apple.m
         src/detection/memory/memory_apple.c
-        src/detection/mouse/mouse_apple.c
         src/detection/netio/netio_apple.c
         src/detection/opengl/opengl_apple.c
         src/detection/os/os_apple.m
@@ -1377,7 +1454,7 @@ elseif(WIN32)
         src/detection/host/host_windows.c
         src/detection/icons/icons_windows.c
         src/detection/initsystem/initsystem_windows.c
-        src/detection/keyboard/keyboard_windows.c
+        src/detection/input/input_windows.c
         src/detection/libc/libc_windows.cpp
         src/detection/lm/lm_windows.c
         src/detection/loadavg/loadavg_nosupport.c
@@ -1386,7 +1463,6 @@ elseif(WIN32)
         src/detection/gamepad/gamepad_windows.c
         src/detection/media/media_windows.cpp
         src/detection/memory/memory_windows.c
-        src/detection/mouse/mouse_windows.c
         src/detection/physicalmemory/physicalmemory_shared.c
         src/detection/netio/netio_windows.c
         src/detection/opengl/opengl_windows.c
@@ -1406,7 +1482,7 @@ elseif(WIN32)
         src/detection/npu/npu_windows.c
         src/detection/uptime/uptime_windows.c
         src/detection/users/users_windows.c
-        src/detection/wallpaper/wallpaper_windows.c
+        src/detection/wallpaper/wallpaper_windows.cpp
         src/detection/wifi/wifi_windows.c
         src/detection/wm/wm_windows.c
         src/detection/de/de_nosupport.c
@@ -1422,7 +1498,7 @@ elseif(SunOS)
     list(APPEND LIBFASTFETCH_SRC
         src/common/impl/dbus.c
         src/common/impl/io_unix.c
-        src/common/impl/netif_apple.c
+        src/common/impl/netif_bsd.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/FFPlatform_unix.c
@@ -1468,7 +1544,7 @@ elseif(SunOS)
         src/detection/host/host_windows.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_nosupport.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_sunos.c
@@ -1477,7 +1553,6 @@ elseif(SunOS)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_sunos.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_sunos.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_sunos.c
@@ -1542,7 +1617,7 @@ elseif(Haiku)
         src/detection/host/host_windows.c
         src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_haiku.c
-        src/detection/keyboard/keyboard_haiku.cpp
+        src/detection/input/input_haiku.cpp
         src/detection/libc/libc_nosupport.c
         src/detection/lm/lm_nosupport.c
         src/detection/locale/locale_linux.c
@@ -1550,7 +1625,6 @@ elseif(Haiku)
         src/detection/gamepad/gamepad_haiku.cpp
         src/detection/media/media_linux.c
         src/detection/memory/memory_haiku.c
-        src/detection/mouse/mouse_haiku.cpp
         src/detection/netio/netio_haiku.cpp
         src/detection/opengl/opengl_haiku.cpp
         src/detection/os/os_haiku.c
@@ -1628,7 +1702,7 @@ elseif(GNU)
         src/detection/host/host_nosupport.c
         src/detection/icons/icons_linux.c
         src/detection/initsystem/initsystem_linux.c
-        src/detection/keyboard/keyboard_nosupport.c
+        src/detection/input/input_nosupport.c
         src/detection/libc/libc_linux.c
         src/detection/lm/lm_linux.c
         src/detection/loadavg/loadavg_sunos.c
@@ -1637,7 +1711,6 @@ elseif(GNU)
         src/detection/gamepad/gamepad_nosupport.c
         src/detection/media/media_linux.c
         src/detection/memory/memory_linux.c
-        src/detection/mouse/mouse_nosupport.c
         src/detection/netio/netio_nosupport.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_linux.c
@@ -1785,6 +1858,14 @@ if(NOT COMPILER_SUPPORTS_AUTO)
     target_compile_definitions(libfastfetch PUBLIC $<$<COMPILE_LANGUAGE:C>:auto=__auto_type>)
 endif()
 
+# A hack for Clang 15 (the compiler shipped in the OHOS NDK), which supports most C23 features we
+# use except for the `alignas` keyword.
+check_c_source_compiles("int main(void){alignas(8) char c = 0; return c;}" COMPILER_SUPPORTS_ALIGNAS)
+if(NOT COMPILER_SUPPORTS_ALIGNAS)
+    message(WARNING "Compiler does not support C23 'alignas' keyword. A workaround will be applied.")
+    target_compile_definitions(libfastfetch PUBLIC $<$<COMPILE_LANGUAGE:C>:alignas=_Alignas>)
+endif()
+
 if(yyjson_FOUND)
     target_compile_definitions(libfastfetch PUBLIC FF_USE_SYSTEM_YYJSON=1)
     target_link_libraries(libfastfetch PUBLIC yyjson::yyjson)
@@ -1851,6 +1932,8 @@ if(LINUX)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _ATFILE_SOURCE __STDC_WANT_LIB_EXT1__ _FILE_OFFSET_BITS=64 _TIME_BITS=64) # "$<$<CONFIG:Release>:_FORTIFY_SOURCE=3>"
 elseif(ANDROID)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _FILE_OFFSET_BITS=64 "$<$<CONFIG:DEBUG>:__BIONIC_FORTIFY>" "$<$<CONFIG:DEBUG>:__BIONIC_FORTIFY_RUNTIME_CHECKS_ENABLED>")
+elseif(OHOS)
+    target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _XOPEN_SOURCE _ATFILE_SOURCE __STDC_WANT_LIB_EXT1__ _FILE_OFFSET_BITS=64 _TIME_BITS=64)
 elseif(WIN32)
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE WIN32_LEAN_AND_MEAN WINRT_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 NOMINMAX UNICODE) # "$<$<CONFIG:Release>:_FORTIFY_SOURCE=3>"
 elseif(APPLE)
@@ -1956,6 +2039,22 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
         pkg_search_module(${VARNAME} QUIET ${PKGCONFIG_NAMES})
         if(${VARNAME}_FOUND)
             set(${VARNAME}_FOUND "pkg-config")
+
+            # Loader packages may ship the .pc file without the headers, e.g. vulkan-icd-loader
+            # and ocl-icd on Arch Linux.
+            if(DEFINED FF_${VARNAME}_HEADER)
+                set(_FF_REQUIRED_INCLUDES_SAVED ${CMAKE_REQUIRED_INCLUDES})
+                set(CMAKE_REQUIRED_INCLUDES ${${VARNAME}_INCLUDE_DIRS})
+                # Always recheck, as headers may have been removed since the last configure
+                unset(HAVE_${VARNAME}_HEADER CACHE)
+                CHECK_INCLUDE_FILE("${FF_${VARNAME}_HEADER}" HAVE_${VARNAME}_HEADER)
+                set(CMAKE_REQUIRED_INCLUDES ${_FF_REQUIRED_INCLUDES_SAVED})
+                unset(_FF_REQUIRED_INCLUDES_SAVED)
+                if(NOT HAVE_${VARNAME}_HEADER)
+                    set(${VARNAME}_FOUND FALSE)
+                    set(${VARNAME}_INCLUDE_DIRS "") # Let find_package below fill it
+                endif()
+            endif()
         endif()
     endif()
 
@@ -2032,6 +2131,7 @@ function(ff_lib_enable VARNAME PKGCONFIG_NAMES CMAKE_NAME) # [CMAKE_TARGET_NAME]
     endforeach()
 endfunction()
 
+set(FF_VULKAN_HEADER "vulkan/vulkan.h")
 ff_lib_enable(VULKAN
     "vulkan"
     "Vulkan"
@@ -2052,6 +2152,19 @@ ff_lib_enable(DRM
     "libdrm"
     "Libdrm"
 )
+
+include(CheckStructHasMember)
+if(DRM_FOUND)
+    set(CMAKE_REQUIRED_INCLUDES ${DRM_INCLUDE_DIRS})
+    CHECK_STRUCT_HAS_MEMBER("struct drm_amdgpu_info_device" pcie_gen "amdgpu_drm.h" HAVE_DRM_AMDGPU_PCIE_GEN LANGUAGE C)
+else()
+    CHECK_STRUCT_HAS_MEMBER("struct drm_amdgpu_info_device" pcie_gen "drm/amdgpu_drm.h" HAVE_DRM_AMDGPU_PCIE_GEN LANGUAGE C)
+endif()
+unset(CMAKE_REQUIRED_INCLUDES)
+if(HAVE_DRM_AMDGPU_PCIE_GEN)
+    target_compile_definitions(libfastfetch PUBLIC FF_HAVE_DRM_AMDGPU_PCIE_GEN=1)
+endif()
+
 ff_lib_enable(VADRM
     "libva-drm"
     "Libva-drm"
@@ -2119,6 +2232,7 @@ else()
         "GL"
     )
 endif()
+set(FF_OPENCL_HEADER "CL/cl.h")
 ff_lib_enable(OPENCL
     "OpenCL"
     "OpenCL"
@@ -2149,7 +2263,9 @@ if(NOT BINARY_LINK_TYPE STREQUAL "dlopen" AND PKG_CONFIG_FOUND)
 endif()
 if(ENABLE_LUA)
     # Lua is a special case since its CMake config does not follow the usual pattern
-    find_package(Lua QUIET)
+    # Require at least 5.3 so FindLua skips an older unversioned Lua (e.g. 5.2 in
+    # /usr/include) and searches the versioned header and library paths instead
+    find_package(Lua 5.3 QUIET)
     if(Lua_FOUND AND NOT DEFINED Lua_VERSION) # For CMake 4.2- compatible
         set(Lua_VERSION ${LUA_VERSION_STRING})
         set(Lua_VERSION_MAJOR ${LUA_VERSION_MAJOR})
@@ -2366,12 +2482,14 @@ elseif(ANDROID)
             target_link_libraries(libfastfetch
                 PRIVATE -l:libandroid-wordexp.a
             )
+            set(FF_WORDEXP_LIBRARY "-l:libandroid-wordexp.a")
         else()
             CHECK_LIBRARY_EXISTS(android-wordexp wordexp "" HAVE_LIBANDROID_WORDEXP)
             if(HAVE_LIBANDROID_WORDEXP)
                 target_link_libraries(libfastfetch
                     PRIVATE android-wordexp
                 )
+                set(FF_WORDEXP_LIBRARY "android-wordexp")
             endif()
         endif()
     endif()
@@ -2407,6 +2525,18 @@ elseif(ANDROID)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/detection/media/media_android.c
         ${CMAKE_CURRENT_SOURCE_DIR}/src/detection/codec/codec_android.c
         PROPERTIES COMPILE_OPTIONS "-D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__;-Werror=unguarded-availability")
+elseif(OHOS)
+    target_link_libraries(libfastfetch
+        PRIVATE "m"
+        PRIVATE "native_display_manager"
+        PRIVATE "wifi_ndk"
+        PRIVATE "ohbattery_info"
+        PRIVATE "ohcamera"
+        PRIVATE "ohaudio"
+        PRIVATE "deviceinfo_ndk.z"
+        PRIVATE "ohinput"
+        PRIVATE "ohgame_controller.z"
+    )
 elseif(Haiku)
     target_link_libraries(libfastfetch
         PRIVATE "network"
@@ -2446,21 +2576,36 @@ target_compile_options(libfastfetch PUBLIC
 if(FreeBSD)
     set(CMAKE_REQUIRED_INCLUDES "/usr/local/include" "/usr/include")
 endif()
-if(LINUX OR FreeBSD OR OpenBSD OR NetBSD)
+if(LINUX OR FreeBSD OR OpenBSD OR NetBSD OR OHOS)
     CHECK_INCLUDE_FILE("linux/videodev2.h" HAVE_LINUX_VIDEODEV2)
     if(HAVE_LINUX_VIDEODEV2)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_LINUX_VIDEODEV2=1)
     endif()
 endif()
 if(NOT WIN32)
-    CHECK_INCLUDE_FILE("utmpx.h" HAVE_UTMPX)
+    if(OHOS)
+        # The NDK ships <utmpx.h> with the struct only; getutxent() and friends live in <utmp.h>
+        set(HAVE_UTMPX OFF)
+    else()
+        CHECK_INCLUDE_FILE("utmpx.h" HAVE_UTMPX)
+    endif()
     if(HAVE_UTMPX)
         target_compile_definitions(libfastfetch PUBLIC FF_HAVE_UTMPX=1)
     endif()
     if(ENABLE_WORDEXP)
         # The symbol rather than the header, for the same reason as glob() below: the iOS and tvOS
         # SDKs ship <wordexp.h> but mark wordexp() unavailable on both platforms.
+        #
+        # check_symbol_exists() links a test program. On Android wordexp() lives in a separate
+        # library (libandroid-wordexp), so the check has to link it as well. Without it the check
+        # fails even though the header exists and the final binary links the library, and a build
+        # targeting an API level without glob() (Termux uses API 24) ends up with neither backend.
+        set(_FF_WORDEXP_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES}")
+        if(FF_WORDEXP_LIBRARY)
+            set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_REQUIRED_LIBRARIES} ${FF_WORDEXP_LIBRARY})
+        endif()
         check_symbol_exists("wordexp" "wordexp.h" HAVE_WORDEXP)
+        set(CMAKE_REQUIRED_LIBRARIES "${_FF_WORDEXP_REQUIRED_LIBRARIES}")
         if(HAVE_WORDEXP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_WORDEXP=1)
             message(STATUS "wordexp.h found, wordexp support enabled")
@@ -2468,14 +2613,14 @@ if(NOT WIN32)
             set(ENABLE_WORDEXP OFF)
         endif()
     endif()
+    # bionic declares glob() and globfree() only from API 28, so check the symbol rather than
+    # just the header. Other callers need glob even when wordexp is enabled.
+    check_symbol_exists("glob" "glob.h" HAVE_GLOB)
+    if(HAVE_GLOB)
+        target_compile_definitions(libfastfetch PUBLIC FF_HAVE_GLOB=1)
+    endif()
     if(NOT ENABLE_WORDEXP)
-        # wordexp.h is not the only thing that can be missing. bionic declares glob() and globfree()
-        # only from API 28, so an NDK build aimed at 24 has neither and a fallback that assumed glob
-        # would have nothing to call. The symbol is what has to be checked, not the header: <glob.h>
-        # is present at every level, it just declares nothing below 28.
-        check_symbol_exists("glob" "glob.h" HAVE_GLOB)
         if(HAVE_GLOB)
-            target_compile_definitions(libfastfetch PUBLIC FF_HAVE_GLOB=1)
             message(STATUS "wordexp.h not found or disabled, glob used instead")
         else()
             message(STATUS "neither wordexp.h nor glob.h is usable, config paths will not be expanded")
@@ -2485,14 +2630,6 @@ if(NOT WIN32)
         CHECK_INCLUDE_FILE("pthread_np.h" HAVE_PTHREAD_NP)
         if(HAVE_PTHREAD_NP)
             target_compile_definitions(libfastfetch PUBLIC FF_HAVE_PTHREAD_NP=1)
-            set(CMAKE_REQUIRED_INCLUDES ${CMAKE_REQUIRED_INCLUDES} pthread_np.h)
-        endif()
-        set(CMAKE_REQUIRED_LIBRARIES ${CMAKE_REQUIRED_LIBRARIES} Threads::Threads)
-        check_function_exists("pthread_timedjoin_np" HAVE_TIMEDJOIN_NP)
-        if(HAVE_TIMEDJOIN_NP)
-            target_compile_definitions(libfastfetch PUBLIC FF_HAVE_TIMEDJOIN_NP=1)
-        else()
-            message(WARNING "pthread_timedjoin_np was not found; networking timeout will not work")
         endif()
     endif()
 elseif(HAVE_WINRT)
@@ -2630,11 +2767,6 @@ if (BUILD_TESTS)
         )
     endif()
 
-    if (LINUX)
-        add_executable(fastfetch-test-pacman tests/pacman.c)
-        target_link_libraries(fastfetch-test-pacman PRIVATE libfastfetch)
-    endif()
-
     add_executable(fastfetch-test-spin
         tests/spin.c
     )
@@ -2677,6 +2809,13 @@ if (BUILD_TESTS)
         PRIVATE libfastfetch
     )
 
+    add_executable(fastfetch-test-time
+        tests/time.c
+    )
+    target_link_libraries(fastfetch-test-time
+        PRIVATE libfastfetch
+    )
+
     add_executable(fastfetch-test-strutil
         tests/strutil.c
     )
@@ -2716,6 +2855,13 @@ if (BUILD_TESTS)
         tests/size.c
     )
     target_link_libraries(fastfetch-test-size
+        PRIVATE libfastfetch
+    )
+
+    add_executable(fastfetch-test-font
+        tests/font.c
+    )
+    target_link_libraries(fastfetch-test-font
         PRIVATE libfastfetch
     )
 
@@ -2767,6 +2913,10 @@ if (BUILD_TESTS)
     target_link_libraries(fastfetch-test-edid
         PRIVATE libfastfetch
     )
+    if (NOT WIN32)
+        add_executable(fastfetch-test-path tests/path.c)
+        target_link_libraries(fastfetch-test-path PRIVATE libfastfetch)
+    endif()
 
     enable_testing()
     add_test(NAME test-cache COMMAND fastfetch-test-cache)
@@ -2774,21 +2924,20 @@ if (BUILD_TESTS)
     if (WIN32)
         add_test(NAME test-glob COMMAND fastfetch-test-glob)
     endif()
-    if (LINUX)
-        add_test(NAME test-pacman COMMAND fastfetch-test-pacman)
-    endif()
     add_test(NAME test-spin COMMAND fastfetch-test-spin)
     add_test(NAME test-strbuf COMMAND fastfetch-test-strbuf)
     add_test(NAME test-list COMMAND fastfetch-test-list)
     add_test(NAME test-format COMMAND fastfetch-test-format)
     add_test(NAME test-color COMMAND fastfetch-test-color)
     add_test(NAME test-duration COMMAND fastfetch-test-duration)
+    add_test(NAME test-time COMMAND fastfetch-test-time)
     add_test(NAME test-strutil COMMAND fastfetch-test-strutil)
     add_test(NAME test-networking COMMAND fastfetch-test-networking)
     add_test(NAME test-base64 COMMAND fastfetch-test-base64)
     add_test(NAME test-parsing COMMAND fastfetch-test-parsing)
     add_test(NAME test-properties COMMAND fastfetch-test-properties)
     add_test(NAME test-size COMMAND fastfetch-test-size)
+    add_test(NAME test-font COMMAND fastfetch-test-font)
     add_test(NAME test-frequency COMMAND fastfetch-test-frequency)
     add_test(NAME test-percent COMMAND fastfetch-test-percent)
     add_test(NAME test-temps COMMAND fastfetch-test-temps)
@@ -2798,6 +2947,9 @@ if (BUILD_TESTS)
     add_test(NAME test-edid COMMAND fastfetch-test-edid)
     # A regression in the EDID parser can turn the scan into an infinite loop.
     set_tests_properties(test-edid PROPERTIES TIMEOUT 30)
+    if (NOT WIN32)
+        add_test(NAME test-path COMMAND fastfetch-test-path)
+    endif()
 endif()
 
 ##################
@@ -2878,6 +3030,10 @@ if(APPLE)
     else()
         string(TOLOWER "${CMAKE_PROJECT_NAME}-macos-${_FF_CPACK_ARCH}" CPACK_PACKAGE_FILE_NAME) # use macos instead of darwin
     endif()
+elseif(OHOS)
+    # OHOS forces IS_MUSL on, so it has to be tested before IS_MUSL, or the package would be
+    # named like the musl Linux build.
+    string(TOLOWER "${CMAKE_PROJECT_NAME}-ohos-${CMAKE_SYSTEM_PROCESSOR}" CPACK_PACKAGE_FILE_NAME)
 elseif(IS_MUSL)
     string(TOLOWER "${CMAKE_PROJECT_NAME}-musl-${CMAKE_SYSTEM_PROCESSOR}" CPACK_PACKAGE_FILE_NAME)
 else()

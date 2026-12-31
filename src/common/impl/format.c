@@ -390,11 +390,14 @@ static uint32_t utf8CharOffset(const FFstrbuf* str, uint32_t charCount, uint32_t
 
 // Truncation (`:`) and padding (`<`, `>`, `|`) count display columns, so a CJK or emoji character
 // takes two and the value lines up with the rest of the terminal output. Multi-byte characters are
-// never cut in half: a character that would cross `columnCount` is left out, so the returned prefix
-// is never wider than requested. Invalid bytes count as one column each.
+// never cut in half: a character that would cross `columnCount` is left out. Invalid bytes count as
+// one column each. Zero-width code points are kept after the last column when a visible character
+// precedes them, so combining marks stay attached to their base character. Width is summed per code
+// point via `mk_wcwidth`, which does not model variation selectors or ZWJ sequences changing the
+// width of the preceding glyph.
 //
-// `walkedWidth` receives the combined width actually walked, which is strictly less than
-// `columnCount` only when the end of the string was reached, in which case it is the total width.
+// `walkedWidth` receives the combined width actually walked. A wide character that does not
+// fit in the last column can leave it below `columnCount` even for truncated strings.
 static uint32_t utf8WidthOffset(const FFstrbuf* str, uint32_t columnCount, uint32_t* walkedWidth) {
     const char* const start = str->chars;
     const char* const end = start + str->length;
@@ -408,7 +411,9 @@ static uint32_t utf8WidthOffset(const FFstrbuf* str, uint32_t columnCount, uint3
         ++width;
     }
 
-    while (p < end && width < columnCount) {
+    // Zero-width code points after the last column still belong to the visible prefix, but only
+    // when there is a preceding visible character for them to attach to.
+    while (p < end && (width < columnCount || (width > 0 && (uint8_t) *p >= 0x80))) {
         uint8_t charWidth = 0;
         uint8_t bytes = ffUtf8CharLenWidth(p, (uint32_t) (end - p), &charWidth);
         if (!bytes || width + charWidth > columnCount) {
@@ -735,8 +740,6 @@ static bool parseFormatString(FFstrbuf* buffer, const FFstrbuf* formatstr, uint3
 
             uint32_t walkedWidth = 0;
             uint32_t cutOffset = utf8WidthOffset(&tempString, (uint32_t) truncLength, &walkedWidth);
-            // The walk stopped before the end of the string, so the string is wider than the
-            // requested length and `walkedWidth` is the requested width, not the real one
             bool truncated = cutOffset < tempString.length;
 
             if (truncated) {

@@ -1,3 +1,121 @@
+# 2.74.0
+
+Changes:
+* Fastfetch on Windows no longer discovers configuration files in ProgramData due to security concerns. (Windows)
+* Replaced the Codec module's `useVulkan` boolean with an `api` string option supporting `auto` (default), `vulkan`, and platform-specific APIs: `va-api` / `vdpau` on Linux and other Unix platforms, `d3d12va` / `d3d11va` on Windows, `videotoolbox` on macOS, and `mediacodec` on Android. An explicit `api` disables fallback. (Codec)
+* Changed the LocalIp module's JSON result: `ipv4` and `ipv6` are now arrays of `{ "addr", "prefixLen", "type" }` objects instead of comma-joined strings. `addr` no longer carries the `/N` suffix (it is reported separately in `prefixLen` when `showPrefixLen` is enabled), `type` exposes the address scope and, for IPv6, its state flags, `flags` is now an array of strings instead of a comma-joined string, and `{ipv4}`, `{ipv6}` and `{flags}` are passed as string lists to custom `format` strings (Lua scripts receive them as tables, plain text joins them with `, `). (LocalIp)
+* Changed the Wallpaper module to report one entry per monitor when monitors display different wallpapers: text output prints `Wallpaper (monitor): file` lines (a wallpaper shared by all monitors still prints a single `Wallpaper: file` line), JSON `result` is an array of `{ "monitorName", "path", "name" }` objects instead of a single path string (the former `name` monitor field is now `monitorName`, and `name` is the wallpaper name), and `{name}` / `{monitor-name}` are available in format and key strings. (Wallpaper)
+
+Features:
+* Added `kitty-stream` logo type, which streams the image file to the terminal using the Kitty graphics protocol without decoding it. (Logo)
+* Added CPU and GPU temperature detection from Apple Silicon SMC hwmon sensors for Aurora Linux. (CPU / GPU, Linux)
+* Added detection of loaded Tiny Core Linux extensions. (#1203, Packages, Linux)
+* Added Apple M6 support for Aurora Linux. (CPU / GPU, Linux)
+* Detected online USB and wireless power supplies as battery status flags on Linux. (#2908, Battery, Linux)
+* Wallpaper module improvements
+    * Added `awww`, `hyprpaper` and `swaybg` wallpaper detection on Linux. (#2929, Linux)
+    * Added multi-monitor detection on POSIX (XFCE4 and KDE Plasma only), Windows and macOS.
+    * Added localized wallpaper name detection on macOS for built-in aerial wallpapers (macOS)
+* HarmonyOS (OHOS) basic support (untested on actual devices)
+    * Added HarmonyOS platform support with NDK-based OS, Host, Board, BIOS and Display detection.
+    * Added Battery, Wifi, Camera and Sound detection via NDK APIs.
+    * Added Keyboard, Mouse, Gamepad and Cursor detection via input NDK APIs.
+    * Added Harmonybrew package counting.
+* iOS support improvements
+    * Added iGhostVT terminal version and font detection.
+    * Added SpringBoard as the window manager
+
+Bugfixes:
+* Fixed the Command module defaulting to a nonexistent `/bin/sh` on iOS; the bootstrap root is now derived and validated once in `FFPlatform` and shared by iOS detections. (Command / Packages / Terminal / TerminalFont, iOS)
+* Fixed PublicIp and Weather modules hanging on a stalled TCP connection when a timeout is configured. (Common / PublicIp / Weather)
+* Fixed building with Linux kernel headers older than 6.3. (GPU, Linux)
+* Fixed `kitty-stream` and fixed-size `kitty-direct` image logos not displaying through tmux passthrough due to incorrectly escaped terminators. (Logo)
+* Fixed the Mouse and Keyboard modules listing the same device multiple times by deduplicating devices with matching names and serial numbers. (#2937, Mouse / Keyboard)
+* Fixed Wallpaper detection on iOS 17+ when the active wallpaper is a PosterKit/WallpaperKit poster, falling back to the legacy SpringBoard preferences if unavailable. (Wallpaper, iOS)
+* Fixed WM Theme detection on iOS always reporting Light by reading the `uikitservices` appearance preference instead of the CLI process's trait collection; Automatic mode reports `Auto` when no resolved style is available. (WMTheme, iOS)
+* Fixed iOS config directory and dpkg package count detection on RootHide and rootful layouts by deriving the bootstrap path from the executable path. (Common / Packages, iOS)
+* Fixed `PATH` executable lookup matching directories as executables on Unix. (Common)
+* Fixed the Editor module accepting non-executable absolute paths and searching `PATH` for explicit relative paths such as `./vim`. (#2925, Editor, Unix)
+* Fixed the Editor module reporting `alts` or `busybox` when `$VISUAL` / `$EDITOR` points to a libalternatives or BusyBox link, e.g. `EDITOR=vim` on openSUSE Tumbleweed or `EDITOR=vi` on Alpine. (Editor, Linux)
+* Fixed the Users module reading past user names, host names and session names that fill their whole utmp field, which has no terminating NUL then; e.g. a 32-character user name was followed by the host name. (Users)
+* Fixed CPU usage missing logical CPUs when the CPU lines in `/proc/stat` exceed 32 KiB. (#2909, CPUUsage, Linux)
+* Fixed the Weather and PublicIp modules printing malformed UTF-8 or unintended terminal control characters from server responses. Weather still allows ANSI SGR color sequences and emoji. (Weather / PublicIp)
+* Fixed `percent.type` in JSON configs and `--percent-type` accepting values above 255 by cutting them to 8 bits, e.g. `--percent-type 256` silently dropping the percentage. They now stop with an error. (General)
+* Fixed the Codec module's legacy `useVulkan: false` option forcing Vulkan instead of the platform API, and its deprecation notice. (Codec)
+* Fixed 13-byte EDID monitor names being replaced by vendor and model codes. (#2898, Display / Brightness)
+* Fixed property values retaining a carriage return from CRLF line endings, including KDE cursor themes and sizes. (#2924, Common)
+* Fixed Alacritty font detection ignoring TOML tables, so that `[font.bold]`, `[font.italic]` or `[colors]` could replace the font, and `style` in `[font.normal]` was ignored. (TerminalFont)
+* Fixed Terminator font detection reporting `Mono (10pt)` if the system font is used, since Terminator doesn't save default values. (TerminalFont, Linux)
+* Fixed Xfce Terminal font detection failing with `Couldn't find FontName` or reporting the system font if no font has been chosen, instead of its default `Monospace (12pt)`. (TerminalFont, Linux)
+* Fixed invalid UTF-8 sequences (overlong encodings, surrogates and code points above U+10FFFF) consuming multiple bytes during truncation and width calculation instead of falling back to one byte per invalid byte. (#2892, Format)
+* Fixed the Simplified and Traditional Chinese Disk labels to cover mounted filesystems such as SSHFS. (Disk)
+* Fixed the Simplified and Traditional Chinese labels to identify the values as load averages. (#2526, Loadavg)
+* Fixed CPU temperature detection on Linux accepting out-of-range or non-finite hwmon readings, and ignoring valid `tempN_input` channels when `temp1_input` is missing or invalid. (CPU, Linux)
+* Fixed `driverSpecific` reporting only the VRAM the CPU can access on AMD GPUs, e.g. 256 MiB without Resizable BAR, if fastfetch has no access to `/dev/dri` or was built without libdrm. (GPU, Linux)
+* Fixed GPU temperature detection on Linux giving up after the first hwmon directory, and `gpu_busy_percent` reporting `0%` instead of an unknown value when unreadable or outside 0..100. (GPU, Linux)
+* Fixed the GPU, Gamepad and Bluetooth modules printing stray separators with the `hide-others` percent style, such as `(, 50%)`, empty `()`, double spaces or a trailing space. (GPU / Gamepad / Bluetooth)
+* Fixed per-core CPU usage on Windows being listed in reverse core order with the perflib method, which also made `{max-index}` and `{min-index}` report the wrong core. (CPUUsage, Windows)
+* Fixed CPU usage on Windows systems with more than 64 logical processors only reporting the processors of the calling thread's processor group, by querying every processor group. (CPUUsage, Windows)
+* Fixed a regression from 2.73.0 where `logo.source` paths relying on `~` or environment variable expansion failed on Android builds that link `libandroid-wordexp`, making the Logo module fall back to the detected distro logo. (#2869, Logo, Android)
+* Fixed format strings dropping combining marks at the last visible column and adding an unnecessary ellipsis. (#2866, General)
+* Fixed `{march}` reporting `unknown` instead of `x86_64-v1` on older CPUs with SSE2 but no XSAVE, such as the Core 2 Duo. (#1529, CPU)
+* Fixed MediaTek and Ralink routers reporting the board name instead of the CPU model, e.g. `archer-c6u-v1` instead of `MT7621`. (#1529, CPU, Linux)
+* Fixed missing max frequency of CPUs that boost to more than twice their base frequency, such as the Core i7-13700F and the Ryzen 7 5700U, and impossible values such as `8.30 GHz` on the Core i3-7350K. (#812, #2539, CPU, Windows)
+* Fixed sizes just below a prefix boundary being printed as `1024.00 KiB` instead of `1.00 MiB` after rounding, which with `display.size.ndigits: 0` affected everything from 1023.5 up. (#2842, General)
+* Fixed TrueNAS 27 showing the Debian logo, since its `/etc/os-release` now reports `ID=truenas`. (#2847, Logo)
+* Fixed a monochrome percentage bar being colored one band higher than the number next to it when the value is exactly the `green` or `yellow` threshold, e.g. yellow instead of green at 50%. (#2841, General)
+* Fixed numbers printed in scientific notation being cut short, e.g. `1e-10` printed as `1e-`. (#2845, General)
+* Fixed missing CPU model and frequency on m68k. (#1529, CPU, Linux)
+* Fixed WSL virtiofs mounts (`.wslconfig` `virtiofs=true`) not being shown by the Disk module. (#2854, Disk, Linux)
+* Fixed a regression from 2.70.0 where FAT32, exFAT and UDF volumes, such as USB drives, SD cards and DVDs, were not shown. CDFS volumes are shown again as well. (Disk, Windows)
+* Fixed the total number of files being cut to 32 bits, e.g. `705032704` instead of `5000000000`. This affected APFS and ZFS volumes with a lot of free space. (Disk)
+* Fixed ZFS datasets being hidden as subvolumes when another pool whose name starts with the same text is mounted, e.g. `tank/home` next to `tank2`. (Disk, Linux / SunOS)
+* Fixed a regression from 2.62.0 where `namePrefix` hid the disks matching the prefix and showed all others. (PhysicalDisk, macOS)
+* Fixed format placeholders `{5}` to `{8}` swapping received and sent values. They now follow the documented order: `rx-bytes`, `tx-bytes`, `rx-packets`, `tx-packets`. (#2853, NetIO)
+* Fixed time remaining missing on batteries that report energy (`energy_now` / `power_now`) instead of charge, as the ACPI driver does when the firmware reports in mWh. A rate close to zero no longer overflows into a bogus time either. (#2852, Battery, Linux)
+* Fixed `percent.green` and `percent.yellow` in JSON configs silently treating non-integer values and integers above `INT32_MAX` (such as `4294967296`) as `0`. (General)
+* Fixed wrong values of `display.bar.width`, `display.percent.width`, `display.key.width` and `display.key.paddingLeft` being accepted silently, e.g. an empty bar with `"width": "20"` or `--bar-width 256`. They now stop with an error, and so do integers above `INT32_MAX` in `temp.green` and `temp.yellow`. (General)
+* Fixed wrong numbers in the JSON config being read as `0`, cut to 32 bits or turned into huge values instead of being rejected, e.g. no output with `"processes": "3"` in the Top module, or a broken layout with `"width": -1` in `logo`. (General / Logo / Brightness / PublicIP / Top / Weather)
+* Fixed Nix user packages not being detected on macOS when the profile is at `$XDG_STATE_HOME/nix/profile` (`use-xdg-base-directories`), and fixed them being counted twice on Linux when `~/.nix-profile` points to the same profile. (Packages, macOS / Linux)
+* Fixed Nix packages being counted twice for the root user, whose profile usually is the default profile. (Packages, Linux / macOS)
+* Fixed building on Windows when DXCore headers are not installed. (GPU, Windows)
+* Fixed song length, progress and cover art missing for MPRIS players that send title, artist, album and url first, such as mpv with mpv-mpris. This also made `logo.source: "media-cover"` show no cover for them. (#2870, Media, Linux)
+* Fixed removable drives without a partition table, such as DVDs and some USB drives, not being reported as external. (Disk, Linux)
+* Fixed building on FreeBSD 15.2. (GPU, FreeBSD)
+* Fixed CMake picking up a Lua older than 5.3 when `ENABLE_LUA` is enabled, which failed to compile. Lua 5.3 or newer is now required. (CMake)
+* Fixed negative zero being printed with a minus sign, e.g. `-0` or `-0.00` instead of `0` or `0.00`. (General)
+* Fixed Chocolatey package counting when its directory spans multiple batches. (#2839, Packages, Windows)
+* Fixed signing keys (`gpg-pubkey`) being counted as `rpm` packages on openSUSE, Amazon Linux 2, Photon OS and others, and packages in RPM v6 format not being counted. (Packages, Linux)
+* Fixed missing protocol, band, channel, signal quality and rates on Windows 11 24H2 and later when location services are turned off. As on macOS, the SSID and BSSID are shown as `<redacted>` then. (Wifi, Windows)
+* Overall LocalIP detection fixes and improvements
+    * Fixed `defaultRouteOnly` and `is-default-route` selecting the wrong interface for IPv4 and IPv6 on Linux by considering only unicast routes from the main routing table. (Linux)
+    * Fixed `defaultRouteOnly` and `is-default-route` on BSD, macOS, iOS, tvOS and SunOS by requesting exact `/0` routes and validating routing socket responses. (BSD / Apple / SunOS)
+    * Fixed `defaultRouteOnly` and `is-default-route` on Haiku by validating route flags, interface state and source addresses, and selecting the best default route. (Haiku)
+    * Fixed `defaultRouteOnly` and `is-default-route` on GNU/Hurd by parsing dotted-decimal `/proc/route` addresses, checking route flags, interface state and metric, and reporting the preferred IPv4 source address. (GNU/Hurd)
+    * Fixed showing the interface index embedded in link-local IPv6 addresses on NetBSD and OpenBSD. (NetBSD / OpenBSD)
+    * Fixed reporting invalid MAC addresses for interfaces whose link-layer address is missing or not a 6-byte Ethernet address.
+    * Fixed prefix length detection when an interface has no netmask or a truncated one, and printing `/0` for zero netmasks instead of omitting the prefix.
+    * Fixed IPv6 address selection choosing tentative, duplicated or anycast addresses over usable ones. Unusable addresses (failed or duplicate DAD, non-optimistic tentative, or anycast) are now skipped and never used as a fallback; optimistic, detached, deprecated and temporary addresses are only used as fallbacks, after preferred-source, global, unique-local and link-local addresses.
+    * Fixed Windows IPv6 address selection not following the same rules as other platforms: deprecated and random-suffix temporary addresses are now used only as a fallback, unusable addresses are skipped, and automatic mode picks the highest-ranked address instead of the first one returned by the system. (Windows)
+    * Fixed IPv6 type detection on Linux ignoring interface names and the flags of non-global addresses from `/proc/net/if_inet6`. (Linux)
+    * Fixed `{speed}` on BSD and macOS treating non-Ethernet media as Ethernet, and now using the system baudrate table where available instead of a hard-coded subtype switch. (BSD / macOS)
+* Fixed building when the Vulkan or OpenCL loader is installed without its headers, as with `vulkan-icd-loader` and `ocl-icd` on Arch Linux. The library is now treated as missing. (Vulkan / OpenCL, Linux)
+* Fixed the JSON schema offering `general.escapeBedrock`, which was removed and makes fastfetch reject the config, and the help listing the removed `--wmi-timeout` option. (General)
+* Fixed outdated defaults of `display.disableLinewrap`, `display.hideCursor` and `disk.showReadOnly` in the JSON schema, and of `--disable-linewrap`, `--fraction-ndigits` and `--temp-ndigits` in the help. (General / Disk)
+* Fixed `showType: "ipv6"` finding no DNS servers when `/etc/resolv.conf` only lists the local stub of `systemd-resolved` or NetworkManager. (DNS, Linux)
+* Fixed GPUs being listed more than once when a virtual display is installed. (Codec, Windows)
+* Fixed `{days-of-year}` and `{years-fraction}` showing values such as `49710` days and `136.82` years shortly before an anniversary, and `{years}` being one too high or too low around it. (Disk / Uptime / Users)
+* Fixed font sizes set in pixels being shown as points (GTK, e.g. `12px`) or as `-1pt` (Qt), and font styles not being shown with Qt 6.11+. (Font / TerminalFont, Linux)
+* Fixed Pango font variations and features being included in the family name and hiding the font size. (Font / TerminalFont, Linux)
+* Fixed `{week}` changing on the weekday of 1 January instead of on Monday, e.g. Monday, 28 December 2026 shown as week 52. It is the ISO 8601 week now. (DateTime)
+* Fixed terminal font detection for Muxy Beta on macOS. (TerminalFont, macOS)
+
+Logos:
+* Added Fedora Aurora
+* Added Zinnia (#2472)
+* Updated the Oreon OS logo (#2632)
+* Added B1ackOS (#2773)
+
 # 2.73.1
 
 * Added Android support to the `PowerProfile` module, printing whether Battery Saver is on. (PowerProfile, Android)

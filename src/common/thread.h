@@ -34,21 +34,15 @@ typedef HANDLE FFThreadType;
 static inline void ffThreadDetach(FFThreadType thread) {
     NtClose(thread);
 }
-static inline bool ffThreadJoin(FFThreadType thread, uint32_t timeout) {
-    if (NtWaitForSingleObject(thread, FALSE, timeout == 0 ? nullptr : &(LARGE_INTEGER) { .QuadPart = (int64_t) timeout * -10000 }) != STATUS_WAIT_0) {
-        TerminateThread(thread, (DWORD) -1);
-        NtClose(thread);
-        return false;
-    }
+static inline void ffThreadJoin(FFThreadType thread) {
+    NtWaitForSingleObject(thread, FALSE, nullptr);
     NtClose(thread);
-    return true;
 }
 static inline uintptr_t ffThreadGetCurrentId() {
     return (uintptr_t) ffGetTeb()->ClientId.UniqueThread;
 }
     #else
         #include <pthread.h>
-        #include <signal.h>
         #if FF_HAVE_PTHREAD_NP
             #include <pthread_np.h>
         #endif
@@ -92,27 +86,8 @@ typedef pthread_mutex_t FFThreadMutex;
 static inline void ffThreadDetach(FFThreadType thread) {
     pthread_detach(thread);
 }
-static inline bool ffThreadJoin(FFThreadType thread, [[maybe_unused]] uint32_t timeout) {
-        #if HAVE_TIMEDJOIN_NP
-    if (timeout > 0) {
-        struct timespec ts;
-        if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
-            ts.tv_sec += timeout / 1000;
-            ts.tv_nsec += (long) (timeout % 1000) * 1000000;
-            if (ts.tv_nsec >= 1000000000) {
-                ts.tv_sec += 1;
-                ts.tv_nsec -= 1000000000;
-            }
-            if (pthread_timedjoin_np(thread, nullptr, &ts) != 0) {
-                pthread_kill(thread, SIGTERM);
-                return false;
-            }
-            return true;
-        }
-    }
-        #endif
+static inline void ffThreadJoin(FFThreadType thread) {
     pthread_join(thread, nullptr);
-    return true;
 }
 static inline uintptr_t ffThreadGetCurrentId() {
     return (uintptr_t) pthread_self();

@@ -458,6 +458,24 @@ static const char* detectCodecByVdpau(FFCodecOptions* options, FFlist* result) {
 const char* ffDetectCodecNative(FFCodecOptions* options, FFlist* result /* list of FFCodecResult */) {
     FF_SUPPRESS_IO();
 
+    if (options->api == FF_CODEC_API_VA_API) {
+        #if FF_HAVE_VA
+        return detectCodecByVa(options, result);
+        #else
+        FF_UNUSED(options, result);
+        return "Fastfetch was built without VA-API support";
+        #endif
+    }
+
+    if (options->api == FF_CODEC_API_VDPAU) {
+        #if FF_HAVE_VDPAU
+        return detectCodecByVdpau(options, result);
+        #else
+        FF_UNUSED(options, result);
+        return "Fastfetch was built without VDPAU support";
+        #endif
+    }
+
     #if FF_HAVE_VA
     if (detectCodecByVa(options, result) == nullptr) {
         return nullptr;
@@ -476,8 +494,15 @@ const char* ffDetectCodecNative(FFCodecOptions* options, FFlist* result /* list 
 #else
 
 const char* ffDetectCodecNative(FFCodecOptions* options, FFlist* result /* list of FFCodecResult */) {
-    FF_UNUSED(options, result);
-    return "Fastfetch was built without VA-API / VDPAU headers";
+    FF_UNUSED(result);
+    switch (options->api) {
+        case FF_CODEC_API_VA_API:
+            return "Fastfetch was built without VA-API support";
+        case FF_CODEC_API_VDPAU:
+            return "Fastfetch was built without VDPAU support";
+        default:
+            return "Fastfetch was built without VA-API / VDPAU headers";
+    }
 }
 
 #endif

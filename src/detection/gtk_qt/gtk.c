@@ -50,12 +50,6 @@ static inline void applyGTKSettings(FFGTKResult* result, const FFGTKSettings* se
     }
 }
 
-static bool testXfconfWallpaperPropKey([[maybe_unused]] void* data, const char* key) {
-    int count = 0;
-    sscanf(key, "/backdrop/screen0/monitor%*[^/]/workspace0/last-image%n", &count);
-    return count == 0;
-}
-
 static FFGTKSettings gtkSettings;
 
 static void initGTKSettings(void* storage) {
@@ -83,7 +77,6 @@ static void initGTKSettings(void* storage) {
             fontName = ffSettingsGetXFConf("xsettings", "/Gtk/FontName", FF_VARIANT_TYPE_STRING).strValue;
             cursorTheme = ffSettingsGetXFConf("xsettings", "/Gtk/CursorThemeName", FF_VARIANT_TYPE_STRING).strValue;
             cursorSize = ffSettingsGetXFConf("xsettings", "/Gtk/CursorThemeSize", FF_VARIANT_TYPE_INT).intValue;
-            wallpaper = ffSettingsGetXFConfFirstMatch("xfce4-desktop", "/backdrop/screen0", FF_VARIANT_TYPE_STRING, nullptr, testXfconfWallpaperPropKey).strValue;
         } else if (ffStrbufIgnCaseEqualS(&wmde->dePrettyName, FF_DE_PRETTY_CINNAMON)) {
             themeName = ffSettingsGetGnome("/org/cinnamon/desktop/interface/gtk-theme", "org.cinnamon.desktop.interface", nullptr, "gtk-theme", FF_VARIANT_TYPE_STRING).strValue;
             iconsName = ffSettingsGetGnome("/org/cinnamon/desktop/interface/icon-theme", "org.cinnamon.desktop.interface", nullptr, "icon-theme", FF_VARIANT_TYPE_STRING).strValue;

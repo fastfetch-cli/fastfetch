@@ -6,6 +6,7 @@
 #include "common/mallocHelper.h"
 #include "common/strutil.h"
 #include "common/path.h"
+#include "common/linux/macsmc.h"
 
 #include <sys/sysinfo.h>
 #include <stdlib.h>
@@ -22,7 +23,8 @@ static double readTempFile(int dfd, const char* filename, FFstrbuf* buffer) {
     }
 
     double value = ffStrbufToDouble(buffer, FF_CPU_TEMP_UNSET); // millidegree Celsius
-    if (value == FF_CPU_TEMP_UNSET) {
+    // Reject NaN, infinities, and implausible readings (-100..200 °C)
+    if (!(value >= -100000.0 && value <= 200000.0)) {
         return FF_CPU_TEMP_UNSET;
     }
 
@@ -65,10 +67,44 @@ static double parseHwmonDir(int dfd, FFstrbuf* buffer) {
         true)
         return FF_CPU_TEMP_UNSET;
 
-    return readTempFile(dfd, "temp1_input", buffer);
+    double result = readTempFile(dfd, "temp1_input", buffer);
+    if (result != FF_CPU_TEMP_UNSET) {
+        return result;
+    }
+
+    // Fall back to another temp channel when temp1_input is absent or invalid
+    int subfd = openat(dfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC); // Ownership of subfd will be transformed to dir
+    if (subfd < 0) {
+        return FF_CPU_TEMP_UNSET;
+    }
+    FF_AUTO_CLOSE_DIR DIR* dirp = fdopendir(subfd);
+    if (dirp == nullptr) {
+        close(subfd);
+        return FF_CPU_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (!ffStrStartsWith(entry->d_name, "temp") || !ffCharIsDigit(entry->d_name[4])) {
+            continue;
+        }
+        const char* suffix = entry->d_name + 4;
+        while (ffCharIsDigit(*suffix)) {
+            ++suffix;
+        }
+        if (!ffStrEquals(suffix, "_input")) {
+            continue;
+        }
+        result = readTempFile(dfd, entry->d_name, buffer);
+        if (result != FF_CPU_TEMP_UNSET) {
+            return result;
+        }
+    }
+
+    return FF_CPU_TEMP_UNSET;
 }
 
-static double detectCPUTemp(const FFCPUOptions* options) {
+static double detectCPUTemp(const FFCPUOptions* options, [[maybe_unused]] const FFstrbuf* vendor) {
     FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
 
     if (options->tempSensor.length > 0) {
@@ -112,6 +148,15 @@ static double detectCPUTemp(const FFCPUOptions* options) {
 
         return readTempFile(subfd, fileName, &buffer);
     }
+
+#if __aarch64__ && !__ANDROID__ && !__OHOS__
+    if (ffStrbufEqualS(vendor, "Apple")) {
+        double macsmcTemp = ffMacsmcDetectTemperature("/sys/class/hwmon", false);
+        if (macsmcTemp != FF_CPU_TEMP_UNSET) {
+            return macsmcTemp;
+        }
+    }
+#endif
 
     {
         FF_AUTO_CLOSE_DIR DIR* dirp = opendir("/sys/class/hwmon/");
@@ -603,6 +648,9 @@ static const char* parseCpuInfo(
 #elif __powerpc__ || __powerpc
             (cpuMHz->length == 0 && ffParsePropLine(line, "clock :", cpuMHz)) ||
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu :", &cpu->name)) ||
+#elif __m68k__
+            (cpu->name.length == 0 && ffParsePropLine(line, "CPU :", &cpu->name)) ||
+            (cpuMHz->length == 0 && ffParsePropLine(line, "Clocking :", cpuMHz)) ||
 #elif __mips__ || __mips
             (cpu->name.length == 0 && ffParsePropLine(line, "cpu model :", &cpu->name)) ||
 #elif __loongarch__
@@ -767,6 +815,73 @@ bool ffCPUQualcommSnapdragonToName(FFstrbuf* name, char* compatibles) {
         case 635:
             soc = "X X1-26-100 / X Plus X1P-42/46-100";
             break;
+        // https://github.com/torvalds/linux/blob/a79543c10b20/include/dt-bindings/arm/qcom,ids.h
+        // https://github.com/torvalds/linux/blob/a79543c10b20/include/linux/soc/qcom/socinfo.h
+        // sm8950
+        case 735:
+            soc = "8 Elite Gen 6";
+            break;
+        // sm8975
+        case 707:
+            soc = "8 Elite Extreme Gen 6";
+            break;
+        // sm8850
+        case 660:
+            soc = "8 Elite Gen 5";
+            break;
+        // sm8750
+        case 618:
+            soc = "8 Elite";
+            break;
+        // sm8650
+        case 557:
+            soc = "8 Gen 3";
+            break;
+        // sm8550
+        case 519:
+            soc = "8 Gen 2";
+            break;
+        // sm8475
+        case 530:
+        case 531:
+        case 540:
+            soc = "8+ Gen 1";
+            break;
+        // sm8450
+        case 457:
+        case 482:
+            soc = "8 Gen 1";
+            break;
+        // sm7750
+        case 659:
+            soc = "7 Gen 4";
+            break;
+        // sm7635
+        case 636:
+            soc = "7s Gen 3";
+            break;
+        // sm7450
+        case 506:
+        case 547:
+            soc = "7 Gen 1";
+            break;
+        // sm6650
+        case 640:
+        case 641:
+            soc = "6 Gen 4";
+            break;
+        // sm6375
+        case 507:
+            soc = "6s Gen 3";
+            break;
+        // sm6115
+        case 444:
+            soc = "6s 4G Gen 1";
+            break;
+        // sm4450
+        case 568:
+            soc = "4 Gen 2";
+            break;
     }
     if (soc) {
         ffStrbufSetS(name, "Qualcomm Snapdragon ");
@@ -913,6 +1028,51 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
     return nullptr;
 }
 
+#if __riscv__ || __riscv
+// Open source cores have a marchid from the RISC-V registry. It names the core when the kernel gives no uarch line,
+// as on an ACPI boot.
+static void detectRiscvName(FFstrbuf* cpuinfo, FFCPUResult* cpu) {
+    uint64_t archId = UINT64_MAX;
+    uint64_t impId = UINT64_MAX;
+    char* line = nullptr;
+    size_t len = 0;
+    while (ffStrbufGetline(&line, &len, cpuinfo)) {
+        if (ffStrStartsWith(line, "marchid\t\t: ")) {
+            archId = strtoull(line + strlen("marchid\t\t: "), nullptr, 16);
+        } else if (ffStrStartsWith(line, "mimpid\t\t: ")) {
+            impId = strtoull(line + strlen("mimpid\t\t: "), nullptr, 16);
+        }
+        if (archId != UINT64_MAX && impId != UINT64_MAX) {
+            ffStrbufGetlineRestore(&line, &len, cpuinfo);
+            break;
+        }
+    }
+
+    switch (archId) {
+        case 49: {
+            // River by Lilith Semiconductor. mimpid is the version in bits 23:16, the tier in bits 15:8 and the
+            // revision in bits 7:0.
+            static const char* const tiers[] = { "n", "mi", "s", "f", "ma" };
+            uint32_t version = (uint32_t) (impId >> 16) & 0xFF;
+            uint32_t tier = (uint32_t) (impId >> 8) & 0xFF;
+            uint32_t revision = (uint32_t) impId & 0xFF;
+            if (impId == UINT64_MAX || version == 0 || tier == 0 || tier > ARRAY_SIZE(tiers)) {
+                ffStrbufSetStatic(&cpu->name, "River");
+            } else {
+                ffStrbufSetF(&cpu->name, "River RC%u.%s", version, tiers[tier - 1]);
+                if (revision > 0) {
+                    ffStrbufAppendF(&cpu->name, " r%u", revision);
+                }
+            }
+            if (cpu->vendor.length == 0) {
+                ffStrbufSetStatic(&cpu->vendor, "Lilith Semiconductor");
+            }
+            break;
+        }
+    }
+}
+#endif
+
 [[maybe_unused]] static void parseIsa(FFstrbuf* cpuIsa) {
     // Always use the last part of the ISA string. Ref: #590 #1204
     ffStrbufSubstrAfterLastC(cpuIsa, ' ');
@@ -954,7 +1114,7 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
     char* vendor = nullptr;
     char* model = nullptr;
 
-    for (char* p; length > 0; length = p ? (ssize_t) (p - content) - 1 : 0) {
+    for (char* p; length > 0; length = p ? (ssize_t) (p - content) : 0) {
         p = memrchr(content, '\0', (size_t) length);
 
         vendor = p /* first entry */ ? p + 1 : content;
@@ -980,8 +1140,18 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
             continue;
         }
 
-        if ((modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) ||
-            (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc"))) {
+        if (modelLen >= strlen("-platform") && ffStrEndsWith(model, "-platform")) {
+            continue;
+        }
+        if (modelLen >= strlen("-soc") && ffStrEndsWith(model, "-soc")) {
+            // OpenWrt ramips uses the suffix on chip IDs such as "mediatek,mt7621-soc".
+            const bool mediatek = ffStrStartsWith(vendor, "mediatek,mt");
+            if (ffCharIsDigit(model[2]) && (mediatek || ffStrStartsWith(vendor, "ralink,mt") || ffStrStartsWith(vendor, "ralink,rt"))) {
+                ffStrbufSetStatic(&cpu->vendor, mediatek ? "MediaTek" : "Ralink");
+                ffStrbufSetNS(&cpu->name, (uint32_t) (modelLen - strlen("-soc")), model);
+                ffStrbufUpperCase(&cpu->name);
+                return;
+            }
             continue;
         }
 
@@ -1112,6 +1282,10 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
         }
     #elif __riscv__ || __riscv
         if (cpu->name.length == 0) {
+            // A core known by its marchid gets its own name and no ISA string.
+            if (cpuUarch.length == 0) {
+                detectRiscvName(&cpuinfo, cpu);
+            }
             if (cpuUarch.length > 0) {
                 if (cpu->name.length > 0) {
                     ffStrbufAppendC(&cpu->name, ' ');
@@ -1119,7 +1293,7 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
                 ffStrbufAppend(&cpu->name, &cpuUarch);
             }
 
-            if (cpuIsa.length > 0) {
+            if (cpuIsa.length > 0 && (cpuUarch.length > 0 || cpu->name.length == 0)) {
                 parseIsa(&cpuIsa);
                 if (cpu->name.length > 0) {
                     ffStrbufAppendC(&cpu->name, ' ');
@@ -1156,11 +1330,14 @@ static const char* detectPhysicalCores(FFCPUResult* cpu) {
 #endif
 
 const char* ffDetectCPUImpl(const FFCPUOptions* options, FFCPUResult* cpu) {
-    cpu->temperature = options->temp ? detectCPUTemp(options) : FF_CPU_TEMP_UNSET;
-
 #if __x86_64__ || __i386__
-    return detectCPUX86(options, cpu);
+    const char* error = detectCPUX86(options, cpu);
 #else
-    return detectCPUOthers(options, cpu);
+    const char* error = detectCPUOthers(options, cpu);
 #endif
+    if (error) {
+        return error;
+    }
+    cpu->temperature = options->temp ? detectCPUTemp(options, &cpu->vendor) : FF_CPU_TEMP_UNSET;
+    return nullptr;
 }

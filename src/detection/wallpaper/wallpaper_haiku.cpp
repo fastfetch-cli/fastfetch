@@ -13,7 +13,7 @@ extern "C" {
 #include <fs_attr.h>
 #include <be_apps/Tracker/Background.h>
 
-const char* ffDetectWallpaper(FFstrbuf* result) {
+const char* ffDetectWallpaper(FFlist* results) {
     BMessage backgrounds;
     BPath pDesktop;
     BString path;
@@ -52,6 +52,9 @@ const char* ffDetectWallpaper(FFstrbuf* result) {
         return "Failed to detect the current wallpaper path";
     }
 
-    ffStrbufAppendS(result, path.String());
+    FFWallpaperResult* entry = FF_LIST_ADD(FFWallpaperResult, *results);
+    ffStrbufInit(&entry->monitorName);
+    ffStrbufInitS(&entry->path, path.String());
+    ffStrbufInit(&entry->name);
     return nullptr;
 }

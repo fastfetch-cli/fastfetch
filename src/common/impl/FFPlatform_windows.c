@@ -96,7 +96,8 @@ static void getConfigDirs(FFPlatform* platform) {
     }
 
     ffPlatformPathAddHome(&platform->configDirs, platform, ".config/");
-    platformPathAddKnownFolder(&platform->configDirs, FF_KNOWN_FOLDER_PROGRAM_DATA);
+    // ProgramData is shared between local accounts and may be writable by other users.
+    // Configs can execute commands, so it must not be searched automatically.
     platformPathAddKnownFolder(&platform->configDirs, FF_KNOWN_FOLDER_ROAMING_APP_DATA);
     platformPathAddKnownFolder(&platform->configDirs, FF_KNOWN_FOLDER_LOCAL_APP_DATA);
     ffPlatformPathAddHome(&platform->configDirs, platform, "");

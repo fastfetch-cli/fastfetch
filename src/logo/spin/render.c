@@ -1,5 +1,6 @@
 #include "logo/spin/render.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -349,7 +350,7 @@ typedef enum SpinHit {
 static SpinHit castRay(const FFSpinArt* art, const SpinGeometry* g, const float o[3], const float d[3], uint32_t* cell, float normal[3]) {
     const float lo[3] = { -g->hx, -g->hy, -g->hz };
     const float hi[3] = { g->hx, g->hy, g->hz };
-    float tNear = 0.0f, tFar = INFINITY;
+    float tNear = 0.0f, tFar = FLT_MAX;
     int axis = -1;
     for (int a = 0; a < 3; ++a) {
         if (fabsf(d[a]) < 1e-12f) {
@@ -393,13 +394,15 @@ static SpinHit castRay(const FFSpinArt* art, const SpinGeometry* g, const float 
     }
 
     // Walk the grid cell by cell (Amanatides-Woo) until the ray leaves the slab.
+    const bool moveX = dgx != 0.0f, moveY = dgy != 0.0f;
+    if (!moveX && !moveY) return SPIN_HIT_NONE;
     int32_t stepX = dgx > 0 ? 1 : -1, stepY = dgy > 0 ? 1 : -1;
-    float tMaxX = dgx != 0 ? tNear + ((float) (dgx > 0 ? cx + 1 : cx) - gx) / dgx : INFINITY;
-    float tMaxY = dgy != 0 ? tNear + ((float) (dgy > 0 ? cy + 1 : cy) - gy) / dgy : INFINITY;
-    float tDeltaX = dgx != 0 ? fabsf(1.0f / dgx) : INFINITY;
-    float tDeltaY = dgy != 0 ? fabsf(1.0f / dgy) : INFINITY;
+    float tMaxX = moveX ? tNear + ((float) (dgx > 0 ? cx + 1 : cx) - gx) / dgx : 0.0f;
+    float tMaxY = moveY ? tNear + ((float) (dgy > 0 ? cy + 1 : cy) - gy) / dgy : 0.0f;
+    float tDeltaX = moveX ? fabsf(1.0f / dgx) : 0.0f;
+    float tDeltaY = moveY ? fabsf(1.0f / dgy) : 0.0f;
     while (true) {
-        bool alongX = tMaxX < tMaxY;
+        bool alongX = moveX && (!moveY || tMaxX < tMaxY);
         if ((alongX ? tMaxX : tMaxY) > tFar) return SPIN_HIT_NONE;
         if (alongX) {
             cx += stepX;

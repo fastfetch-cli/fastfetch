@@ -43,7 +43,7 @@ static uint32_t aneCoreCount(io_service_t service) {
 }
 
 const char* ffDetectNpu(FFlist* devices) {
-    io_service_t service = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("H11ANEIn"));
+    FF_IOOBJECT_AUTO_RELEASE io_service_t service = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("H11ANEIn"));
     if (service == MACH_PORT_NULL) {
         FF_DEBUG("No H11ANEIn service, falling back to IODeviceTree:/arm-io/ane");
         service = IORegistryEntryFromPath(MACH_PORT_NULL, "IODeviceTree:/arm-io/ane");
@@ -56,8 +56,6 @@ const char* ffDetectNpu(FFlist* devices) {
         FF_DEBUG("No Apple Neural Engine found via IOKit");
         return nullptr;
     }
-
-    FF_IOOBJECT_AUTO_RELEASE io_service_t serviceGuard = service;
 
     uint32_t cores = aneCoreCount(service);
     FFNpuDevice* device = FF_LIST_ADD(FFNpuDevice, *devices);

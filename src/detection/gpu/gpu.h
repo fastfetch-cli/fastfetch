@@ -92,6 +92,7 @@ const char* ffDrmDetectAmdgpu(const FFGPUOptions* options, FFGPUResult* gpu, con
 const char* ffDrmDetectI915(FFGPUResult* gpu, int fd);
 const char* ffDrmDetectXe(FFGPUResult* gpu, int fd);
 const char* ffDrmDetectAsahi(FFGPUResult* gpu, int fd);
+const char* ffDrmDetectAurora(FFGPUResult* gpu, int fd);
 const char* ffDrmDetectNouveau(FFGPUResult* gpu, int fd);
         #if __FreeBSD__ || __OpenBSD__ // DRM is not available on NetBSD
 const char* ffGPUDetectByDrmBSD(const FFGPUOptions* options, FFlist* gpus);

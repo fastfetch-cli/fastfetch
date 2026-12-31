@@ -161,9 +161,13 @@ void ffParseTopJsonObject(FFTopOptions* options, yyjson_val* module) {
             }
             continue;
         } else if (unsafe_yyjson_equals_str(key, "processes")) {
-            options->nProcesses = (uint32_t) yyjson_get_uint(val);
+            if (!ffJsonConfigParseUInt32(val, &options->nProcesses, UINT32_MAX)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Top), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Property 'processes' must be a non-negative integer no greater than 4294967295");
+            }
         } else if (unsafe_yyjson_equals_str(key, "waitTime")) {
-            options->waitTime = (uint32_t) yyjson_get_uint(val);
+            if (!ffJsonConfigParseUInt32(val, &options->waitTime, UINT32_MAX)) {
+                ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Top), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "Property 'waitTime' must be a non-negative integer no greater than 4294967295");
+            }
         } else if (unsafe_yyjson_equals_str(key, "compact")) {
             options->compact = yyjson_get_bool(val);
         } else if (ffPercentParseJsonObject(key, val, &options->percent)) {

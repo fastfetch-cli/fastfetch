@@ -161,16 +161,21 @@ next:
             continue;
         }
 
-        if (options->myselfOnly && !ffStrbufEqualS(&instance.state.platform.userName, n->ut_user)) {
+        // utmpx string fields are not NUL-terminated if they are full
+        uint32_t userLen = (uint32_t) strnlen(n->ut_user, sizeof(n->ut_user));
+        uint32_t hostLen = (uint32_t) strnlen(n->ut_host, sizeof(n->ut_host));
+        uint32_t lineLen = (uint32_t) strnlen(n->ut_line, sizeof(n->ut_line));
+
+        if (options->myselfOnly && !ffStrbufEqualNS(&instance.state.platform.userName, userLen, n->ut_user)) {
             continue;
         }
 
         FF_LIST_FOR_EACH (FFUserResult, user, *users) {
-            if (ffStrbufEqualS(&user->name, n->ut_user)) {
+            if (ffStrbufEqualNS(&user->name, userLen, n->ut_user)) {
                 uint64_t newLoginTime = (uint64_t) n->ut_tv.tv_sec * 1000 + (uint64_t) n->ut_tv.tv_usec / 1000;
                 if (newLoginTime > user->loginTime) {
-                    ffStrbufSetS(&user->hostName, n->ut_host);
-                    ffStrbufSetS(&user->sessionName, n->ut_line);
+                    ffStrbufSetNS(&user->hostName, hostLen, n->ut_host);
+                    ffStrbufSetNS(&user->sessionName, lineLen, n->ut_line);
                     fillUtmpIpAddr(user, n);
                     user->loginTime = newLoginTime;
                 }
@@ -179,9 +184,9 @@ next:
         }
 
         FFUserResult* user = FF_LIST_ADD(FFUserResult, *users);
-        ffStrbufInitS(&user->name, n->ut_user);
-        ffStrbufInitS(&user->hostName, n->ut_host);
-        ffStrbufInitS(&user->sessionName, n->ut_line);
+        ffStrbufInitNS(&user->name, userLen, n->ut_user);
+        ffStrbufInitNS(&user->hostName, hostLen, n->ut_host);
+        ffStrbufInitNS(&user->sessionName, lineLen, n->ut_line);
         ffStrbufInit(&user->clientIp);
         fillUtmpIpAddr(user, n);
         user->loginTime = (uint64_t) n->ut_tv.tv_sec * 1000 + (uint64_t) n->ut_tv.tv_usec / 1000;

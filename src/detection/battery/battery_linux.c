@@ -6,52 +6,98 @@
 #include <dirent.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <string.h>
 
 // https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power
 
-static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFlist* results, bool* acConnected) {
+// `amountFile` is `charge_now` (µAh) or `energy_now` (µWh), `rateFile` is `current_now` (µA) or `power_now` (µW)
+static int32_t calcTimeRemaining(int dfd, const char* amountFile, const char* rateFile, FFstrbuf* buffer) {
+    if (!ffReadFileBufferRelative(dfd, amountFile, buffer)) {
+        return -1;
+    }
+    int64_t amount = ffStrbufToSInt(buffer, 0);
+    if (amount <= 0 || amount > INT64_MAX / 3600) {
+        return -1;
+    }
+
+    if (!ffReadFileBufferRelative(dfd, rateFile, buffer)) {
+        return -1;
+    }
+    // Some drivers report a negative rate while discharging
+    int64_t rate = ffStrbufToSInt(buffer, 0);
+    uint64_t absRate = rate < 0 ? -(uint64_t) rate : (uint64_t) rate;
+    if (absRate == 0) {
+        return -1;
+    }
+
+    uint64_t seconds = (uint64_t) amount * 3600 / absRate;
+    return seconds > INT32_MAX ? -1 : (int32_t) seconds;
+}
+
+static int32_t getTimeRemaining(int dfd) {
+    FF_STRBUF_AUTO_DESTROY buffer = ffStrbufCreate();
+    if (ffReadFileBufferRelative(dfd, "time_to_empty_now", &buffer)) {
+        return (int32_t) ffStrbufToSInt(&buffer, 0);
+    }
+
+    // A battery reports either charge (`charge_*`, `current_now`) or energy (`energy_*`, `power_now`),
+    // e.g. the ACPI driver picks one of them based on the unit the firmware uses
+    int32_t result = calcTimeRemaining(dfd, "charge_now", "current_now", &buffer);
+    if (result < 0) {
+        result = calcTimeRemaining(dfd, "energy_now", "power_now", &buffer);
+    }
+    return result;
+}
+
+static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFlist* results, FFBatteryStatus* connectedTypes) {
     FF_STRBUF_AUTO_DESTROY tmpBuffer = ffStrbufCreate();
 
     {
         char present = '\0';
         if (ffReadFileDataRelative(dfd, "present", 1, &present) && present == '0') {
-            FF_DEBUG("Battery \"%s\": Not present", id);
+            FF_DEBUG("Power supply \"%s\": Not present", id);
             return false;
         }
-    }
-
-    // type must exist
-    if (!ffReadFileBufferRelative(dfd, "type", &tmpBuffer)) {
-        FF_DEBUG("Battery \"%s\": No type file", id);
-        return false;
-    }
-    ffStrbufTrimRightSpace(&tmpBuffer);
-    if (ffStrbufEqualS(&tmpBuffer, "Mains")) {
-        if (*acConnected) {
-            FF_DEBUG("Battery \"%s\": Type is Mains, but AC is already connected", id);
-            return false;
-        }
-
-        char online = '\0';
-        if (ffReadFileDataRelative(dfd, "online", 1, &online) == 1 && online == '1') {
-            *acConnected = true;
-        }
-        FF_DEBUG("Battery \"%s\": Type is Mains, AC Connected: %s", id, *acConnected ? "Yes" : "No");
-        return false;
-    } else if (!ffStrbufEqualS(&tmpBuffer, "Battery")) {
-        FF_DEBUG("Battery \"%s\": Type is not Battery or Mains, but \"%s\"", id, tmpBuffer.chars);
-        return false;
     }
 
     // scope may not exist or must not be "Device"
     if (ffReadFileBufferRelative(dfd, "scope", &tmpBuffer)) {
         ffStrbufTrimRightSpace(&tmpBuffer);
 
-        FF_DEBUG("Battery \"%s\": Scope is \"%s\"", id, tmpBuffer.chars);
+        FF_DEBUG("Power supply \"%s\": Scope is \"%s\"", id, tmpBuffer.chars);
         if (ffStrbufEqualS(&tmpBuffer, "Device")) {
             return false;
         }
+    }
+
+    // type must exist
+    if (!ffReadFileBufferRelative(dfd, "type", &tmpBuffer)) {
+        FF_DEBUG("Power supply \"%s\": No type file", id);
+        return false;
+    }
+    ffStrbufTrimRightSpace(&tmpBuffer);
+
+    uint8_t supplyStatus = FF_BATTERY_STATUS_NONE;
+    if (ffStrbufEqualS(&tmpBuffer, "Mains")) {
+        supplyStatus = FF_BATTERY_STATUS_AC_CONNECTED;
+    } else if (ffStrbufStartsWithS(&tmpBuffer, "USB") || ffStrbufEqualS(&tmpBuffer, "BrickID")) {
+        supplyStatus = FF_BATTERY_STATUS_USB_CONNECTED;
+    } else if (ffStrbufEqualS(&tmpBuffer, "Wireless")) {
+        supplyStatus = FF_BATTERY_STATUS_WIRELESS_CONNECTED;
+    }
+
+    if (supplyStatus != FF_BATTERY_STATUS_NONE) {
+        char online = '\0';
+        bool onlineConnected = ffReadFileDataRelative(dfd, "online", 1, &online) == 1 && online == '1';
+        if (onlineConnected) {
+            *connectedTypes |= supplyStatus;
+        }
+        FF_DEBUG("Power supply \"%s\": Type is \"%s\", Online: %s", id, tmpBuffer.chars, onlineConnected ? "Yes" : "No");
+        return false;
+    }
+
+    if (!ffStrbufEqualS(&tmpBuffer, "Battery")) {
+        FF_DEBUG("Power supply \"%s\": Type is not Battery or a known power source, but \"%s\"", id, tmpBuffer.chars);
+        return false;
     }
 
     // `capacity` must exist
@@ -97,25 +143,7 @@ static bool parseBattery(int dfd, const char* id, FFBatteryOptions* options, FFl
 
     if (ffStrbufEqualS(&tmpBuffer, "Discharging")) {
         result->status |= FF_BATTERY_STATUS_DISCHARGING;
-        FF_STRBUF_AUTO_DESTROY now = ffStrbufCreate();
-        if (ffReadFileBufferRelative(dfd, "time_to_empty_now", &now)) {
-            result->timeRemaining = (int32_t) ffStrbufToSInt(&now, 0);
-        } else {
-            if (ffReadFileBufferRelative(dfd, "charge_now", &now)) {
-                int64_t chargeNow = ffStrbufToSInt(&now, 0);
-                if (chargeNow > 0) {
-                    if (ffReadFileBufferRelative(dfd, "current_now", &now)) {
-                        int64_t currentNow = ffStrbufToSInt(&now, INT64_MIN);
-                        if (currentNow < 0) {
-                            currentNow = -currentNow;
-                        }
-                        if (currentNow > 0) {
-                            result->timeRemaining = (int32_t) ((chargeNow * 3600) / currentNow);
-                        }
-                    }
-                }
-            }
-        }
+        result->timeRemaining = getTimeRemaining(dfd);
     } else if (ffStrbufEqualS(&tmpBuffer, "Charging")) {
         result->status |= FF_BATTERY_STATUS_CHARGING;
     } else if (ffStrbufEqualS(&tmpBuffer, "Unknown")) {
@@ -181,7 +209,7 @@ const char* ffDetectBattery(FFBatteryOptions* options, FFlist* results) {
         return "opendir(\"/sys/class/power_supply/\") == nullptr";
     }
 
-    bool acConnected = false;
+    FFBatteryStatus connectedTypes = 0;
 
     struct dirent* entry;
     while ((entry = readdir(dirp)) != nullptr) {
@@ -191,13 +219,13 @@ const char* ffDetectBattery(FFBatteryOptions* options, FFlist* results) {
 
         FF_AUTO_CLOSE_FD int dfd = openat(dirfd(dirp), entry->d_name, O_RDONLY | O_CLOEXEC | O_PATH | O_DIRECTORY);
         if (dfd >= 0) {
-            parseBattery(dfd, entry->d_name, options, results, &acConnected);
+            parseBattery(dfd, entry->d_name, options, results, &connectedTypes);
         }
     }
 
-    if (acConnected) {
+    if (connectedTypes) {
         FF_LIST_FOR_EACH (FFBatteryResult, batt, *results) {
-            batt->status |= FF_BATTERY_STATUS_AC_CONNECTED;
+            batt->status |= connectedTypes;
         }
     }
 

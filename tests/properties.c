@@ -87,6 +87,8 @@ int main(void) {
         VERIFY_LINE("Name: foo   ", "Name:", true, "foo");
         VERIFY_LINE("Name: foo\t", "Name:", true, "foo\t");
         VERIFY_LINE("Name: foo  \n", "Name:", true, "foo");
+        VERIFY_LINE("Name: foo  \r\n", "Name:", true, "foo");
+        VERIFY_LINE("Name: foo\rbar\n", "Name:", true, "foo\rbar");
     }
 
     // A quoted value ends at its closing quote, so trailing text is not part of the value.
@@ -121,6 +123,8 @@ int main(void) {
         VERIFY_LINES("\n\nName: foo", "Name:", true, "foo");
         VERIFY_LINES("Name: foo\nName: bar", "Name:", true, "foo");
         VERIFY_LINES("Name:\nName: bar", "Name:", true, "");
+        VERIFY_LINES("A: 1\r\nName: foo\r\nB: 2", "Name:", true, "foo");
+        VERIFY_LINES("Name:\r\nName: bar", "Name:", true, "");
         VERIFY_LINES("A: 1\nB: 2", "Name:", false, "");
         VERIFY_LINES("A: 1\nB: 2\n", "Name:", false, "");
         VERIFY_LINES("", "Name:", false, "");

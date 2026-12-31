@@ -52,7 +52,9 @@ static bool isSubvolume(const FFlist* disks, FFDisk* currentDisk) {
         FF_STRBUF_AUTO_DESTROY zpoolName = ffStrbufCreateNS(index, currentDisk->mountFrom.chars);
         for (uint32_t i = 0; i < disks->length - 1; i++) {
             const FFDisk* otherDevice = FF_LIST_GET(FFDisk, *disks, i);
-            if (ffStrbufEqualS(&otherDevice->filesystem, "zfs") && ffStrbufStartsWith(&otherDevice->mountFrom, &zpoolName)) {
+            // Match the whole pool name, so that `tank/home` isn't treated as a subvolume of `tank2`
+            if (ffStrbufEqualS(&otherDevice->filesystem, "zfs") && ffStrbufStartsWith(&otherDevice->mountFrom, &zpoolName) &&
+                (otherDevice->mountFrom.length == index || otherDevice->mountFrom.chars[index] == '/')) {
                 return true;
             }
         }
@@ -94,8 +96,8 @@ static void detectStats(FFDiskOptions* options, FFDisk* disk) {
     disk->bytesTotal = fs.f_blocks * fs.f_frsize;
     disk->bytesFree = (options->calcType == FF_DISK_CALC_TYPE_FREE ? fs.f_bfree : fs.f_bavail) * fs.f_frsize;
 
-    disk->filesTotal = (uint32_t) fs.f_files;
-    disk->filesUsed = (uint32_t) (disk->filesTotal - fs.f_ffree);
+    disk->filesTotal = fs.f_files;
+    disk->filesUsed = disk->filesTotal - fs.f_ffree;
 
     ffStrbufSetS(&disk->name, fs.f_fstr);
     ffStrbufTrimRightSpace(&disk->name);

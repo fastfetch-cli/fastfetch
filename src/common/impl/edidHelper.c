@@ -32,11 +32,15 @@ bool ffEdidGetName(const uint8_t edid[128], FFstrbuf* name) {
     for (uint32_t i = 0x36; i < 0x7E; i += 0x12) {    // read through descriptor blocks...
         if (edid[i] == 0x00 && edid[i + 1] == 0x00) { // not a timing descriptor
             if (edid[i + 3] == 0xfc) {                // Model Name tag
-                for (uint32_t j = 0; j < 13; j++) {
-                    if (edid[i + 5 + j] == 0x0a) {
-                        ffStrbufAppendNS(name, j, (const char*) &edid[i + 5]);
-                        return true;
-                    }
+                // A name that fills all 13 bytes has no terminating line feed.
+                const char* text = (const char*) &edid[i + 5];
+                uint32_t length = 0;
+                while (length < 13 && text[length] != '\n' && text[length] != '\0') {
+                    ++length;
+                }
+                if (length > 0) {
+                    ffStrbufAppendNS(name, length, text);
+                    return true;
                 }
             }
         }

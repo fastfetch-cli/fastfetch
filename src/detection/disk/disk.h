@@ -19,8 +19,8 @@ typedef struct FFDisk {
     uint64_t bytesFree;
     uint64_t bytesTotal;
 
-    uint32_t filesUsed;
-    uint32_t filesTotal;
+    uint64_t filesUsed;
+    uint64_t filesTotal;
 
     uint64_t createTime;
 } FFDisk;

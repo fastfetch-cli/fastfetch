@@ -3,6 +3,10 @@
 #include "common/FFstrbuf.h"
 #include "common/FFlist.h"
 
+#ifdef __APPLE__
+    #include <TargetConditionals.h>
+#endif
+
 typedef struct FFPlatformSysinfo {
     FFstrbuf name;
     FFstrbuf release;
@@ -20,6 +24,9 @@ typedef struct FFPlatform {
     FFlist configDirs; // List of FFstrbuf, trailing slash included
     FFlist dataDirs;   // List of FFstrbuf, trailing slash included
     FFstrbuf exePath;  // The real path of current exe (empty if unavailable)
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    FFstrbuf bootstrapRoot; // Trailing slash included; custom-firmware iOS bootstrap prefix
+#endif
     FFstrbuf cwd;      // Trailing slash included
 
     uint32_t pid;

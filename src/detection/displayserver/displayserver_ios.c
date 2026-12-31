@@ -10,6 +10,12 @@
 // its pixel density without it, though not the refresh rate. On an Apple TV the screen is the TV
 // and the size is the output mode.
 void ffConnectDisplayServerImpl(FFDisplayServerResult* ds) {
+#if TARGET_OS_IPHONE && !TARGET_OS_TV
+    // iOS has no WindowServer; SpringBoard owns the home screen and application windows.
+    ffStrbufSetStatic(&ds->wmProcessName, "SpringBoard");
+    ffStrbufSetStatic(&ds->wmPrettyName, "SpringBoard");
+#endif
+
     int64_t width, height;
     const char* error = ffMGGetInt64(CFSTR("main-screen-width"), &width);
     if (!error) {

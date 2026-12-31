@@ -3,6 +3,19 @@
 #include "common/color.h"
 
 static const FFlogo B[] = {
+    #ifdef FASTFETCH_DATATEXT_LOGO_B1ACKOS
+    // B1ackOS
+    {
+        .names = { "B1ackOS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_B1ACKOS,
+        .colors = {
+            FF_COLOR_FG_DEFAULT,
+            FF_COLOR_FG_GREEN,
+        },
+        .colorKeys = FF_COLOR_FG_LIGHT_BLACK,
+        .colorTitle = FF_COLOR_FG_GREEN,
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_BEDROCK
     // Bedrock
     {

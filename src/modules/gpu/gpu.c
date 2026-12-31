@@ -69,27 +69,35 @@ static void printGPUResult(FFGPUOptions* options, uint8_t index, const FFGPUResu
         }
 
         if (gpu->dedicated.total != FF_GPU_VMEM_SIZE_UNSET && gpu->dedicated.total != 0) {
-            ffStrbufAppendS(&output, " (");
+            FF_STRBUF_AUTO_DESTROY memory = ffStrbufCreate();
 
             if (!(percentType & FF_PERCENTAGE_TYPE_HIDE_OTHERS_BIT)) {
                 if (gpu->dedicated.used != FF_GPU_VMEM_SIZE_UNSET) {
-                    ffSizeAppendNum(gpu->dedicated.used, &output);
-                    ffStrbufAppendS(&output, " / ");
+                    ffSizeAppendNum(gpu->dedicated.used, &memory);
+                    ffStrbufAppendS(&memory, " / ");
                 }
-                ffSizeAppendNum(gpu->dedicated.total, &output);
+                ffSizeAppendNum(gpu->dedicated.total, &memory);
             }
             if (gpu->dedicated.used != FF_GPU_VMEM_SIZE_UNSET) {
                 double percent = (double) gpu->dedicated.used / (double) gpu->dedicated.total * 100.0;
                 if (percentType & FF_PERCENTAGE_TYPE_NUM_BIT) {
-                    ffStrbufAppendS(&output, ", ");
-                    ffPercentAppendNum(&output, percent, options->percent, false, &options->moduleArgs);
+                    if (memory.length) {
+                        ffStrbufAppendS(&memory, ", ");
+                    }
+                    ffPercentAppendNum(&memory, percent, options->percent, false, &options->moduleArgs);
                 }
                 if (percentType & FF_PERCENTAGE_TYPE_BAR_BIT) {
-                    ffStrbufAppendS(&output, " ");
-                    ffPercentAppendBar(&output, percent, options->percent, &options->moduleArgs);
+                    if (memory.length) {
+                        ffStrbufAppendC(&memory, ' ');
+                    }
+                    ffPercentAppendBar(&memory, percent, options->percent, &options->moduleArgs);
                 }
             }
-            ffStrbufAppendC(&output, ')');
+            if (memory.length) {
+                ffStrbufAppendS(&output, " (");
+                ffStrbufAppend(&output, &memory);
+                ffStrbufAppendC(&output, ')');
+            }
         }
 
         if (gpu->type != FF_GPU_TYPE_UNKNOWN) {

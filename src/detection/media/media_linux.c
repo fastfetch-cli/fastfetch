@@ -64,10 +64,6 @@ static bool parseMprisMetadata(FFDBusData* data, DBusMessageIter* rootIterator, 
             } else if (ffStrEquals(xesam, "url")) {
                 ffDBusGetString(data, &dictIterator, &result->url);
             }
-
-            if (result->song.length > 0 && result->artist.length > 0 && result->album.length > 0 && result->url.length > 0) {
-                break;
-            }
         } else if (ffStrStartsWith(key, "mpris:")) {
             const char* mpris = key + strlen("mpris:");
             if (ffStrEquals(mpris, "artUrl")) {

@@ -23,7 +23,9 @@ const char* ffOptionsParseGeneralJsonConfig(FFOptionsGeneral* options, yyjson_va
         if (unsafe_yyjson_equals_str(key, "thread")) {
             options->multithreading = yyjson_get_bool(val);
         } else if (unsafe_yyjson_equals_str(key, "processingTimeout")) {
-            options->processingTimeout = (int32_t) yyjson_get_int(val);
+            if (!ffJsonConfigParseInt32(val, &options->processingTimeout)) {
+                return "Property 'general.processingTimeout' must be a 32-bit integer";
+            }
         } else if (unsafe_yyjson_equals_str(key, "preRun")) {
             return "general.preRun is removed due to security concerns.";
         } else if (unsafe_yyjson_equals_str(key, "detectVersion")) {

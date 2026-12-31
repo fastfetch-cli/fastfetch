@@ -22,20 +22,25 @@ next:
             continue;
         }
 
-        if (options->myselfOnly && !ffStrbufEqualS(&instance.state.platform.userName, n.ut_name)) {
+        // utmp string fields are not NUL-terminated if they are full
+        uint32_t nameLen = (uint32_t) strnlen(n.ut_name, sizeof(n.ut_name));
+        uint32_t hostLen = (uint32_t) strnlen(n.ut_host, sizeof(n.ut_host));
+        uint32_t lineLen = (uint32_t) strnlen(n.ut_line, sizeof(n.ut_line));
+
+        if (options->myselfOnly && !ffStrbufEqualNS(&instance.state.platform.userName, nameLen, n.ut_name)) {
             continue;
         }
 
         FF_LIST_FOR_EACH (FFUserResult, user, *users) {
-            if (ffStrbufEqualS(&user->name, n.ut_name)) {
+            if (ffStrbufEqualNS(&user->name, nameLen, n.ut_name)) {
                 goto next;
             }
         }
 
         FFUserResult* user = FF_LIST_ADD(FFUserResult, *users);
-        ffStrbufInitS(&user->name, n.ut_name);
-        ffStrbufInitS(&user->hostName, n.ut_host);
-        ffStrbufInitS(&user->sessionName, n.ut_line);
+        ffStrbufInitNS(&user->name, nameLen, n.ut_name);
+        ffStrbufInitNS(&user->hostName, hostLen, n.ut_host);
+        ffStrbufInitNS(&user->sessionName, lineLen, n.ut_line);
         ffStrbufInit(&user->clientIp);
         user->loginTime = (uint64_t) n.ut_time * 1000;
     }

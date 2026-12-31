@@ -1,6 +1,17 @@
+#ifdef _WIN32
+    #include <ws2tcpip.h>
+    #include <iphlpapi.h>
+#else
+    #include <sys/socket.h>
+    #include <arpa/inet.h>
+#endif
+
 #include "common/networking.h"
 #include "common/strutil.h"
 #include "common/debug.h"
+
+static_assert(INET_ADDRSTRLEN <= FF_NETWORKING_IPV4_STRLEN, "IPv4 string buffer too small");
+static_assert(INET6_ADDRSTRLEN <= FF_NETWORKING_IPV6_STRLEN, "IPv6 string buffer too small");
 
 const char* ffNetworkingFindHeader(const char* headers, uint32_t headerEnd, const char* name, uint32_t* valueLen) {
     uint32_t nameLen = (uint32_t) strlen(name);
@@ -214,4 +225,30 @@ bool ffNetworkingDecodeChunked(FFstrbuf* buffer, uint32_t* headerEnd) {
     FF_DEBUG("Decoded chunked body: %u bytes encoded, %u bytes decoded", bodyLen, outLen);
     *headerEnd = rebuildResponse(buffer, headerLength, out, outLen, "Transfer-Encoding:");
     return true;
+}
+
+uint32_t ffNetworkingFormatIpv4(const IN_ADDR* addr, char* buffer) {
+#ifdef _WIN32
+    char* end = RtlIpv4AddressToStringA(addr, buffer);
+    return end ? (uint32_t) (end - buffer) : 0;
+#else
+    if (!inet_ntop(AF_INET, addr, buffer, FF_NETWORKING_IPV4_STRLEN)) {
+        buffer[0] = '\0';
+        return 0;
+    }
+    return (uint32_t) strlen(buffer);
+#endif
+}
+
+uint32_t ffNetworkingFormatIpv6(const IN6_ADDR* addr, char* buffer) {
+#ifdef _WIN32
+    char* end = RtlIpv6AddressToStringA(addr, buffer);
+    return end ? (uint32_t) (end - buffer) : 0;
+#else
+    if (!inet_ntop(AF_INET6, addr, buffer, FF_NETWORKING_IPV6_STRLEN)) {
+        buffer[0] = '\0';
+        return 0;
+    }
+    return (uint32_t) strlen(buffer);
+#endif
 }

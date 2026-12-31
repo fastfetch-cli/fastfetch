@@ -2,10 +2,10 @@
 #include "common/printing.h"
 #include "common/jsonconfig.h"
 #include "common/strutil.h"
-#include "detection/keyboard/keyboard.h"
+#include "detection/input/input.h"
 #include "modules/keyboard/keyboard.h"
 
-static void printDevice(FFKeyboardOptions* options, const FFKeyboardDevice* device, uint8_t index) {
+static void printDevice(FFKeyboardOptions* options, const FFInputDevice* device, uint8_t index) {
     if (options->moduleArgs.outputFormat.length == 0) {
         ffPrintLogoAndKey(FF_MODULE_GET_DISPLAY_NAME(Keyboard), index, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT);
         ffStrbufPutTo(&device->name, stdout);
@@ -20,12 +20,14 @@ static void printDevice(FFKeyboardOptions* options, const FFKeyboardDevice* devi
 bool ffPrintKeyboard(FFKeyboardOptions* options) {
     FF_LIST_AUTO_DESTROY result = ffListCreate();
 
-    const char* error = ffDetectKeyboard(&result);
+    const char* error = ffInputEnumerateDevices(&result, FF_INPUT_DEVICE_KEYBOARD);
 
     if (error) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Keyboard), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "%s", error);
         return false;
     }
+
+    ffInputDeduplicateDevices(&result);
 
     if (!result.length) {
         ffPrintError(FF_MODULE_GET_DISPLAY_NAME(Keyboard), 0, &options->moduleArgs, FF_PRINT_TYPE_DEFAULT, "No devices detected");
@@ -33,7 +35,7 @@ bool ffPrintKeyboard(FFKeyboardOptions* options) {
     }
 
     FF_LIST_AUTO_DESTROY filtered = ffListCreate();
-    FF_LIST_FOR_EACH (FFKeyboardDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         bool ignored = false;
         FF_LIST_FOR_EACH (FFstrbuf, ignore, options->ignores) {
             if (ffStrbufStartsWithIgnCase(&device->name, ignore)) {
@@ -42,7 +44,7 @@ bool ffPrintKeyboard(FFKeyboardOptions* options) {
             }
         }
         if (!ignored) {
-            FFKeyboardDevice** ptr = FF_LIST_ADD(FFKeyboardDevice*, filtered);
+            FFInputDevice** ptr = FF_LIST_ADD(FFInputDevice*, filtered);
             *ptr = device;
         }
     }
@@ -53,14 +55,14 @@ bool ffPrintKeyboard(FFKeyboardOptions* options) {
         ret = false;
     } else {
         uint8_t index = 0;
-        FF_LIST_FOR_EACH (FFKeyboardDevice*, pdevice, filtered) {
+        FF_LIST_FOR_EACH (FFInputDevice*, pdevice, filtered) {
             printDevice(options, *pdevice, filtered.length > 1 ? ++index : 0);
         }
     }
 
     // `filtered` only holds borrowed pointers, so the strings of every device — including the
     // ignored ones and the ones skipped when every device is ignored — have to be released here
-    FF_LIST_FOR_EACH (FFKeyboardDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         ffStrbufDestroy(&device->serial);
         ffStrbufDestroy(&device->name);
     }
@@ -107,15 +109,17 @@ void ffGenerateKeyboardJsonConfig(FFKeyboardOptions* options, yyjson_mut_doc* do
 bool ffGenerateKeyboardJsonResult([[maybe_unused]] FFKeyboardOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
     FF_LIST_AUTO_DESTROY result = ffListCreate();
 
-    const char* error = ffDetectKeyboard(&result);
+    const char* error = ffInputEnumerateDevices(&result, FF_INPUT_DEVICE_KEYBOARD);
 
     if (error) {
         yyjson_mut_obj_add_str(doc, module, "error", error);
         return false;
     }
 
+    ffInputDeduplicateDevices(&result);
+
     yyjson_mut_val* arr = yyjson_mut_obj_add_arr(doc, module, "result");
-    FF_LIST_FOR_EACH (FFKeyboardDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         yyjson_mut_val* obj = yyjson_mut_arr_add_obj(doc, arr);
         yyjson_mut_obj_add_strbuf(doc, obj, "serial", &device->serial);
         yyjson_mut_obj_add_strbuf(doc, obj, "name", &device->name);
@@ -130,7 +134,7 @@ bool ffGenerateKeyboardJsonResult([[maybe_unused]] FFKeyboardOptions* options, y
         yyjson_mut_obj_add_bool(doc, obj, "ignored", ignored);
     }
 
-    FF_LIST_FOR_EACH (FFKeyboardDevice, device, result) {
+    FF_LIST_FOR_EACH (FFInputDevice, device, result) {
         ffStrbufDestroy(&device->serial);
         ffStrbufDestroy(&device->name);
     }

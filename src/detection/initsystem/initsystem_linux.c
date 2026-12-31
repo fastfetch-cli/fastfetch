@@ -3,7 +3,6 @@
 #include "common/binary.h"
 #include "common/strutil.h"
 
-#include <libgen.h>
 #include <unistd.h>
 
 [[maybe_unused]] static bool extractSystemdVersion(const char* str, uint32_t len, void* userdata) {
@@ -39,9 +38,8 @@ const char* ffDetectInitSystem(FFInitSystemResult* result) {
         // In some old system, /sbin/init is a symlink
         char buf[PATH_MAX];
         if (realpath(result->exe.chars, buf)) {
-            char baseBuf[PATH_MAX];
-            ffStrCopy(baseBuf, buf, sizeof(baseBuf));
-            ffStrbufSetS(&result->name, basename(baseBuf));
+            const char* base = strrchr(buf, '/');
+            ffStrbufSetS(&result->name, base ? base + 1 : buf);
             ffStrbufSetS(&result->exe, buf);
         }
     }

@@ -1,4 +1,4 @@
-#include "keyboard.h"
+#include "detection/input/input.h"
 #include "common/apple/cf_helpers.h"
 #include "common/debug.h"
 #include "common/mallocHelper.h"
@@ -11,7 +11,7 @@
 #endif
 
 static void enumSet(IOHIDDeviceRef value, FFlist* results) {
-    FFKeyboardDevice* device = FF_LIST_ADD(FFKeyboardDevice, *results);
+    FFInputDevice* device = FF_LIST_ADD(FFInputDevice, *results);
     ffStrbufInit(&device->serial);
     ffStrbufInit(&device->name);
 
@@ -22,15 +22,35 @@ static void enumSet(IOHIDDeviceRef value, FFlist* results) {
     ffCfStrGetString(serialNumber, &device->serial);
 }
 
-const char* ffDetectKeyboard(FFlist* devices /* List of FFKeyboardDevice */) {
+const char* ffInputEnumerateDevices(FFlist* devices, FFInputDeviceType type) {
+    uint32_t usage;
+    switch (type) {
+        case FF_INPUT_DEVICE_MOUSE:
+            usage = kHIDUsage_GD_Mouse;
+            break;
+        case FF_INPUT_DEVICE_KEYBOARD:
+            usage = kHIDUsage_GD_Keyboard;
+            break;
+        default:
+            return "Invalid input device type";
+    }
+
     FF_CFTYPE_AUTO_RELEASE IOHIDManagerRef manager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
     if (IOHIDManagerOpen(manager, kIOHIDOptionsTypeNone) != kIOReturnSuccess) {
         FF_DEBUG("IOHIDManagerOpen() failed");
         return "IOHIDManagerOpen() failed";
     }
 
-    FF_CFTYPE_AUTO_RELEASE CFDictionaryRef matching1 = CFDictionaryCreate(kCFAllocatorDefault, (const void**) (CFStringRef[]) { CFSTR(kIOHIDDeviceUsagePageKey), CFSTR(kIOHIDDeviceUsageKey) }, (const void**) (CFNumberRef[]) { ffCfCreateInt(kHIDPage_GenericDesktop), ffCfCreateInt(kHIDUsage_GD_Keyboard) }, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    IOHIDManagerSetDeviceMatching(manager, matching1);
+    // clang-format off
+    FF_CFTYPE_AUTO_RELEASE CFDictionaryRef matching = CFDictionaryCreate(kCFAllocatorDefault, (const void**) (CFStringRef[]){
+        CFSTR(kIOHIDDeviceUsagePageKey),
+        CFSTR(kIOHIDDeviceUsageKey)
+    }, (const void**) (CFNumberRef[]) {
+        ffCfCreateInt(kHIDPage_GenericDesktop),
+        ffCfCreateInt((int) usage)
+    }, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    IOHIDManagerSetDeviceMatching(manager, matching);
+    // clang-format on
 
     FF_CFTYPE_AUTO_RELEASE CFSetRef set = IOHIDManagerCopyDevices(manager);
     if (set) {

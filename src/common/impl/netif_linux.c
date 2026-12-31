@@ -20,6 +20,7 @@ static uint32_t ffNetifGetNetlinkPortId(int sock_fd) {
 }
 
 bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
+    // TODO: Match kernel route selection (source-specific routes, multipath) and skip unusable interfaces.
     FF_DEBUG("Starting IPv4 default route detection");
 
     FF_AUTO_CLOSE_FD int sock_fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
@@ -64,7 +65,7 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
             .rtm_dst_len = 0, // Match all destinations
             .rtm_src_len = 0, // Match all sources
             .rtm_tos = 0,
-            .rtm_table = RT_TABLE_UNSPEC,
+            .rtm_table = RT_TABLE_MAIN,
             .rtm_protocol = RTPROT_UNSPEC,
             .rtm_scope = RT_SCOPE_UNIVERSE,
             .rtm_type = RTN_UNSPEC,
@@ -157,13 +158,14 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
             }
 
             // Skip local/loopback routes
-            if (rtm->rtm_scope == RT_SCOPE_HOST || rtm->rtm_type == RTN_LOCAL) {
-                FF_DEBUG("Skipping local route #%d (scope=%d, type=%d)", routeCount, rtm->rtm_scope, rtm->rtm_type);
+            if (rtm->rtm_scope == RT_SCOPE_HOST || rtm->rtm_type != RTN_UNICAST) {
+                FF_DEBUG("Skipping non-unicast/local route #%d (scope=%d, type=%d)", routeCount, rtm->rtm_scope, rtm->rtm_type);
                 continue;
             }
 
             FF_DEBUG("Processing IPv4 default route candidate #%d", routeCount);
             entry = (typeof(entry)) {}; // Default to zero metric (no RTA_PRIORITY found)
+            uint32_t table = rtm->rtm_table;
 
             // Parse route attributes
             size_t rtm_len = RTM_PAYLOAD(nlh);
@@ -177,8 +179,11 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
                 uint32_t rta_data = *(uint32_t*) RTA_DATA(rta);
                 switch (rta->rta_type) {
                     case RTA_DST:
-                        FF_DEBUG("Unexpected RTA_DST: %s (len=%u)", inet_ntoa((struct in_addr) { .s_addr = rta_data }), rtm->rtm_dst_len);
-                        goto next;
+                        if (rta_data != 0) {
+                            FF_DEBUG("Unexpected RTA_DST: %s (len=%u)", inet_ntoa((struct in_addr) { .s_addr = rta_data }), rtm->rtm_dst_len);
+                            goto next;
+                        }
+                        break;
                     case RTA_OIF:
                         entry.ifindex = rta_data;
                         FF_DEBUG("Found interface index: %u", entry.ifindex);
@@ -191,16 +196,21 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
                         break;
                     case RTA_PRIORITY:
                         FF_DEBUG("Found metric: %u", rta_data);
-                        if (rta_data >= minMetric) {
-                            goto next;
-                        }
                         entry.metric = rta_data;
                         break;
                     case RTA_PREFSRC:
                         entry.prefsrc = rta_data;
                         FF_DEBUG("Found preferred source: %s", inet_ntoa(*(struct in_addr*) &rta_data));
                         break;
+                    case RTA_TABLE:
+                        table = rta_data;
+                        break;
                 }
+            }
+
+            if (table != RT_TABLE_MAIN) {
+                FF_DEBUG("Skipping route from non-main table #%d (table=%u)", routeCount, table);
+                continue;
             }
 
             if (entry.ifindex == 0 || entry.metric >= minMetric) {
@@ -212,10 +222,6 @@ bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
             result->ifIndex = entry.ifindex;
             FF_DEBUG("Updated best route: ifindex=%u, metric=%u, prefsrc=%x", entry.ifindex, entry.metric, entry.prefsrc);
             result->preferredSourceAddrV4 = entry.prefsrc;
-            if (minMetric == 0) {
-                FF_DEBUG("Found zero metric route, stopping further processing");
-                break; // Stop processing if we found a zero metric route
-            }
         }
     }
 
@@ -230,6 +236,7 @@ exit:
 }
 
 bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
+    // TODO: Match kernel route selection (source-specific routes, multipath, RA preference/expiry) and skip unusable interfaces.
     FF_DEBUG("Starting IPv6 default route detection");
 
     FF_AUTO_CLOSE_FD int sock_fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
@@ -274,7 +281,7 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
             .rtm_dst_len = 0,       // Match all destinations
             .rtm_src_len = 0,       // Match all sources
             .rtm_tos = 0,
-            .rtm_table = RT_TABLE_UNSPEC,
+            .rtm_table = RT_TABLE_MAIN,
             .rtm_protocol = RTPROT_UNSPEC,
             .rtm_scope = RT_SCOPE_UNIVERSE,
             .rtm_type = RTN_UNSPEC,
@@ -366,13 +373,14 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
             }
 
             // Skip local/loopback routes
-            if (rtm->rtm_scope == RT_SCOPE_HOST || rtm->rtm_type == RTN_LOCAL) {
-                FF_DEBUG("Skipping local route #%d (scope=%d, type=%d)", routeCount, rtm->rtm_scope, rtm->rtm_type);
+            if (rtm->rtm_scope == RT_SCOPE_HOST || rtm->rtm_type != RTN_UNICAST) {
+                FF_DEBUG("Skipping non-unicast/local route #%d (scope=%d, type=%d)", routeCount, rtm->rtm_scope, rtm->rtm_type);
                 continue;
             }
 
             FF_DEBUG("Processing IPv6 default route candidate #%d", routeCount);
             entry = (typeof(entry)) {}; // Default to zero metric (no RTA_PRIORITY found)
+            uint32_t table = rtm->rtm_table;
 
             // Parse route attributes
             size_t rtm_len = RTM_PAYLOAD(nlh);
@@ -382,9 +390,12 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
                 switch (rta->rta_type) {
                     case RTA_DST:
                         if (RTA_PAYLOAD(rta) >= sizeof(struct in6_addr)) {
-                            [[maybe_unused]] char str[INET6_ADDRSTRLEN];
-                            FF_DEBUG("Unexpected RTA_DST: %s", inet_ntop(AF_INET6, RTA_DATA(rta), str, sizeof(str)));
-                            goto next;
+                            struct in6_addr* dst = (struct in6_addr*) RTA_DATA(rta);
+                            if (!IN6_IS_ADDR_UNSPECIFIED(dst)) {
+                                [[maybe_unused]] char str[INET6_ADDRSTRLEN];
+                                FF_DEBUG("Unexpected RTA_DST: %s", inet_ntop(AF_INET6, dst, str, sizeof(str)));
+                                goto next;
+                            }
                         }
                         break;
                     case RTA_OIF:
@@ -407,13 +418,20 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
                         if (RTA_PAYLOAD(rta) >= sizeof(uint32_t)) {
                             uint32_t metric = *(uint32_t*) RTA_DATA(rta);
                             FF_DEBUG("Found metric: %u", metric);
-                            if (metric >= minMetric) {
-                                goto next;
-                            }
                             entry.metric = metric;
                         }
                         break;
+                    case RTA_TABLE:
+                        if (RTA_PAYLOAD(rta) >= sizeof(uint32_t)) {
+                            table = *(uint32_t*) RTA_DATA(rta);
+                        }
+                        break;
                 }
+            }
+
+            if (table != RT_TABLE_MAIN) {
+                FF_DEBUG("Skipping route from non-main table #%d (table=%u)", routeCount, table);
+                continue;
             }
 
             if (entry.ifindex == 0 || entry.metric >= minMetric) {
@@ -424,11 +442,6 @@ bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
             minMetric = entry.metric;
             result->ifIndex = entry.ifindex;
             FF_DEBUG("Updated best route: ifindex=%u, metric=%u", entry.ifindex, entry.metric);
-
-            if (minMetric == 0) {
-                FF_DEBUG("Found zero metric route, stopping further processing");
-                break; // Stop processing if we found a zero metric route
-            }
         }
     }
 

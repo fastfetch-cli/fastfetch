@@ -50,6 +50,7 @@
 #define FF_WM_PROTOCOL_X11 "X11"
 #define FF_WM_PROTOCOL_WAYLAND "Wayland"
 #define FF_WM_PROTOCOL_SURFACEFLINGER "SurfaceFlinger"
+#define FF_WM_PROTOCOL_OHOS "OHOS"
 
 typedef enum FFDisplayType: uint8_t {
     FF_DISPLAY_TYPE_UNKNOWN,

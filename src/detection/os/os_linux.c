@@ -318,7 +318,11 @@ static bool parseOsRelease(const char* fileName, FFOSResult* result) {
 }
 
 [[maybe_unused]] static bool detectFedoraVariant(FFOSResult* result) {
-    if (ffStrbufEqualS(&result->variantID, "coreos") || ffStrbufEqualS(&result->variantID, "kinoite") || ffStrbufEqualS(&result->variantID, "sericea") || ffStrbufEqualS(&result->variantID, "silverblue")) {
+    if (ffStrbufEqualS(&result->variantID, "coreos") ||
+        ffStrbufEqualS(&result->variantID, "kinoite") ||
+        ffStrbufEqualS(&result->variantID, "sericea") ||
+        ffStrbufEqualS(&result->variantID, "silverblue") ||
+        ffStrbufEqualS(&result->variantID, "aurora")) {
         ffStrbufAppendC(&result->id, '-');
         ffStrbufAppend(&result->id, &result->variantID);
         ffStrbufSetStatic(&result->idLike, "fedora");
@@ -398,15 +402,6 @@ static void detectOS(FFOSResult* os) {
     }
     if (os->id.length == 0 || os->name.length == 0 || os->prettyName.length == 0) {
         parseOsRelease(FASTFETCH_TARGET_DIR_USR "/lib/os-release", os);
-    }
-    if (os->id.length == 0 && os->name.length == 0 && os->prettyName.length == 0) {
-        // HarmonyOS has no os-release file
-        if (ffStrbufEqualS(&instance.state.platform.sysinfo.name, "HarmonyOS")) {
-            ffStrbufSetS(&os->id, "harmonyos");
-            ffStrbufSetS(&os->idLike, "harmonyos");
-            ffStrbufSetS(&os->name, "HarmonyOS");
-            ffStrbufSetS(&os->prettyName, "HarmonyOS");
-        }
     }
 }
 

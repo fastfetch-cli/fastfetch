@@ -1,4 +1,5 @@
 #include "packages.h"
+#include "common/debug.h"
 #include "common/io.h"
 #include "common/mallocHelper.h"
 #include "common/parsing.h"
@@ -7,7 +8,11 @@
 #include "common/strutil.h"
 #include "detection/os/os.h"
 
-#include <fnmatch.h>
+#if !FF_HAVE_GLOB
+    #include <fnmatch.h>
+#else
+    #include <glob.h>
+#endif
 
 static uint32_t getNumElements(FFstrbuf* baseDir, const char* dirname, bool isdir) {
     uint32_t baseDirLength = baseDir->length;
@@ -270,6 +275,14 @@ static uint32_t getRpmFromLibrpm(void) {
     int count = ffrpmdbGetIteratorCount(mi);
 
     ffrpmdbFreeIterator(mi);
+
+    // Exclude the virtual `gpg-pubkey` packages
+    mi = ffrpmtsInitIterator(ts, RPMDBI_NAME, "gpg-pubkey", 0);
+    if (mi != nullptr) {
+        count -= ffrpmdbGetIteratorCount(mi);
+        ffrpmdbFreeIterator(mi);
+    }
+
     ffrpmtsFree(ts);
 
     return count > 0 ? (uint32_t) count : 0;
@@ -488,10 +501,15 @@ typedef struct PacmanConfig {
 static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigned depth);
 
 static int comparePacmanPaths(const void* left, const void* right) {
+#if !FF_HAVE_GLOB
     return ffStrbufComp(left, right);
+#else
+    return strcmp(*(const char* const*) left, *(const char* const*) right);
+#endif
 }
 
 static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned depth) {
+#if !FF_HAVE_GLOB
     FF_STRBUF_AUTO_DESTROY path = ffStrbufCreateF("%s%s", *value == '/' ? config->baseDir : "", value);
     const char* slash = strrchr(value, '/');
     const char* pattern = slash ? slash + 1 : value;
@@ -499,7 +517,6 @@ static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned 
         return readPacmanConfig(config, path.chars, depth);
     }
 
-    // glob64 requires glibc 2.27, newer than our Linux release targets.
     ffStrbufSubstrBefore(&path, path.length - (uint32_t) strlen(pattern));
     FF_AUTO_CLOSE_DIR DIR* dir = opendir(path.length ? path.chars : ".");
     if (!dir) {
@@ -524,6 +541,40 @@ static bool readPacmanInclude(PacmanConfig* config, const char* value, unsigned 
         ffStrbufDestroy(match);
     }
     return keepReading;
+#else
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    if (*value == '/') {
+        for (const char* ch = config->baseDir; *ch; ++ch) {
+            if (ffStrContainsC("*?[\\", *ch)) {
+                ffStrbufAppendC(&path, '\\');
+            }
+            ffStrbufAppendC(&path, *ch);
+        }
+    }
+    ffStrbufAppendS(&path, value);
+
+    glob_t matches = {};
+    int status = glob(path.chars, GLOB_NOSORT, nullptr, &matches);
+    if (status != 0) {
+        if (status != GLOB_NOMATCH) {
+            FF_DEBUG("glob(\"%s\") failed: %d", path.chars, status);
+        }
+        globfree(&matches);
+        return true;
+    }
+    if (matches.gl_pathc > 1) {
+        qsort(matches.gl_pathv, matches.gl_pathc, sizeof(*matches.gl_pathv), comparePacmanPaths);
+    }
+    bool keepReading = true;
+    for (size_t i = 0; i < matches.gl_pathc; ++i) {
+        if (!readPacmanConfig(config, matches.gl_pathv[i], depth)) {
+            keepReading = false;
+            break;
+        }
+    }
+    globfree(&matches);
+    return keepReading;
+#endif
 }
 
 // Includes inherit the current section and may change it for subsequent lines.
@@ -586,7 +637,7 @@ static bool readPacmanConfig(PacmanConfig* config, const char* filename, unsigne
     return true;
 }
 
-uint32_t ffPackagesGetPacman(FFstrbuf* baseDir) {
+static uint32_t getPacman(FFstrbuf* baseDir) {
     FF_STRBUF_AUTO_DESTROY dbPath = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY rootDir = ffStrbufCreate();
     FF_STRBUF_AUTO_DESTROY filename = ffStrbufCreateF("%s/etc/pacman.conf", baseDir->chars);
@@ -661,7 +712,7 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->nixSystem += ffPackagesGetNix(baseDir, "/run/current-system");
     }
     if (FF_PACKAGES_IS_ENABLED(options, PACMAN)) {
-        packageCounts->pacman += ffPackagesGetPacman(baseDir);
+        packageCounts->pacman += getPacman(baseDir);
     }
     if (FF_PACKAGES_IS_ENABLED(options, LPKGBUILD)) {
         packageCounts->lpkgbuild += getNumElements(baseDir, "/opt/Loc-OS-LPKG/lpkgbuild/remove", false);
@@ -673,14 +724,18 @@ static void getPackageCounts(FFstrbuf* baseDir, FFPackagesResult* packageCounts,
         packageCounts->porg += getNumElements(baseDir, "/var/log/porg", false);
     }
     if (FF_PACKAGES_IS_ENABLED(options, RPM)) {
-        // `Sigmd5` is the only table that doesn't contain the virtual `gpg-pubkey` package
-        packageCounts->rpm += getSQLite3Int(baseDir, "/var/lib/rpm/rpmdb.sqlite", "SELECT count(*) FROM Sigmd5", "rpm");
+        // Exclude the virtual `gpg-pubkey` packages. The `Sigmd5` table doesn't contain them either, but lacks packages in RPM v6 format
+        packageCounts->rpm += getSQLite3Int(baseDir, "/var/lib/rpm/rpmdb.sqlite", "SELECT count(*) FROM Name WHERE key != 'gpg-pubkey'", "rpm");
     }
     if (FF_PACKAGES_IS_ENABLED(options, RUM)) {
-        packageCounts->rum += getSQLite3Int(baseDir, "/var/lib/rakuos/rum-rpmdb/rpmdb.sqlite", "SELECT count(*) FROM Sigmd5", "rum");
+        packageCounts->rum += getSQLite3Int(baseDir, "/var/lib/rakuos/rum-rpmdb/rpmdb.sqlite", "SELECT count(*) FROM Name WHERE key != 'gpg-pubkey'", "rum");
     }
     if (FF_PACKAGES_IS_ENABLED(options, SNAP)) {
         packageCounts->snap += getSnap(baseDir);
+    }
+    if (FF_PACKAGES_IS_ENABLED(options, TCE)) {
+        // tce-status -i lists the startup scripts and marker files for loaded extensions.
+        packageCounts->tce += getNumElements(baseDir, "/usr/local/tce.installed", false);
     }
     if (FF_PACKAGES_IS_ENABLED(options, XBPS)) {
         packageCounts->xbps += getXBPS(baseDir, "/var/db/xbps");
@@ -808,24 +863,7 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
 
     ffStrbufSet(&baseDir, &instance.state.platform.homeDir);
     if (FF_PACKAGES_IS_ENABLED(options, NIX)) {
-        // Count packages from $HOME/.nix-profile
-        result->nixUser += ffPackagesGetNix(&baseDir, ".nix-profile");
-
-        // Check in $XDG_STATE_HOME/nix/profile
-        FF_STRBUF_AUTO_DESTROY stateHome = ffStrbufCreate();
-        const char* stateHomeEnv = getenv("XDG_STATE_HOME");
-        if (ffStrSet(stateHomeEnv)) {
-            ffStrbufSetS(&stateHome, stateHomeEnv);
-            ffStrbufEnsureEndsWithC(&stateHome, '/');
-        } else {
-            ffStrbufSet(&stateHome, &instance.state.platform.homeDir);
-            ffStrbufAppendS(&stateHome, ".local/state/");
-        }
-        result->nixUser += ffPackagesGetNix(&stateHome, "nix/profile");
-
-        // Check in /etc/profiles/per-user/$USER
-        FF_STRBUF_AUTO_DESTROY userPkgsDir = ffStrbufCreateStatic("/etc/profiles/per-user/");
-        result->nixUser += ffPackagesGetNix(&userPkgsDir, instance.state.platform.userName.chars);
+        result->nixUser += ffPackagesGetNixUser();
     }
 
     if (FF_PACKAGES_IS_ENABLED(options, GUIX)) {

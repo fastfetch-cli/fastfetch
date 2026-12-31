@@ -39,6 +39,13 @@ int main(void) {
         VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024 * 1024, "1.00 PiB");
         VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024 * 1024 * 1024, "1.00 EiB");
 
+        // A value just below the next prefix that rounds up to it moves to that prefix, instead of
+        // showing up as `1024.00 KiB`
+        VERIFY_SIZE(1024ULL * 1024 - 1, "1.00 MiB");               // 1023.999 KiB
+        VERIFY_SIZE(1024ULL * 1024 - 6, "1023.99 KiB");            // still below the rounding precision
+        VERIFY_SIZE(1024ULL * 1024 * 1024 - 1, "1.00 GiB");        // 1023.999 MiB
+        VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024 - 1, "1.00 TiB"); // 1023.999 GiB
+
         // The largest 64 bit value is 16 EiB; `ZiB` and `YiB` are listed but can never be reached
         // through an IEC conversion of a `uint64_t`.
         VERIFY_SIZE(UINT64_MAX, "16.00 EiB");
@@ -58,6 +65,8 @@ int main(void) {
         VERIFY_SIZE(1000000000000000ULL, "1.00 PB");
         VERIFY_SIZE(1000000000000000000ULL, "1.00 EB");
         VERIFY_SIZE(UINT64_MAX, "18.45 EB");
+        VERIFY_SIZE(999999, "1.00 MB"); // 999.999 kB
+        VERIFY_SIZE(999994, "999.99 kB");
     }
 
     // JEDEC: 1024 based, but with the `KB` style suffixes. The suffix list stops at `TB`, so the
@@ -71,6 +80,7 @@ int main(void) {
         VERIFY_SIZE(1024ULL * 1024 * 1024, "1.00 GB");
         VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024, "1.00 TB");
         VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024 * 1024, "1024.00 TB"); // no `PB` in JEDEC
+        VERIFY_SIZE(1024ULL * 1024 * 1024 * 1024 * 1024 - 1, "1024.00 TB"); // nothing to move up to
         VERIFY_SIZE(UINT64_MAX, "16777216.00 TB");
     }
 
@@ -82,6 +92,8 @@ int main(void) {
         options->sizeNdigits = 0;
         VERIFY_SIZE(1024, "1 KiB");
         VERIFY_SIZE(1536, "2 KiB"); // rounded, not truncated
+        VERIFY_SIZE(1024ULL * 1024 - 512, "1 MiB"); // 1023.5 KiB rounds up to the next prefix
+        VERIFY_SIZE(1024ULL * 1024 - 513, "1023 KiB");
         VERIFY_SIZE(512, "512 B");
         VERIFY_SIZE(1023, "1023 B");
 
@@ -105,6 +117,7 @@ int main(void) {
         options->sizeMaxPrefix = 1;
         VERIFY_SIZE(1024, "1.00 KiB");
         VERIFY_SIZE(1024ULL * 1024, "1024.00 KiB");
+        VERIFY_SIZE(1024ULL * 1024 - 1, "1024.00 KiB"); // not allowed to move up to `MiB`
         VERIFY_SIZE(1024ULL * 1024 * 1024, "1048576.00 KiB");
 
         options->sizeMaxPrefix = 8;

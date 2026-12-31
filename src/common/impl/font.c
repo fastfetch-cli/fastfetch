@@ -85,25 +85,54 @@ void ffFontInitQt(FFfont* font, const char* data) {
     }
     data++;
 
-    // Style
-    data = strrchr(data, ',');
-    if (!data) {
-        goto exit;
+    // If the size is set in pixels, Qt writes -1 as the point size, and the pixel size is in the next field
+    if (ffStrbufEqualS(&font->size, "-1")) {
+        ffStrbufClear(&font->size);
+        if (ffCharIsDigit(*data)) {
+            ffStrbufAppendSUntilC(&font->size, data, ',');
+            ffStrbufAppendS(&font->size, "px");
+        }
     }
-    data++;
-    if (isalpha((unsigned char) *data)) {
-        do {
-            FFstrbuf* style = FF_LIST_ADD(FFstrbuf, font->styles);
-            ffStrbufInit(style);
-            data = ffStrbufAppendSUntilC(style, data, ' ');
-            if (data) {
-                data++;
-            }
-        } while (data);
+
+    // Style
+    // The style name is field 10 in Qt 5 and field 16 in Qt 6. All fields before it are numbers.
+    // It isn't always the last field: Qt 6.11+ appends font features and variable axes, e.g. ",Bold,1,zero=1,0"
+    for (uint32_t field = 2; field < 16; ++field) {
+        data = strchr(data, ',');
+        if (!data) {
+            goto exit;
+        }
+        data++;
+
+        if (isalpha((unsigned char) *data)) {
+            FF_STRBUF_AUTO_DESTROY styleName = ffStrbufCreate();
+            ffStrbufAppendSUntilC(&styleName, data, ',');
+
+            const char* word = styleName.chars;
+            do {
+                FFstrbuf* style = FF_LIST_ADD(FFstrbuf, font->styles);
+                ffStrbufInit(style);
+                word = ffStrbufAppendSUntilC(style, word, ' ');
+                if (word) {
+                    word++;
+                }
+            } while (word);
+            break;
+        }
     }
 
 exit:
     fontInitPretty(font);
+}
+
+static bool fontPangoAtEnd(const char* data) {
+    // Only trailing @variations and #features are outside the family, styles and size.
+    data += strspn(data, " \t");
+    while (*data == '@' || *data == '#') {
+        data += strcspn(data, " \t`\\");
+        data += strspn(data, " \t");
+    }
+    return *data == '\0' || *data == '`' || *data == '\\';
 }
 
 static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* alternativeBuffer) {
@@ -122,11 +151,9 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
         return;
     }
 
-    if (**data == '\0' || **data == '`' || **data == '\\') {
+    if (fontPangoAtEnd(*data)) {
+        // Keep the "px" suffix: "Sans 12px" is a size in pixels, "Sans 12" is in points
         ffStrbufAppendNS(&font->size, wordLength, wordStart);
-        if (ffStrbufEndsWithS(&font->size, "px")) {
-            ffStrbufSubstrBefore(&font->size, font->size.length - 2);
-        }
 
         double dummy;
         if (sscanf(font->size.chars, "%lf", &dummy) == 1) {
@@ -183,7 +210,7 @@ static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* altern
 void ffFontInitPango(FFfont* font, const char* data) {
     ffFontInit(font);
 
-    while (*data != '\0' && *data != '`' && *data != '\\') {
+    while (!fontPangoAtEnd(data)) {
         fontPangoParseWord(&data, font, nullptr);
     }
 

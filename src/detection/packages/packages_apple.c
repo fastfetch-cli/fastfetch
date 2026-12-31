@@ -58,7 +58,6 @@ void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) 
         ffStrbufSetS(&baseDir, FASTFETCH_TARGET_DIR_ROOT);
         result->nixDefault += ffPackagesGetNix(&baseDir, "/nix/var/nix/profiles/default");
         result->nixSystem += ffPackagesGetNix(&baseDir, "/run/current-system");
-        ffStrbufSet(&baseDir, &instance.state.platform.homeDir);
-        result->nixUser = ffPackagesGetNix(&baseDir, "/.nix-profile");
+        result->nixUser += ffPackagesGetNixUser();
     }
 }

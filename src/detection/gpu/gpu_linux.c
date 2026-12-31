@@ -3,8 +3,41 @@
 #include "common/io.h"
 #include "common/properties.h"
 #include "common/strutil.h"
+#include "common/linux/macsmc.h"
 
 #include <inttypes.h>
+
+// Scans <pciDir>/hwmon/hwmon*/<fileName> and returns the first plausible temperature in °C.
+// All hwmon directories are tried, so a suspended or broken chip does not mask a valid one.
+static double detectGpuTempFromHwmon(const FFstrbuf* pciDir, uint32_t pciDirLen, const char* fileName, FFstrbuf* buffer) {
+    FF_STRBUF_AUTO_DESTROY hwmonDir = ffStrbufCreateA(128);
+    ffStrbufSetNS(&hwmonDir, pciDirLen, pciDir->chars);
+    ffStrbufAppendS(&hwmonDir, "/hwmon/");
+    const uint32_t hwmonBaseLen = hwmonDir.length;
+
+    FF_AUTO_CLOSE_DIR DIR* dirp = opendir(hwmonDir.chars);
+    if (!dirp) {
+        FF_DEBUG("opendir(%s) failed: %s", hwmonDir.chars, strerror(errno));
+        return FF_GPU_TEMP_UNSET;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dirp)) != nullptr) {
+        if (entry->d_name[0] == '.') {
+            continue;
+        }
+        ffStrbufSubstrBefore(&hwmonDir, hwmonBaseLen);
+        ffStrbufAppendS(&hwmonDir, entry->d_name);
+        ffStrbufAppendC(&hwmonDir, '/');
+        ffStrbufAppendS(&hwmonDir, fileName);
+        uint64_t value;
+        if (ffReadFileBuffer(hwmonDir.chars, buffer) && (value = ffStrbufToUInt(buffer, 0)) > 0 && value <= 200000) {
+            return (double) value / 1000.0;
+        }
+    }
+
+    return FF_GPU_TEMP_UNSET;
+}
 
 static bool detectDriverFromSysfs(FFstrbuf* result, FFstrbuf* pciDir, FFstrbuf* buffer, [[maybe_unused]] const char* drmKey) {
     uint32_t pciDirLength = pciDir->length;
@@ -87,7 +120,7 @@ static const char* drmDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult
 #endif
 
 static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
-    // https://www.kernel.org/doc/html/v5.10/gpu/amdgpu.html#mem-info-vis-vram-total
+    // https://www.kernel.org/doc/html/v5.10/gpu/amdgpu.html#mem-info-vram-total
     const uint32_t pciDirLen = pciDir->length;
 
     ffStrbufAppendS(pciDir, "/hwmon/");
@@ -114,9 +147,10 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
     const uint32_t hwmonLen = pciDir->length;
     uint64_t value = 0;
     if (options->temp) {
-        ffStrbufAppendS(pciDir, "temp1_input"); // The on die GPU temperature in millidegrees Celsius
-        if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
-            gpu->temperature = (double) value / 1000;
+        // The on die GPU temperature in millidegrees Celsius
+        double temp = detectGpuTempFromHwmon(pciDir, pciDirLen, "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
     }
 
@@ -131,8 +165,9 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
         }
 
         if (options->driverSpecific) {
+            // Not `mem_info_vis_vram_*`: the CPU only sees 256 MiB of the VRAM without Resizable BAR
             ffStrbufSubstrBefore(pciDir, pciDirLen);
-            ffStrbufAppendS(pciDir, "/mem_info_vis_vram_total");
+            ffStrbufAppendS(pciDir, "/mem_info_vram_total");
             if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
                 if (gpu->type == FF_GPU_TYPE_DISCRETE) {
                     gpu->dedicated.total = value;
@@ -140,8 +175,8 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
                     gpu->shared.total = value;
                 }
 
-                ffStrbufSubstrBefore(pciDir, pciDir->length - (uint32_t) strlen("/mem_info_vis_vram_total"));
-                ffStrbufAppendS(pciDir, "/mem_info_vis_vram_used");
+                ffStrbufSubstrBefore(pciDir, pciDirLen);
+                ffStrbufAppendS(pciDir, "/mem_info_vram_used");
                 if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
                     if (gpu->type == FF_GPU_TYPE_DISCRETE) {
                         gpu->dedicated.used = value;
@@ -153,8 +188,11 @@ static void pciDetectAmdSpecific(const FFGPUOptions* options, FFGPUResult* gpu, 
 
             ffStrbufSubstrBefore(pciDir, pciDirLen);
             ffStrbufAppendS(pciDir, "/gpu_busy_percent");
-            if (ffReadFileBuffer(pciDir->chars, buffer) && (value = ffStrbufToUInt(buffer, 0))) {
-                gpu->coreUsage = (double) value;
+            if (ffReadFileBuffer(pciDir->chars, buffer)) {
+                uint64_t busy = ffStrbufToUInt(buffer, UINT64_MAX);
+                if (busy <= 100) {
+                    gpu->coreUsage = (double) busy;
+                }
             }
         }
     }
@@ -185,30 +223,11 @@ static void pciDetectIntelSpecific(const FFGPUOptions* options, FFGPUResult* gpu
     ffStrbufSubstrBefore(pciDir, pciDirLen);
 
     if (options->temp) {
-        ffStrbufAppendS(pciDir, "/hwmon/");
-        FF_AUTO_CLOSE_DIR DIR* dirp = opendir(pciDir->chars);
-        if (dirp) {
-            struct dirent* entry;
-            while ((entry = readdir(dirp)) != nullptr) {
-                if (entry->d_name[0] == '.') {
-                    continue;
-                }
-
-                ffStrbufSubstrBefore(pciDir, pciDirLen + strlen("/hwmon/"));
-                ffStrbufAppendS(pciDir, entry->d_name);
-                // https://github.com/Syllo/nvtop/blob/73291884d926445e499d6b9b71cb7a9bdbc7c393/src/extract_gpuinfo_intel.c#L279-L281
-                ffStrbufAppendS(pciDir, isXE ? "/temp2_input" : "/temp1_input");
-
-                if (ffReadFileBuffer(pciDir->chars, buffer)) {
-                    uint64_t value = ffStrbufToUInt(buffer, 0);
-                    if (value > 0) {
-                        gpu->temperature = (double) value / 1000;
-                        break;
-                    }
-                }
-            }
+        // https://github.com/Syllo/nvtop/blob/73291884d926445e499d6b9b71cb7a9bdbc7c393/src/extract_gpuinfo_intel.c#L279-L281
+        double temp = detectGpuTempFromHwmon(pciDir, pciDirLen, isXE ? "temp2_input" : "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
-        ffStrbufSubstrBefore(pciDir, pciDirLen);
     }
 }
 
@@ -234,27 +253,10 @@ static const char* drmDetectIntelSpecific(FFGPUResult* gpu, const char* drmKey, 
 
 static const char* pciDetectTempGeneral(const FFGPUOptions* options, FFGPUResult* gpu, FFstrbuf* pciDir, FFstrbuf* buffer) {
     if (options->temp) {
-        const uint32_t pciDirLen = pciDir->length;
-        ffStrbufAppendS(pciDir, "/hwmon/");
-        FF_AUTO_CLOSE_DIR DIR* dirp = opendir(pciDir->chars);
-        if (dirp) {
-            struct dirent* entry;
-            while ((entry = readdir(dirp))) {
-                if (entry->d_name[0] == '.') {
-                    continue;
-                }
-                ffStrbufAppendS(pciDir, entry->d_name);
-                ffStrbufAppendS(pciDir, "/temp1_input");
-                if (ffReadFileBuffer(pciDir->chars, buffer)) {
-                    uint64_t value = ffStrbufToUInt(buffer, 0);
-                    if (value > 0) {
-                        gpu->temperature = (double) value / 1000.0;
-                    }
-                }
-                break;
-            }
+        double temp = detectGpuTempFromHwmon(pciDir, pciDir->length, "temp1_input", buffer);
+        if (temp != FF_GPU_TEMP_UNSET) {
+            gpu->temperature = temp;
         }
-        ffStrbufSubstrBefore(pciDir, pciDirLen);
     }
     return nullptr;
 }
@@ -596,9 +598,30 @@ static const char* detectPci(const FFGPUOptions* options, FFlist* gpus, FFstrbuf
 
     return nullptr;
 }
+
+[[maybe_unused]] static const char* drmDetectAuroraSpecific(FFGPUResult* gpu, const char* name, [[maybe_unused]] FFstrbuf* buffer, [[maybe_unused]] const char* drmKey) {
+    if (sscanf(name, "agx-t%lu", &gpu->deviceId) == 1) {
+        const char* chipName = ffCPUAppleCodeToName((uint32_t) gpu->deviceId);
+        if (chipName) {
+            ffStrbufSetStatic(&gpu->name, chipName);
+        }
+    }
+    ffStrbufSetStatic(&gpu->vendor, FF_GPU_VENDOR_NAME_APPLE);
+
+    #ifdef FF_GPU_HAS_DRM
+    ffStrbufSetS(buffer, "/dev/dri/");
+    ffStrbufAppendS(buffer, drmKey);
+    FF_AUTO_CLOSE_FD int fd = open(buffer->chars, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        return ffDrmDetectAurora(gpu, fd);
+    }
+    #endif
+
+    return nullptr;
+}
 #endif
 
-static const char* detectOf(FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, const char* drmKey) {
+static const char* detectOf([[maybe_unused]] const FFGPUOptions* options, FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, const char* drmKey) {
     char compatible[256]; // vendor,model-name
     if (sscanf(buffer->chars + strlen("of:"), "NgpuT%*[^C]C%255[^C]", compatible) != 1) {
         FF_DEBUG("Failed to parse of modalias or not a GPU device");
@@ -630,8 +653,13 @@ static const char* detectOf(FFlist* gpus, FFstrbuf* buffer, FFstrbuf* drmDir, co
     detectDriverFromSysfs(&gpu->driver, drmDir, buffer, drmKey);
 
 #ifdef __aarch64__
-    if (ffStrbufEqualS(&gpu->driver, "asahi")) {
+    // "aurora" uses the Asahi-compatible UAPI, while "drm_aurora" is a separate driver with its own UAPI (aurora_drm.h)
+    if (ffStrbufEqualS(&gpu->driver, "asahi") || ffStrbufEqualS(&gpu->driver, "aurora")) {
         drmDetectAsahiSpecific(gpu, name, buffer, drmKey);
+        gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
+    } else if (ffStrbufEqualS(&gpu->driver, "drm_aurora")) {
+        drmDetectAuroraSpecific(gpu, name, buffer, drmKey);
+        gpu->temperature = ffMacsmcDetectTemperature("/sys/class/hwmon", true);
     }
 #endif
 
@@ -684,7 +712,7 @@ static const char* drmDetectGPUs(const FFGPUOptions* options, FFlist* gpus) {
         if (ffStrbufStartsWithS(&buffer, "pci:")) {
             detectPci(options, gpus, &buffer, &drmDir, entry->d_name);
         } else if (ffStrbufStartsWithS(&buffer, "of:")) { // Open Firmware
-            detectOf(gpus, &buffer, &drmDir, entry->d_name);
+            detectOf(options, gpus, &buffer, &drmDir, entry->d_name);
         }
 
         ffStrbufSubstrBefore(&drmDir, drmDirLength);

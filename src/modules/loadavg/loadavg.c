@@ -7,7 +7,7 @@
 #include "modules/loadavg/loadavg.h"
 
 bool ffPrintLoadavg(FFLoadavgOptions* options) {
-    double result[3] = { 0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0 };
+    double result[3] = { 0.0, 0.0, 0.0 };
 
     const char* error = ffDetectLoadavg(result);
     if (error) {
@@ -128,7 +128,7 @@ void ffGenerateLoadavgJsonConfig(FFLoadavgOptions* options, yyjson_mut_doc* doc,
 }
 
 bool ffGenerateLoadavgJsonResult([[maybe_unused]] FFLoadavgOptions* options, yyjson_mut_doc* doc, yyjson_mut_val* module) {
-    double result[3] = { 0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0 };
+    double result[3] = { 0.0, 0.0, 0.0 };
 
     const char* error = ffDetectLoadavg(result);
     if (error) {
@@ -179,8 +179,8 @@ FFModuleBaseInfo ffLoadavgModuleInfo = {
         .tr = "Sistem Yükü",
         .uk = "Середнє навантаження",
         .vi = "Tải trung bình",
-        .zh_CN = "系统负载",
-        .zh_TW = "系統負載",
+        .zh_CN = "平均负载",
+        .zh_TW = "平均負載",
     },
     .initOptions = (void*) ffInitLoadavgOptions,
     .destroyOptions = (void*) ffDestroyLoadavgOptions,

@@ -1,7 +1,12 @@
 #include "packages.h"
+#include "common/arrutil.h"
 #include "common/io.h"
 #include "common/processing.h"
 #include "common/strutil.h"
+
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static bool isValidNixPkg(FFstrbuf* pkg) {
     if (!ffPathExists(pkg->chars, FF_PATHTYPE_DIRECTORY)) {
@@ -151,4 +156,50 @@ uint32_t ffPackagesGetNix(FFstrbuf* baseDir, const char* dirname) {
     uint32_t num_elements = getNixPackagesImpl(baseDir->chars);
     ffStrbufSubstrBefore(baseDir, baseDirLength);
     return num_elements;
+}
+
+uint32_t ffPackagesGetNixUser(void) {
+    // Count packages from $HOME/.nix-profile
+    FF_STRBUF_AUTO_DESTROY homeProfile = ffStrbufCreateCopy(&instance.state.platform.homeDir);
+    ffStrbufAppendS(&homeProfile, ".nix-profile");
+
+    // Check in $XDG_STATE_HOME/nix/profile
+    FF_STRBUF_AUTO_DESTROY stateProfile = ffStrbufCreate();
+    const char* stateHomeEnv = getenv("XDG_STATE_HOME");
+    if (ffStrSet(stateHomeEnv)) {
+        ffStrbufSetS(&stateProfile, stateHomeEnv);
+        ffStrbufEnsureEndsWithC(&stateProfile, '/');
+    } else {
+        ffStrbufSet(&stateProfile, &instance.state.platform.homeDir);
+        ffStrbufAppendS(&stateProfile, ".local/state/");
+    }
+    ffStrbufAppendS(&stateProfile, "nix/profile");
+
+    // Check in /etc/profiles/per-user/$USER
+    FF_STRBUF_AUTO_DESTROY perUserProfile = ffStrbufCreateS("/etc/profiles/per-user/");
+    ffStrbufAppend(&perUserProfile, &instance.state.platform.userName);
+
+    // ~/.nix-profile may be a symlink to the XDG profile, or to the default profile if the user is root; don't count it twice
+    const FFstrbuf* profiles[] = { &homeProfile, &stateProfile, &perUserProfile };
+    char resolved[1 + sizeof(profiles) / sizeof(profiles[0])][PATH_MAX];
+    uint32_t resolvedCount = realpath("/nix/var/nix/profiles/default", resolved[0]) ? 1 : 0; // Counted as `nixDefault`
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < ARRAY_SIZE(profiles); i++) {
+        if (!realpath(profiles[i]->chars, resolved[resolvedCount])) {
+            continue;
+        }
+
+        bool counted = false;
+        for (uint32_t j = 0; j < resolvedCount; j++) {
+            if (strcmp(resolved[resolvedCount], resolved[j]) == 0) {
+                counted = true;
+                break;
+            }
+        }
+        if (!counted) {
+            count += getNixPackagesImpl(resolved[resolvedCount]);
+            ++resolvedCount;
+        }
+    }
+    return count;
 }

@@ -33,13 +33,36 @@ static uint32_t countDpkgPackages(const char* statusPath) {
 }
 
 void ffDetectPackagesImpl(FFPackagesResult* result, FFPackagesOptions* options) {
-    // Jailbreaks install everything with dpkg. A rootful jailbreak keeps its database in
-    // /Library/dpkg; a rootless one keeps it under /var/jb, which a build for that layout has
-    // as TARGET_DIR_ROOT but a build for the rootful one does not.
-    if (FF_PACKAGES_IS_ENABLED(options, DPKG)) {
-        result->dpkg = countDpkgPackages(FASTFETCH_TARGET_DIR_ROOT "/Library/dpkg/status");
-        if (result->dpkg == 0) {
-            result->dpkg = countDpkgPackages("/var/jb/Library/dpkg/status");
+    if (!FF_PACKAGES_IS_ENABLED(options, DPKG)) {
+        return;
+    }
+
+    // The bootstrap prefix is derived by FFPlatform (rootless /var/jb, RootHide randomized jbroot,
+    // or rootful /). Probe both Procursus (var/lib/dpkg) and legacy (Library/dpkg) locations.
+    FF_STRBUF_AUTO_DESTROY varLibPath = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY libraryPath = ffStrbufCreate();
+    if (instance.state.platform.bootstrapRoot.length > 0) {
+        ffStrbufSet(&varLibPath, &instance.state.platform.bootstrapRoot);
+        ffStrbufSet(&libraryPath, &instance.state.platform.bootstrapRoot);
+        ffStrbufAppendS(&varLibPath, "var/lib/dpkg/status");
+        ffStrbufAppendS(&libraryPath, "Library/dpkg/status");
+    }
+
+    const char* candidates[] = {
+        varLibPath.chars,
+        libraryPath.chars,
+        "/var/jb/var/lib/dpkg/status",
+        "/var/jb/Library/dpkg/status",
+        "/var/lib/dpkg/status",
+        "/Library/dpkg/status",
+    };
+    for (uint32_t i = 0; i < ARRAY_SIZE(candidates); ++i) {
+        if (!*candidates[i]) {
+            continue;
+        }
+        result->dpkg = countDpkgPackages(candidates[i]);
+        if (result->dpkg > 0) {
+            break;
         }
     }
 }
