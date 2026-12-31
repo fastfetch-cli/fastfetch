@@ -139,7 +139,7 @@ static void detectQtCt(char qver, FFQtResult* result) {
         // See QVariant notes on https://doc.qt.io/qt-5/qsettings.html and
         // https://github.com/fastfetch-cli/fastfetch/issues/1053#issuecomment-2197254769
         // Thankfully, newer versions use the more common font encoding.
-        ffStrbufSetNS(&font, 5, file);
+        ffStrbufSetNS(&result->font, 5, file);
     } else if (qver == '5') {
         // #1864
         const char* p = font.chars;
