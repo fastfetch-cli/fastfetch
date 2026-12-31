@@ -16,8 +16,8 @@ Features:
     * Added `awww`, `hyprpaper` and `swaybg` wallpaper detection on Linux. (#2929, Linux)
     * Added multi-monitor detection on POSIX (XFCE4 and KDE Plasma only), Windows and macOS.
     * Added localized wallpaper name detection on macOS for built-in aerial wallpapers (macOS)
-* HarmonyOS support improvements
-    * Added HarmonyOS (OHOS) platform support with NDK-based OS, Host, Board, BIOS and Display detection.
+* HarmonyOS (OHOS) basic support (untested on actual devices)
+    * Added HarmonyOS platform support with NDK-based OS, Host, Board, BIOS and Display detection.
     * Added Battery, Wifi, Camera and Sound detection via NDK APIs.
     * Added Keyboard, Mouse, Gamepad and Cursor detection via input NDK APIs.
     * Added Harmonybrew package counting.

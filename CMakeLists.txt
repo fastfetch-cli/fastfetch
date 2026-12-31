@@ -868,78 +868,70 @@ elseif(ANDROID)
     )
 elseif(OHOS)
     list(APPEND LIBFASTFETCH_SRC
-        src/common/impl/dbus.c
         src/common/impl/io_unix.c
         src/common/impl/netif_linux.c
         src/common/impl/networking_linux.c
         src/common/impl/processing_linux.c
         src/common/impl/FFPlatform_unix.c
         src/common/impl/binary_linux.c
-        src/common/impl/kmod_linux.c
-        src/common/linux/macsmc.c
+        src/common/impl/kmod_nosupport.c
         src/detection/battery/battery_ohos.c
         src/detection/bios/bios_ohos.c
         src/detection/board/board_ohos.c
-        src/detection/bootmgr/bootmgr_linux.c
-        src/detection/brightness/brightness_linux.c
-        src/detection/btrfs/btrfs_linux.c
-        src/detection/chassis/chassis_linux.c
-        src/detection/codec/codec_linux.c
+        src/detection/bootmgr/bootmgr_nosupport.c
+        src/detection/brightness/brightness_nosupport.c
+        src/detection/btrfs/btrfs_nosupport.c
+        src/detection/chassis/chassis_nosupport.c
+        src/detection/codec/codec_nosupport.c
         src/detection/cpu/cpu_linux.c
         src/detection/cpucache/cpucache_linux.c
         src/detection/cpuusage/cpuusage_linux.c
         src/detection/cursor/cursor_ohos.c
-        src/detection/bluetooth/bluetooth_linux.c
-        src/detection/bluetoothradio/bluetoothradio_linux.c
+        src/detection/bluetooth/bluetooth_nosupport.c
+        src/detection/bluetoothradio/bluetoothradio_nosupport.c
         src/detection/disk/disk_linux.c
         src/detection/dns/dns_linux.c
         src/detection/physicaldisk/physicaldisk_linux.c
-        src/detection/physicalmemory/physicalmemory_linux.c
-        src/detection/physicalmemory/physicalmemory_shared.c
+        src/detection/physicalmemory/physicalmemory_nosupport.c
         src/detection/diskio/diskio_linux.c
         src/detection/displayserver/displayserver_ohos.c
-        src/detection/font/font_linux.c
-        src/detection/gpu/gpu_linux.c
-        src/detection/gpu/gpu_drm.c
-        src/detection/gpu/gpu_pci.c
-        src/detection/gpu/gpu_windows.c
-        src/detection/gtk_qt/gtk.c
+        src/detection/font/font_nosupport.c
+        src/detection/gpu/gpu_android.c
         src/detection/host/host_ohos.c
-        src/detection/icons/icons_linux.c
+        src/detection/icons/icons_nosupport.c
         src/detection/initsystem/initsystem_linux.c
         src/detection/input/input_ohos.c
         src/detection/libc/libc_linux.c
-        src/detection/lm/lm_linux.c
+        src/detection/lm/lm_nosupport.c
         src/detection/loadavg/loadavg_linux.c
         src/detection/locale/locale_linux.c
         src/detection/localip/localip_linux.c
         src/detection/gamepad/gamepad_ohos.c
-        src/detection/media/media_linux.c
+        src/detection/media/media_nosupport.c
         src/detection/memory/memory_linux.c
         src/detection/netio/netio_linux.c
         src/detection/opengl/opengl_linux.c
         src/detection/os/os_ohos.c
         src/detection/packages/packages_ohos.c
-        src/detection/poweradapter/poweradapter_linux.c
-        src/detection/powerprofile/powerprofile_linux.c
+        src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
         src/detection/processes/processes_linux.c
-        src/detection/gtk_qt/qt.c
         src/detection/sound/sound_ohos.c
         src/detection/swap/swap_linux.c
-        src/detection/terminalfont/terminalfont_linux.c
+        src/detection/terminalfont/terminalfont_nosupport.c
         src/detection/terminalshell/terminalshell_linux.c
         src/detection/terminalsize/terminalsize_linux.c
-        src/detection/theme/theme_linux.c
+        src/detection/theme/theme_nosupport.c
         src/detection/top/top_linux.c
-        src/detection/tpm/tpm_linux.c
-        src/detection/npu/npu_linux.c
+        src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
         src/detection/uptime/uptime_linux.c
         src/detection/users/users_linux.c
-        src/detection/wallpaper/wallpaper_linux.c
+        src/detection/wallpaper/wallpaper_nosupport.c
         src/detection/wifi/wifi_ohos.c
-        src/detection/wm/wm_linux.c
-        src/detection/de/de_linux.c
-        src/detection/wmtheme/wmtheme_linux.c
+        src/detection/wm/wm_nosupport.c
+        src/detection/de/de_nosupport.c
+        src/detection/wmtheme/wmtheme_nosupport.c
         src/detection/camera/camera_ohos.c
     )
 elseif(FreeBSD)
@@ -1765,7 +1757,7 @@ if(ENABLE_TRACER)
 endif()
 
 # Proprietary GPU driver APIs
-if(LINUX OR OHOS OR FreeBSD OR WIN32)
+if(LINUX OR FreeBSD OR WIN32)
     list(APPEND LIBFASTFETCH_SRC src/detection/gpu/gpu_nvidia.c)
     list(APPEND LIBFASTFETCH_SRC src/detection/gpu/gpu_mthreads.c)
 endif()
