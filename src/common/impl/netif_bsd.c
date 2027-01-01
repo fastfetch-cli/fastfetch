@@ -74,6 +74,9 @@ struct rt_msghdr {
 #elif __sun
     // https://github.com/illumos/illumos-gate/blob/95b8c88950fa7b19af46bc63230137cf96b0bff7/usr/src/cmd/cmd-inet/usr.sbin/route.c#L339
     #define FF_NETIF_ROUTE_ALIGN sizeof(long)
+#elif _AIX
+    // RT_ROUNDUP() in <net/route.h>
+    #define FF_NETIF_ROUTE_ALIGN sizeof(int)
 #else
     #error unknown platform
 #endif
@@ -255,10 +258,116 @@ static bool getDefaultRoute(int family, int seq, FFNetifDefaultRouteResult* resu
     }
 }
 
+#ifdef _AIX
+    #include "common/mallocHelper.h"
+    #include <sys/kinfo.h>
+
+int getkerninfo(int op, char* where, int* size, int32long64_t arg);
+
+// Opening a routing socket needs root on AIX, dumping the routing table doesn't
+static bool getDefaultRouteByDump(int family, FFNetifDefaultRouteResult* result) {
+    // The plain dump only contains the IPv4 routes
+    const int op = KINFO_RT_DUMP_AF(family);
+    int size = getkerninfo(op, nullptr, nullptr, 0);
+    if (size <= 0) {
+        return false;
+    }
+
+    FF_AUTO_FREE char* buf = nullptr;
+    for (int attempt = 0;; ++attempt) {
+        char* newBuf = (char*) realloc(buf, (size_t) size);
+        if (!newBuf) {
+            return false;
+        }
+        buf = newBuf;
+        int needed = getkerninfo(op, buf, &size, 0);
+        if (needed < 0) {
+            return false;
+        }
+        // The table grew since its size was queried
+        if (needed <= size || attempt > 0) {
+            break;
+        }
+        size = needed;
+    }
+
+    const size_t addrOffset = family == AF_INET ? offsetof(struct sockaddr_in, sin_addr) : offsetof(struct sockaddr_in6, sin6_addr);
+    const size_t addrSize = family == AF_INET ? sizeof(struct in_addr) : sizeof(struct in6_addr);
+    static const uint8_t zero[sizeof(struct in6_addr)];
+
+    const char* end = buf + size;
+    for (const char* p = buf; p + sizeof(struct rt_msghdr) <= end;) {
+        struct rt_msghdr rtm;
+        memcpy(&rtm, p, sizeof(rtm));
+        if (rtm.rtm_msglen < sizeof(rtm) || p + rtm.rtm_msglen > end) {
+            break;
+        }
+
+        const uint8_t* addrs[RTAX_MAX] = {};
+        const uint8_t* sa = (const uint8_t*) p + sizeof(rtm);
+        p += rtm.rtm_msglen;
+        for (int i = 0; i < RTAX_MAX && sa + 2 <= (const uint8_t*) p; i++) {
+            if (rtm.rtm_addrs & (1 << i)) {
+                if (sa + sa[0] > (const uint8_t*) p) {
+                    break;
+                }
+                addrs[i] = sa;
+                sa += ROUNDUP(sa[0]);
+            }
+        }
+
+        if ((rtm.rtm_flags & (RTF_UP | RTF_GATEWAY | RTF_HOST | RTF_REJECT)) != (RTF_UP | RTF_GATEWAY)) {
+            continue;
+        }
+
+        // sa_len and sa_family are the first two bytes. The netmask of the default route is empty or all zeros
+        const uint8_t* dst = addrs[RTAX_DST];
+        if (!dst || dst[1] != family || dst[0] < addrOffset + addrSize || memcmp(dst + addrOffset, zero, addrSize) != 0) {
+            continue;
+        }
+        const uint8_t* netmask = addrs[RTAX_NETMASK];
+        if (netmask && netmask[0] > addrOffset) {
+            size_t maskSize = netmask[0] - addrOffset;
+            if (memcmp(netmask + addrOffset, zero, maskSize < addrSize ? maskSize : addrSize) != 0) {
+                continue;
+            }
+        }
+
+        if (!if_indextoname(rtm.rtm_index, result->ifName)) {
+            continue;
+        }
+        result->ifIndex = rtm.rtm_index;
+
+        const uint8_t* ifa = addrs[RTAX_IFA];
+        if (family == AF_INET && ifa && ifa[1] == AF_INET && ifa[0] >= addrOffset + addrSize) {
+            memcpy(&result->preferredSourceAddrV4, ifa + addrOffset, addrSize);
+        }
+
+        return true;
+    }
+
+    return false;
+}
+#endif
+
 bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
+#ifdef _AIX
+    if (!getDefaultRoute(AF_INET, 1, result, true)) {
+        return getDefaultRouteByDump(AF_INET, result);
+    }
+    return true;
+#else
     return getDefaultRoute(AF_INET, 1, result, true);
+#endif
 }
 
 bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
+#ifdef _AIX
+    if (!getDefaultRoute(AF_INET6, 2, result, false)) {
+        return getDefaultRouteByDump(AF_INET6, result);
+    }
+    return true;
+#else
     return getDefaultRoute(AF_INET6, 2, result, false);
+#endif
 }

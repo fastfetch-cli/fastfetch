@@ -1,6 +1,7 @@
 #include "common/FFstrbuf.h"
 #include "common/mallocHelper.h"
 #include "common/strutil.h"
+#include "common/vasprintf.h"
 #include "common/debug.h"
 
 #include <ctype.h>

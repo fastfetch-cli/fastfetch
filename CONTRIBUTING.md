@@ -394,6 +394,7 @@ The module layer is discovered by glob (see [Build-time module discovery](#modul
 |---|---|---|
 | `if(LINUX)` | `CMakeLists.txt:522` | Linux |
 | `elseif(ANDROID)` | `CMakeLists.txt:608` | Android (Termux) |
+| `elseif(OHOS)` | `CMakeLists.txt:871` | HarmonyOS (OHOS) |
 | `elseif(FreeBSD)` | `CMakeLists.txt:691` | FreeBSD, MidnightBSD, DragonFly |
 | `elseif(NetBSD)` | `CMakeLists.txt:788` | NetBSD |
 | `elseif(OpenBSD)` | `CMakeLists.txt:872` | OpenBSD |
@@ -403,8 +404,9 @@ The module layer is discovered by glob (see [Build-time module discovery](#modul
 | `elseif(SunOS)` | `CMakeLists.txt:1121` | Solaris / illumos |
 | `elseif(Haiku)` | `CMakeLists.txt:1204` | Haiku |
 | `elseif(GNU)` | `CMakeLists.txt:1282` | GNU/Hurd |
+| `elseif(AIX)` | `CMakeLists.txt:1743` | AIX |
 
-Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all eleven platforms still link:
+Add the platform implementation to every block whose platform it supports, and `foo_nosupport.c` to every remaining block, so that all thirteen platforms still link:
 
 ```cmake
 elseif(FreeBSD)
@@ -417,7 +419,7 @@ elseif(FreeBSD)
 Points to note:
 
 - Exactly one block is compiled per build, so a file omitted from a block does not exist for that platform, and the link fails with an undefined reference to `ffDetectFoo()` — **on that platform only**. A missing entry therefore builds fine locally and fails in CI; this is why every block must be covered.
-- A platform may reuse another platform's implementation instead of a stub. `src/common/impl/networking_linux.c`, for example, is listed in nine of the ten blocks (all but `WIN32`). Check where the closest sibling module points before adding a new file.
+- A platform may reuse another platform's implementation instead of a stub. `src/common/impl/networking_linux.c`, for example, is listed in twelve of the thirteen blocks (all but `WIN32`). Check where the closest sibling module points before adding a new file.
 - `DragonFly` is handled by the inner `if(DragonFly)` sub-block inside the FreeBSD block (`CMakeLists.txt:773`); add the variant there, as `processes`, `top` and `wifi` do.
 - `tvOS` is likewise handled by the inner `if(tvOS)` sub-block inside the iOS block. The iOS block is chosen by asking the SDK (`TARGET_OS_IPHONE`), not by `CMAKE_SYSTEM_NAME`, because jailbreak toolchains leave the latter at `Darwin`. The tvOS SDK ships no IOKit at all, and both SDKs leave out headers the macOS one has (`libproc.h`, `net/route.h`, `net/if_media.h`); a shared `_apple` file only works there if it does without them.
 - New helpers under `src/common/impl/` follow the same rule: they are not globbed, and each block that needs one must list it.
@@ -530,6 +532,7 @@ The `detection/` layer picks its implementation by **filename suffix**; the choi
 | `_haiku.c` / `.cpp` | Haiku |
 | `_android.c` | Android (Termux) |
 | `_gnu.c` | GNU/Hurd |
+| `_aix.c` | AIX |
 | `_nosupport.c` | Empty fallback |
 
 Current distribution of platform files in `detection/`:
@@ -540,7 +543,7 @@ Current distribution of platform files in `detection/`:
 | `_windows` | 47 | `_haiku` | 13 |
 | `_apple` | 46 | `_android` | 12 |
 | `_nosupport` | 45 | `_gnu` | 3 |
-| `_bsd` | 29 | | |
+| `_bsd` | 29 | `_aix` | 19 |
 | `_sunos` | 19 | | |
 | `_nbsd` | 17 | | |
 
