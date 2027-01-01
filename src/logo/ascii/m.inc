@@ -353,6 +353,16 @@ static const FFlogo M[] = {
         .colorTitle = FF_COLOR_FG_DEFAULT,
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_MODOS
+    // modOS
+    {
+        .names = { "modOS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_MODOS,
+        .colors = {
+            FF_COLOR_FG_DEFAULT,
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_MOS
     // MOS
     {
