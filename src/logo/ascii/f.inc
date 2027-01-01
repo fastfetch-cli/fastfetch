@@ -231,6 +231,52 @@ static const FFlogo F[] = {
         .colorTitle = FF_COLOR_FG_DEFAULT,
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_FRAMEWORK
+    // Framework
+    {
+        .names = { "Framework" },
+        .lines = FASTFETCH_DATATEXT_LOGO_FRAMEWORK,
+        .colors = {
+            FF_COLOR_FG_DEFAULT,
+        },
+        .colorKeys = FF_COLOR_FG_DEFAULT,
+        .colorTitle = FF_COLOR_FG_DEFAULT,
+    },
+    #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_FRAMEWORK_GRADIENT
+    // FrameworkGradient
+    {
+        .names = { "Framework_gradient" },
+        .type = FF_LOGO_LINE_TYPE_ALTER_BIT,
+        .lines = FASTFETCH_DATATEXT_LOGO_FRAMEWORK_GRADIENT,
+        .colors = {
+            FF_COLOR_FG_256 "202",
+            FF_COLOR_FG_256 "166",
+            FF_COLOR_FG_256 "208",
+            FF_COLOR_FG_256 "215",
+            FF_COLOR_FG_256 "223",
+        },
+        .colorKeys = FF_COLOR_FG_DEFAULT,
+        .colorTitle = FF_COLOR_FG_256 "202",
+    },
+    #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_FRAMEWORK_BRAILLE
+    // FrameworkBraille
+    {
+        .names = { "Framework_braille" },
+        .type = FF_LOGO_LINE_TYPE_ALTER_BIT,
+        .lines = FASTFETCH_DATATEXT_LOGO_FRAMEWORK_BRAILLE,
+        .colors = {
+            FF_COLOR_FG_256 "202",
+            FF_COLOR_FG_DEFAULT,
+            FF_COLOR_FG_256 "166",
+            FF_COLOR_FG_256 "208",
+            FF_COLOR_FG_256 "215",
+        },
+        .colorKeys = FF_COLOR_FG_DEFAULT,
+        .colorTitle = FF_COLOR_FG_256 "202",
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_FREEBSD
     // FreeBSD
     {
