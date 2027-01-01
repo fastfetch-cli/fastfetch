@@ -3,6 +3,7 @@
 #include "common/mallocHelper.h"
 
 #include <errno.h>
+#include <mach/mach_time.h>
 #include <string.h>
 #include <sys/sysctl.h>
 #if __has_include(<libproc.h>)
@@ -33,6 +34,13 @@ const char* ffTopGetProcessSnapshot(FFlist* snapshots, FFTopTypes showTypes) {
 
     uint32_t count = (uint32_t) npids;
 
+    // `pti_total_user` and `pti_total_system` are in Mach absolute time units, which are nanoseconds
+    // on Intel but 125/3 ns on Apple silicon
+    mach_timebase_info_data_t timebase;
+    if (mach_timebase_info(&timebase) != KERN_SUCCESS || timebase.denom == 0) {
+        timebase.numer = timebase.denom = 1;
+    }
+
     for (uint32_t i = 0; i < count; ++i) {
         pid_t pid = pids[i];
 
@@ -51,7 +59,7 @@ const char* ffTopGetProcessSnapshot(FFlist* snapshots, FFTopTypes showTypes) {
             ffStrbufInitS(&item->name, proc.pbsd.pbi_comm);
         }
         item->pid = (uint32_t) pid;
-        item->cpuTime = (proc.ptinfo.pti_total_user + proc.ptinfo.pti_total_system) / 1000000u; // ns -> ms
+        item->cpuTime = (proc.ptinfo.pti_total_user + proc.ptinfo.pti_total_system) * timebase.numer / timebase.denom / 1000000u; // ns -> ms
         item->memBytes = proc.ptinfo.pti_resident_size;
         item->startTime = proc.pbsd.pbi_start_tvsec * 1000u + proc.pbsd.pbi_start_tvusec / 1000u; // convert to ms
         item->threads = (uint32_t) proc.ptinfo.pti_threadnum;
