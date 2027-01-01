@@ -61,6 +61,19 @@ int main(void) {
     VERIFY_PANGO("Arial Black,Noto Sans,Hack Bold 11", "11", "Arial Black, Noto Sans, Hack (11pt, Bold)");
     VERIFY_PANGO("Bold 12", "12", "default (12pt, Bold)");
 
+    // Only whole words after the family are styles
+    VERIFY_PANGO("HeavyData Nerd Font 12", "12", "HeavyData Nerd Font (12pt)");
+    VERIFY_PANGO("Black Ops One 12", "12", "Black Ops One (12pt)");
+    VERIFY_PANGO("Black Ops One Bold 12", "12", "Black Ops One (12pt, Bold)");
+    VERIFY_PANGO("Ultra Italic 12", "12", "Ultra (12pt, Italic)");
+    VERIFY_PANGO("Noto Sans Semi-Bold 12", "12", "Noto Sans (12pt, SemiBold)");
+    VERIFY_PANGO("Noto Sans semibold Extra-Condensed 12", "12", "Noto Sans (12pt, semibold, ExtraCondensed)");
+    VERIFY_PANGO("Noto Sans Italic Small-Caps Bold 12", "12", "Noto Sans (12pt, Italic, SmallCaps, Bold)");
+
+    // A last word that only starts like a number isn't a size
+    VERIFY_PANGO("NanumGothicCoding", "", "NanumGothicCoding");
+    VERIFY_PANGO("0xProto", "", "0xProto");
+
     // Pango variations and features follow the optional size.
     VERIFY_PANGO("Cantarell Italic Light 15 @wght=200 #tnum=1", "15", "Cantarell (15pt, Italic, Light)");
     VERIFY_PANGO("Noto Sans 13.5px @wght=500,wdth=90", "13.5px", "Noto Sans (13.5px)");
