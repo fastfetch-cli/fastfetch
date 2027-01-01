@@ -36,7 +36,21 @@ jobs:
             -DOHOS_ARCH="${{ inputs.abi }}"
 
       - name: build project
-        run: cmake --build build-ohos --target package --verbose -j4
+        run: cmake --build build-ohos --verbose -j4
+
+      # HarmonyOS PC requires signed ELF executables. Sign before CPack and emulator tests.
+      - name: self-sign executables
+        working-directory: build-ohos
+        run: |
+          signer="$(dirname "$OHOS_SDK_NATIVE")/toolchains/lib/binary-sign-tool"
+          for exe in fastfetch flashfetch; do
+            "$signer" sign -inFile "$exe" -outFile "$exe" -selfSign 1
+            readelf -SW "$exe" | grep -F '.codesign'
+          done
+
+      - name: package signed executables
+        working-directory: build-ohos
+        run: cpack --verbose
 
       - name: print ELF information
         run: |
