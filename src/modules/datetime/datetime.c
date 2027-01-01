@@ -9,31 +9,32 @@
 #pragma GCC diagnostic ignored "-Wformat" // warning: unknown conversion type character 'F' in format
 
 typedef struct FFDateTimeResult {
+    // Localized names need up to 48 bytes in UTF-8, e.g. November in Tibetan
     // Examples for 21.02.2022 - 15:18:37
-    uint16_t year;                                       // 2022
-    uint8_t yearShort;                                   // 22
-    uint8_t month;                                       // 2
-    char monthPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];    // 02
-    char monthName[FASTFETCH_STRBUF_DEFAULT_ALLOC];      // February
-    char monthNameShort[FASTFETCH_STRBUF_DEFAULT_ALLOC]; // Feb
-    uint8_t week;                                        // 8
-    char weekday[FASTFETCH_STRBUF_DEFAULT_ALLOC];        // Monday
-    char weekdayShort[FASTFETCH_STRBUF_DEFAULT_ALLOC];   // Mon
-    uint16_t dayInYear;                                  // 52
-    uint8_t dayInMonth;                                  // 21
-    uint8_t dayInWeek;                                   // 1
-    char dayPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];      // 01
-    uint8_t hour;                                        // 15
-    char hourPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];     // 15
-    uint8_t hour12;                                      // 3
-    char hour12Pretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];   // 03
-    uint8_t minute;                                      // 18
-    char minutePretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];   // 18
-    uint8_t second;                                      // 37
-    char secondPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];   // 37
+    uint16_t year;                                     // 2022
+    uint8_t yearShort;                                 // 22
+    uint8_t month;                                     // 2
+    char monthPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];  // 02
+    char monthName[64];                                // February
+    char monthNameShort[64];                           // Feb
+    uint8_t week;                                      // 8
+    char weekday[64];                                  // Monday
+    char weekdayShort[64];                             // Mon
+    uint16_t dayInYear;                                // 52
+    uint8_t dayInMonth;                                // 21
+    uint8_t dayInWeek;                                 // 1
+    char dayPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];    // 01
+    uint8_t hour;                                      // 15
+    char hourPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC];   // 15
+    uint8_t hour12;                                    // 3
+    char hour12Pretty[FASTFETCH_STRBUF_DEFAULT_ALLOC]; // 03
+    uint8_t minute;                                    // 18
+    char minutePretty[FASTFETCH_STRBUF_DEFAULT_ALLOC]; // 18
+    uint8_t second;                                    // 37
+    char secondPretty[FASTFETCH_STRBUF_DEFAULT_ALLOC]; // 37
     char offsetFromUtc[FASTFETCH_STRBUF_DEFAULT_ALLOC];
     char timezoneName[FASTFETCH_STRBUF_DEFAULT_ALLOC];
-    char amPm[FASTFETCH_STRBUF_DEFAULT_ALLOC];
+    char amPm[64];
 } FFDateTimeResult;
 
 static void printDateTimeFormat(struct tm* tm, const FFModuleArgs* moduleArgs) {
