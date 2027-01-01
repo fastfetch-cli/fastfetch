@@ -71,6 +71,17 @@ static const FFlogo N[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_NICOOS
+    // NicoOS
+    {
+        .names = { "NicoOS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_NICOOS,
+        .colors = {
+            FF_COLOR_FG_RED,
+            FF_COLOR_FG_DEFAULT,
+        },
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_NITRUX
     // Nitrux
     {

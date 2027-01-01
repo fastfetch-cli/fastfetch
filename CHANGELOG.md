@@ -118,6 +118,7 @@ Bugfixes:
 * Fixed terminal font detection for Muxy Beta on macOS. (TerminalFont, macOS)
 
 Logos:
+* Added a built-in logo for NicoOS. (#2794, Logo)
 * Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)
