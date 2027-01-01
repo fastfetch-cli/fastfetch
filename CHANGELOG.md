@@ -3,6 +3,7 @@
 Bugfixes:
 * Fixed Pango font families that end with a comma being split into family and styles, e.g. `Times New Roman, 12` shown as `Times New (12pt, Roman)`. (Font / TerminalFont, Linux)
 * Fixed the `Medium` and `Heavy` styles of Pango fonts being shown as part of the family name. (Font / TerminalFont, Linux)
+* Fixed literal dollar signs and subsequent characters being removed from ASCII logos in pipe mode. (Logo)
 
 # 2.74.0
 

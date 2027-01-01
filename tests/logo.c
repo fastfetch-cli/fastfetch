@@ -64,6 +64,8 @@ int main(void) {
     VERIFY(instance.state.logoHeight == 0 && instance.state.logoWidth == 3);
     ffLogoPrintChars("a$1b$$c", true);
     VERIFY(instance.state.logoWidth == 4);
+    ffLogoPrintChars("A$XB", true);
+    VERIFY(instance.state.logoWidth == 4);
 
     puts("\033[32mAll tests passed!" FASTFETCH_TEXT_MODIFIER_RESET);
     return 0;
