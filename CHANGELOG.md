@@ -124,6 +124,7 @@ Bugfixes:
 * Fixed terminal font detection for Muxy Beta on macOS. (TerminalFont, macOS)
 
 Logos:
+* Added LankeOS (#1850)
 * Added Fedora Aurora
 * Added Zinnia (#2472)
 * Updated the Oreon OS logo (#2632)

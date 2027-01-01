@@ -28,6 +28,21 @@ static const FFlogo L[] = {
         .colorTitle = FF_COLOR_FG_BLUE,
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_LANKEOS
+    // LankeOS
+    {
+        .names = { "Lanke" },
+        .lines = FASTFETCH_DATATEXT_LOGO_LANKEOS,
+        .colors = {
+            FF_COLOR_FG_BLUE,
+            FF_COLOR_FG_WHITE,
+            FF_COLOR_FG_LIGHT_BLUE,
+            FF_COLOR_FG_YELLOW,
+        },
+        .colorKeys = FF_COLOR_FG_BLUE,
+        .colorTitle = FF_COLOR_FG_DEFAULT,
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_LAXEROS
     // Laxeros
     {
