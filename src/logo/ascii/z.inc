@@ -4,6 +4,18 @@
 
 static const FFlogo Z[] = {
     #ifdef FASTFETCH_DATATEXT_LOGO_ZINNIA
+    #ifdef FASTFETCH_DATATEXT_LOGO_ZIMAOS
+    // ZimaOS
+    {
+        .names = { "zimaos" },
+        .lines = FASTFETCH_DATATEXT_LOGO_ZIMAOS,
+        .colors = {
+            FF_COLOR_FG_WHITE,
+        },
+        .colorKeys = FF_COLOR_FG_LIGHT_BLACK,
+        .colorTitle = FF_COLOR_FG_WHITE,
+    },
+    #endif
     // Zinnia
     {
         .names = { "Zinnia" },
