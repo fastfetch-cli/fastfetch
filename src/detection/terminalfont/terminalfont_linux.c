@@ -197,8 +197,27 @@ static void detectDeepinTerminal(FFTerminalFontResult* terminalFont) {
 
 static void detectFootTerminal(FFTerminalFontResult* terminalFont) {
     FF_STRBUF_AUTO_DESTROY font = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
+    FF_STRBUF_AUTO_DESTROY config = ffStrbufCreate();
 
-    if (!ffParsePropFileConfig("foot/foot.ini", "font =", &font) || !ffStrSet(font.chars)) {
+    if (ffSearchUserConfigFile(&instance.state.platform.configDirs, "foot/foot.ini", &path) && ffAppendFileBuffer(path.chars, &config)) {
+        FF_STRBUF_AUTO_DESTROY value = ffStrbufCreate();
+        bool isMain = true; // Options before the first section belong to `[main]`
+        char* line = nullptr;
+        size_t len = 0;
+        while (ffStrbufGetline(&line, &len, &config)) {
+            const char* start = line + strspn(line, " \t");
+            if (*start == '[') {
+                // `[csd]` has a `font` option too, which is for the title bar
+                isMain = ffStrStartsWith(start, "[main]");
+            } else if (isMain && ffParsePropLine(start, "font =", &value)) {
+                ffStrbufSet(&font, &value);
+                ffStrbufClear(&value);
+            }
+        }
+    }
+
+    if (font.length == 0) {
         ffFontInitValues(&terminalFont->font, "monospace", "8");
         return;
     }
