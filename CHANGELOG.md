@@ -1,6 +1,7 @@
 # Unreleased
 
 Bugfixes:
+* Fixed JSON enum options, `display.fraction.ndigits`, and `display.freq.ndigits` silently accepting integers outside the 32-bit range by cutting them to `int`, e.g. `4294967296` treated as `0`. (General)
 * Fixed Pango font families that end with a comma being split into family and styles, e.g. `Times New Roman, 12` shown as `Times New (12pt, Roman)`. (Font / TerminalFont, Linux)
 * Fixed the `Medium` and `Heavy` styles of Pango fonts being shown as part of the family name. (Font / TerminalFont, Linux)
 

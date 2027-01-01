@@ -96,7 +96,11 @@ bool ffJsonConfigParseInt32(yyjson_val* val, int32_t* result) {
 
 const char* ffJsonConfigParseEnum(yyjson_val* val, int* result, FFKeyValuePair pairs[]) {
     if (yyjson_is_int(val)) {
-        int intVal = yyjson_get_int(val);
+        int32_t intVal;
+        if (!ffJsonConfigParseInt32(val, &intVal)) {
+            FF_DEBUG("The enum value is out of 32-bit integer range");
+            return "Invalid enum integer";
+        }
 
         for (const FFKeyValuePair* pPair = pairs; pPair->key; ++pPair) {
             if (intVal == pPair->value) {
@@ -105,7 +109,7 @@ const char* ffJsonConfigParseEnum(yyjson_val* val, int* result, FFKeyValuePair p
             }
         }
 
-        FF_DEBUG("The enum value %d is not one of the accepted integers", intVal);
+        FF_DEBUG("The enum value %" PRId32 " is not one of the accepted integers", intVal);
         return "Invalid enum integer";
     } else if (yyjson_is_str(val)) {
         const char* strVal = yyjson_get_str(val);

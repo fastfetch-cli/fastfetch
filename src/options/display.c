@@ -536,8 +536,8 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
                         if (!yyjson_is_int(ndigits)) {
                             return "display.fraction.ndigits must be an integer";
                         }
-                        int64_t val = yyjson_get_int(ndigits);
-                        if (val < -1 || val > 9) {
+                        int32_t val;
+                        if (!ffJsonConfigParseInt32(ndigits, &val) || val < -1 || val > 9) {
                             return "display.fraction.ndigits must be between -1 and 9";
                         }
                         options->fractionNdigits = (int8_t) val;
@@ -632,8 +632,8 @@ const char* ffOptionsParseDisplayJsonConfig(FFOptionsDisplay* options, yyjson_va
                     if (!yyjson_is_int(ndigits)) {
                         return "display.freq.ndigits must be an integer";
                     }
-                    int64_t val = yyjson_get_int(ndigits);
-                    if (val < -1 || val > 9) {
+                    int32_t val;
+                    if (!ffJsonConfigParseInt32(ndigits, &val) || val < -1 || val > 9) {
                         return "display.freq.ndigits must be between -1 and 9";
                     }
                     options->freqNdigits = (int8_t) val;

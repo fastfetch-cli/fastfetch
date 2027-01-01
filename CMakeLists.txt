@@ -2913,6 +2913,8 @@ if (BUILD_TESTS)
     target_link_libraries(fastfetch-test-edid
         PRIVATE libfastfetch
     )
+    add_executable(fastfetch-test-jsonconfig tests/jsonconfig.c)
+    target_link_libraries(fastfetch-test-jsonconfig PRIVATE libfastfetch)
     if (NOT WIN32)
         add_executable(fastfetch-test-path tests/path.c)
         target_link_libraries(fastfetch-test-path PRIVATE libfastfetch)
@@ -2947,6 +2949,7 @@ if (BUILD_TESTS)
     add_test(NAME test-edid COMMAND fastfetch-test-edid)
     # A regression in the EDID parser can turn the scan into an infinite loop.
     set_tests_properties(test-edid PROPERTIES TIMEOUT 30)
+    add_test(NAME test-jsonconfig COMMAND fastfetch-test-jsonconfig)
     if (NOT WIN32)
         add_test(NAME test-path COMMAND fastfetch-test-path)
     endif()
