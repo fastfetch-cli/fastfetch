@@ -1,6 +1,7 @@
 #include "fastfetch.h"
 #include "common/FFlist.h"
 #include "common/FFstrbuf.h"
+#include "common/arrutil.h"
 #include "common/strutil.h"
 #include "common/font.h"
 
@@ -135,78 +136,114 @@ static bool fontPangoAtEnd(const char* data) {
     return *data == '\0' || *data == '`' || *data == '\\';
 }
 
-static void fontPangoParseWord(const char** data, FFfont* font, FFstrbuf* alternativeBuffer) {
-    while (**data == ' ' || **data == '\t' || **data == ',') {
-        ++(*data);
-    }
+// The words that Pango looks for, see `find_field_any` in pango/fonts.c. The hyphens are optional
+static const char* const pangoStyleWords[] = {
+    "Normal",
+    // Style
+    "Roman",
+    "Oblique",
+    "Italic",
+    // Variant
+    "Small-Caps",
+    "All-Small-Caps",
+    "Petite-Caps",
+    "All-Petite-Caps",
+    "Unicase",
+    "Title-Caps",
+    // Weight
+    "Thin",
+    "Ultra-Light",
+    "Extra-Light",
+    "Light",
+    "Semi-Light",
+    "Demi-Light",
+    "Book",
+    "Regular",
+    "Medium",
+    "Semi-Bold",
+    "Demi-Bold",
+    "Bold",
+    "Ultra-Bold",
+    "Extra-Bold",
+    "Heavy",
+    "Black",
+    "Ultra-Heavy",
+    "Extra-Heavy",
+    "Ultra-Black",
+    "Extra-Black",
+    // Stretch
+    "Ultra-Condensed",
+    "Extra-Condensed",
+    "Condensed",
+    "Semi-Condensed",
+    "Semi-Expanded",
+    "Expanded",
+    "Extra-Expanded",
+    "Ultra-Expanded",
+    // Gravity
+    "Not-Rotated",
+    "South",
+    "Upside-Down",
+    "North",
+    "Rotated-Left",
+    "East",
+    "Rotated-Right",
+    "West",
+    // Color
+    "With-Color",
+    "Without-Color",
+};
 
-    const char* wordStart = *data;
-
-    while (**data != ' ' && **data != '\t' && **data != ',' && **data != '\0' && **data != '`' && **data != '\\') {
-        ++(*data);
-    }
-
-    uint32_t wordLength = (uint32_t) (*data - wordStart);
-    if (wordLength == 0) {
-        return;
-    }
-
-    if (fontPangoAtEnd(*data)) {
-        // Keep the "px" suffix: "Sans 12px" is a size in pixels, "Sans 12" is in points
-        ffStrbufAppendNS(&font->size, wordLength, wordStart);
-
-        double dummy;
-        if (sscanf(font->size.chars, "%lf", &dummy) == 1) {
-            return;
+static bool fontPangoIsStyle(const char* word, uint32_t length) {
+    for (uint32_t i = 0; i < ARRAY_SIZE(pangoStyleWords); ++i) {
+        const char* style = pangoStyleWords[i];
+        uint32_t matched = 0;
+        for (; *style != '\0'; ++style) {
+            if (matched < length && tolower((unsigned char) word[matched]) == tolower((unsigned char) *style)) {
+                ++matched;
+            } else if (*style != '-') {
+                break;
+            }
         }
-
-        ffStrbufClear(&font->size);
-    }
-
-    if (
-        ffStrStartsWithIgnCase(wordStart, "Ultra") ||
-        ffStrStartsWithIgnCase(wordStart, "Extra") ||
-        ffStrStartsWithIgnCase(wordStart, "Semi") ||
-        ffStrStartsWithIgnCase(wordStart, "Demi") ||
-        ffStrStartsWithIgnCase(wordStart, "Normal") ||
-        ffStrStartsWithIgnCase(wordStart, "Roman") ||
-        ffStrStartsWithIgnCase(wordStart, "Oblique") ||
-        ffStrStartsWithIgnCase(wordStart, "Italic") ||
-        ffStrStartsWithIgnCase(wordStart, "Thin") ||
-        ffStrStartsWithIgnCase(wordStart, "Light") ||
-        ffStrStartsWithIgnCase(wordStart, "Medium") ||
-        ffStrStartsWithIgnCase(wordStart, "Bold") ||
-        ffStrStartsWithIgnCase(wordStart, "Heavy") ||
-        ffStrStartsWithIgnCase(wordStart, "Black") ||
-        ffStrStartsWithIgnCase(wordStart, "Condensed") ||
-        ffStrStartsWithIgnCase(wordStart, "Expanded")) {
-        if (alternativeBuffer == nullptr) {
-            alternativeBuffer = FF_LIST_ADD(FFstrbuf, font->styles);
-            ffStrbufInit(alternativeBuffer);
+        if (*style == '\0' && matched == length) {
+            return true;
         }
+    }
+    return false;
+}
 
-        strbufAppendNSExcludingC(alternativeBuffer, wordLength, wordStart, '-');
+static bool fontPangoIsSize(const char* word, uint32_t length) {
+    // Keep the "px" suffix: "Sans 12px" is a size in pixels, "Sans 12" is in points
+    if (length > 2 && (ffStrStartsWithIgnCase(word + length - 2, "px") || ffStrStartsWithIgnCase(word + length - 2, "pt"))) {
+        length -= 2;
+    }
 
-        if (
-            ffStrStartsWithIgnCase(wordStart, "Ultra ") ||
-            ffStrStartsWithIgnCase(wordStart, "Extra ") ||
-            ffStrStartsWithIgnCase(wordStart, "Semi ") ||
-            ffStrStartsWithIgnCase(wordStart, "Demi ")) {
-            fontPangoParseWord(data, font, alternativeBuffer);
+    bool hasDigit = false;
+    bool hasPoint = false;
+    for (uint32_t i = 0; i < length; ++i) {
+        if (ffCharIsDigit(word[i])) {
+            hasDigit = true;
+        } else if (word[i] == '.' && !hasPoint) {
+            hasPoint = true;
+        } else {
+            return false;
         }
-
-        return;
     }
+    return hasDigit;
+}
 
-    if (alternativeBuffer != nullptr) {
-        strbufAppendNSExcludingC(alternativeBuffer, wordLength, wordStart, '-');
-        return;
+// Finds the last word between `start` and `*end`, moves `*end` to its first character and returns its length
+static uint32_t fontPangoLastWord(const char* start, const char** end) {
+    const char* p = *end;
+    while (p > start && (p[-1] == ' ' || p[-1] == '\t')) {
+        --p;
     }
-
-    if (font->name.length > 0) {
-        ffStrbufAppendC(&font->name, ' ');
+    const char* const wordEnd = p;
+    while (p > start && p[-1] != ' ' && p[-1] != '\t') {
+        --p;
     }
-    ffStrbufAppendNS(&font->name, wordLength, wordStart);
+    *end = p;
+    return (uint32_t) (wordEnd - p);
 }
 
 void ffFontInitPango(FFfont* font, const char* data) {
@@ -227,15 +264,41 @@ void ffFontInitPango(FFfont* font, const char* data) {
             data = p + 1;
         }
     }
-    const uint32_t listLength = font->name.length;
 
-    while (!fontPangoAtEnd(data)) {
-        fontPangoParseWord(&data, font, nullptr);
+    const char* end = data;
+    while (!fontPangoAtEnd(end)) {
+        ++end;
     }
 
-    if (listLength > 0 && font->name.length > listLength) {
-        // The last family of the list isn't terminated by a comma
-        ffStrbufInsertNC(&font->name, listLength, 1, ',');
+    // Like Pango, read the words from the end: an optional size, then styles up to the first other word.
+    // The rest is a family, which can contain the same words, e.g. "Black Ops One Bold 12"
+    const char* word = end;
+    uint32_t length = fontPangoLastWord(data, &word);
+    if (fontPangoIsSize(word, length)) {
+        ffStrbufAppendNS(&font->size, length, word);
+        end = word;
+    }
+
+    const char* stylesStart = end;
+    for (word = end; (length = fontPangoLastWord(data, &word)) > 0 && fontPangoIsStyle(word, length);) {
+        stylesStart = word;
+    }
+
+    FF_STRBUF_AUTO_DESTROY family = ffStrbufCreateNS((uint32_t) (stylesStart - data), data);
+    ffStrbufTrimSpace(&family);
+    if (family.length > 0) {
+        if (font->name.length > 0) {
+            // The last family of the list isn't terminated by a comma
+            ffStrbufAppendS(&font->name, ", ");
+        }
+        ffStrbufAppend(&font->name, &family);
+    }
+
+    for (word = stylesStart; (word += strspn(word, " \t")) < end; word += length) {
+        length = (uint32_t) strcspn(word, " \t`\\");
+        FFstrbuf* style = FF_LIST_ADD(FFstrbuf, font->styles);
+        ffStrbufInit(style);
+        strbufAppendNSExcludingC(style, length, word, '-');
     }
 
     fontInitPretty(font);
