@@ -60,6 +60,11 @@ int proc_pidpath(int pid, void* buffer, uint32_t buffersize);
 #elif defined(__HAIKU__)
     #include <OS.h>
     #include <image.h>
+#elif defined(_AIX)
+    #include "common/path.h"
+    #include <procinfo.h>
+    #include <sys/procfs.h>
+    #include <sys/stat.h>
 #endif
 
 #ifndef environ
@@ -509,6 +514,47 @@ void ffProcessGetInfoLinux(pid_t pid, FFstrbuf* processName, FFstrbuf* exe, cons
         break;
     }
 
+#elif defined(_AIX)
+
+    struct procentry64 proc = { .pi_pid = pid };
+    char args[PATH_MAX];
+    args[0] = '\0';
+    if (getargs(&proc, sizeof(proc), args, sizeof(args) - 1) == 0) {
+        args[sizeof(args) - 1] = '\0';
+        ffStrbufSetS(exe, args[0] == '-' ? args + 1 : args); // Login shells start with a dash
+    }
+
+    if (exePath) {
+        // AIX has no link to the executable. Locate argv[0] and check that it is the file mapped as a.out
+        char filePath[64];
+        snprintf(filePath, sizeof(filePath), "/proc/%d/object/a.out", (int) pid);
+        struct stat exeStat;
+        if (stat(filePath, &exeStat) == 0) {
+            FF_STRBUF_AUTO_DESTROY candidate = ffStrbufCreate();
+            if (exe->length > 0 && exe->chars[0] != '/' && ffStrbufContainC(exe, '/')) {
+                // Relative to the working directory of the process
+                char cwdPath[64];
+                snprintf(cwdPath, sizeof(cwdPath), "/proc/%d/cwd", (int) pid);
+                char cwd[PATH_MAX];
+                ssize_t length = readlink(cwdPath, cwd, sizeof(cwd) - 1);
+                if (length > 0) {
+                    ffStrbufSetNS(&candidate, (uint32_t) length, cwd);
+                    ffStrbufEnsureEndsWithC(&candidate, '/');
+                    ffStrbufAppend(&candidate, exe);
+                }
+            } else if (exe->length > 0 && ffFindExecutableInPath(exe->chars, &candidate) != nullptr) {
+                ffStrbufClear(&candidate);
+            }
+
+            struct stat st;
+            if (candidate.length > 0 && stat(candidate.chars, &st) == 0 && st.st_dev == exeStat.st_dev && st.st_ino == exeStat.st_ino) {
+                ffStrbufSet(exePath, &candidate);
+            } else if (access(filePath, X_OK) == 0) {
+                ffStrbufSetS(exePath, filePath);
+            }
+        }
+    }
+
 #endif
 
     if (exe->length == 0) {
@@ -694,6 +740,33 @@ const char* ffProcessGetBasicInfoLinux(pid_t pid, FFstrbuf* name, pid_t* ppid, i
     }
     if (tty) {
         *tty = (int) proc.pr_ttydev;
+    }
+
+#elif defined(_AIX)
+
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/psinfo", (int) pid);
+    struct psinfo proc;
+    if (ffReadFileData(path, sizeof(proc), &proc) != sizeof(proc)) {
+        FF_DEBUG("ffReadFileData(psinfo) failed");
+        return "ffReadFileData(psinfo) failed";
+    }
+
+    ffStrbufSetNS(name, (uint32_t) strnlen(proc.pr_fname, sizeof(proc.pr_fname)), proc.pr_fname);
+    if (ppid) {
+        *ppid = (pid_t) proc.pr_ppid;
+    }
+    if (tty) {
+        // The minor number is the pts number only when the controlling terminal is a pseudo terminal
+        *tty = -1;
+        if (proc.pr_ttydev != 0 && proc.pr_ttydev != (dev64_t) -1) {
+            char ptsPath[32];
+            snprintf(ptsPath, sizeof(ptsPath), "/dev/pts/%d", (int) minor64(proc.pr_ttydev));
+            struct stat ptsStat;
+            if (stat(ptsPath, &ptsStat) == 0 && (dev64_t) ptsStat.st_rdev == proc.pr_ttydev) {
+                *tty = (int32_t) minor64(proc.pr_ttydev);
+            }
+        }
     }
 
 #elif defined(__OpenBSD__)

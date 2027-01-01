@@ -45,6 +45,8 @@ elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "Haiku")
     set(Haiku TRUE CACHE BOOL "..." FORCE)
 elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "GNU")
     set(GNU TRUE CACHE BOOL "..." FORCE)
+elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "AIX")
+    set(AIX TRUE CACHE BOOL "..." FORCE)
 elseif(APPLE)
     # iOS, iPadOS and tvOS share one SDK layout and are all built from the `iOS` block below. The SDK
     # is asked rather than CMAKE_SYSTEM_NAME: that is only iOS / tvOS when CMake drives the cross build
@@ -138,7 +140,7 @@ cmake_dependent_option(ENABLE_GIO "Enable gio-2.0" ON "LINUX OR FreeBSD OR OpenB
 cmake_dependent_option(ENABLE_DCONF "Enable dconf" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_EET "Enable eet" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
 cmake_dependent_option(ENABLE_DBUS "Enable dbus-1" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR Haiku OR GNU" OFF)
-cmake_dependent_option(ENABLE_SQLITE3 "Enable sqlite3" ON "LINUX OR FreeBSD OR APPLE OR OpenBSD OR NetBSD OR SunOS OR GNU" OFF)
+cmake_dependent_option(ENABLE_SQLITE3 "Enable sqlite3" ON "LINUX OR FreeBSD OR APPLE OR OpenBSD OR NetBSD OR SunOS OR GNU OR AIX" OFF)
 cmake_dependent_option(ENABLE_RPM "Enable rpm" ON "LINUX OR GNU" OFF)
 cmake_dependent_option(ENABLE_EGL "Enable egl" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR OHOS OR WIN32 OR SunOS OR Haiku OR GNU" OFF)
 cmake_dependent_option(ENABLE_GLX "Enable glx" ON "LINUX OR FreeBSD OR OpenBSD OR NetBSD OR ANDROID OR SunOS OR GNU" OFF)
@@ -1738,6 +1740,77 @@ elseif(GNU)
         src/detection/wmtheme/wmtheme_linux.c
         src/detection/camera/camera_nosupport.c
    )
+elseif(AIX)
+    if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+        message(FATAL_ERROR "Only 64-bit builds are supported on AIX (OBJECT_MODE=64, -maix64)")
+    endif()
+    list(APPEND LIBFASTFETCH_SRC
+        src/common/impl/io_unix.c
+        src/common/impl/netif_bsd.c
+        src/common/impl/networking_linux.c
+        src/common/impl/processing_linux.c
+        src/common/impl/FFPlatform_unix.c
+        src/common/impl/binary_linux.c
+        src/common/impl/kmod_nosupport.c
+        src/detection/battery/battery_nosupport.c
+        src/detection/bios/bios_aix.c
+        src/detection/board/board_nosupport.c
+        src/detection/bootmgr/bootmgr_nosupport.c
+        src/detection/brightness/brightness_nosupport.c
+        src/detection/btrfs/btrfs_nosupport.c
+        src/detection/chassis/chassis_nosupport.c
+        src/detection/cpu/cpu_aix.c
+        src/detection/cpucache/cpucache_aix.c
+        src/detection/cpuusage/cpuusage_aix.c
+        src/detection/cursor/cursor_nosupport.c
+        src/detection/bluetooth/bluetooth_nosupport.c
+        src/detection/bluetoothradio/bluetoothradio_nosupport.c
+        src/detection/codec/codec_nosupport.c
+        src/detection/disk/disk_aix.c
+        src/detection/dns/dns_linux.c
+        src/detection/physicaldisk/physicaldisk_aix.c
+        src/detection/physicalmemory/physicalmemory_nosupport.c
+        src/detection/diskio/diskio_aix.c
+        src/detection/displayserver/displayserver_nosupport.c
+        src/detection/font/font_nosupport.c
+        src/detection/gpu/gpu_nosupport.c
+        src/detection/host/host_aix.c
+        src/detection/icons/icons_nosupport.c
+        src/detection/initsystem/initsystem_linux.c
+        src/detection/input/input_nosupport.c
+        src/detection/libc/libc_nosupport.c
+        src/detection/lm/lm_nosupport.c
+        src/detection/loadavg/loadavg_aix.c
+        src/detection/locale/locale_linux.c
+        src/detection/localip/localip_aix.c
+        src/detection/gamepad/gamepad_nosupport.c
+        src/detection/media/media_nosupport.c
+        src/detection/memory/memory_aix.c
+        src/detection/netio/netio_aix.c
+        src/detection/opengl/opengl_nosupport.c
+        src/detection/os/os_aix.c
+        src/detection/packages/packages_aix.c
+        src/detection/poweradapter/poweradapter_nosupport.c
+        src/detection/powerprofile/powerprofile_nosupport.c
+        src/detection/processes/processes_aix.c
+        src/detection/sound/sound_nosupport.c
+        src/detection/swap/swap_aix.c
+        src/detection/terminalfont/terminalfont_linux.c
+        src/detection/terminalshell/terminalshell_linux.c
+        src/detection/terminalsize/terminalsize_linux.c
+        src/detection/theme/theme_nosupport.c
+        src/detection/top/top_aix.c
+        src/detection/tpm/tpm_nosupport.c
+        src/detection/npu/npu_nosupport.c
+        src/detection/uptime/uptime_aix.c
+        src/detection/users/users_aix.c
+        src/detection/wallpaper/wallpaper_nosupport.c
+        src/detection/wifi/wifi_nosupport.c
+        src/detection/wm/wm_nosupport.c
+        src/detection/de/de_nosupport.c
+        src/detection/wmtheme/wmtheme_nosupport.c
+        src/detection/camera/camera_nosupport.c
+    )
 endif()
 
 if(ENABLE_TRACER)
@@ -1784,6 +1857,16 @@ endif()
 check_function_exists(memrchr HAVE_MEMRCHR)
 if(NOT HAVE_MEMRCHR)
     list(APPEND LIBFASTFETCH_SRC src/common/impl/memrchr.c)
+endif()
+if(NOT WIN32) # `strcasestr` is mapped to `StrStrIA` there
+    check_function_exists(strcasestr HAVE_STRCASESTR)
+    if(NOT HAVE_STRCASESTR)
+        list(APPEND LIBFASTFETCH_SRC src/common/impl/strcasestr.c)
+    endif()
+    check_function_exists(vasprintf HAVE_VASPRINTF)
+    if(NOT HAVE_VASPRINTF)
+        list(APPEND LIBFASTFETCH_SRC src/common/impl/vasprintf.c)
+    endif()
 endif()
 if(ENABLE_WCWIDTH)
     list(APPEND LIBFASTFETCH_SRC src/common/impl/wcwidth.c)
@@ -1954,6 +2037,8 @@ elseif(Haiku)
 elseif(GNU)
     # On Hurd PATH_MAX is not defined. Set an arbitrary limit as workaround.
     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE PATH_MAX=4096 O_PATH=O_NORW)
+elseif(AIX)
+    target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE _ALL_SOURCE)
 endif()
 
 if(APPLE)
@@ -2321,6 +2406,12 @@ endif()
 if(NOT HAVE_MEMRCHR)
     target_compile_definitions(libfastfetch PUBLIC FF_HAVE_CUSTOM_MEMRCHR=1)
 endif()
+if(NOT WIN32 AND NOT HAVE_STRCASESTR)
+    target_compile_definitions(libfastfetch PUBLIC FF_HAVE_CUSTOM_STRCASESTR=1)
+endif()
+if(NOT WIN32 AND NOT HAVE_VASPRINTF)
+    target_compile_definitions(libfastfetch PUBLIC FF_HAVE_CUSTOM_VASPRINTF=1)
+endif()
 
 if(LINUX)
     target_link_libraries(libfastfetch
@@ -2467,6 +2558,13 @@ elseif(GNU)
     target_link_libraries(libfastfetch
         PRIVATE "m"
         PRIVATE "ps"
+    )
+elseif(AIX)
+    target_link_libraries(libfastfetch
+        PRIVATE "m"
+        PRIVATE "perfstat"
+        PRIVATE "odm"
+        PRIVATE "cfg"
     )
 elseif(ANDROID)
     target_link_libraries(libfastfetch

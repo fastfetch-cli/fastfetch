@@ -26,6 +26,9 @@
 #elif defined(__HAIKU__)
     #include <image.h>
     #include <OS.h>
+#elif defined(_AIX)
+    #include <procinfo.h>
+    #include <sys/stat.h>
 #endif
 
 static void getExePath(FFPlatform* platform) {
@@ -186,6 +189,25 @@ static void getExePath(FFPlatform* platform) {
         if (info.type == B_APP_IMAGE) {
             exePathLen = strlcpy(exePath, info.name, sizeof(exePath));
             break;
+        }
+    }
+#elif defined(_AIX)
+    // AIX has no link to the executable. Locate argv[0] and check that it is the file mapped as a.out
+    size_t exePathLen = 0;
+    struct procentry64 proc = { .pi_pid = (pid_t) platform->pid };
+    char args[PATH_MAX];
+    args[0] = '\0';
+    char aoutPath[64];
+    snprintf(aoutPath, sizeof(aoutPath), "/proc/%u/object/a.out", (unsigned) platform->pid);
+    struct stat exeStat;
+    if (getargs(&proc, sizeof(proc), args, sizeof(args) - 1) == 0 && args[0] && stat(aoutPath, &exeStat) == 0) {
+        args[sizeof(args) - 1] = '\0';
+        FF_STRBUF_AUTO_DESTROY tmpPath = ffStrbufCreate();
+        struct stat st;
+        if (ffFindExecutableInPath(args, &tmpPath) == nullptr && tmpPath.length < ARRAY_SIZE(exePath) &&
+            stat(tmpPath.chars, &st) == 0 && st.st_dev == exeStat.st_dev && st.st_ino == exeStat.st_ino) {
+            memcpy(exePath, tmpPath.chars, tmpPath.length + 1);
+            exePathLen = tmpPath.length;
         }
     }
 #endif
@@ -378,6 +400,24 @@ static void getSysinfo(FFPlatformSysinfo* info, const struct utsname* uts) {
     // The machine uname() reports on iOS and tvOS is the product identifier (iPad7,3), which the
     // Host module reports already. Every device these builds can run on is arm64.
     ffStrbufSetStatic(&info->architecture, "arm64");
+#endif
+
+#ifdef _AIX
+    // uname() reports the OS version and release separately, and the hardware ID as machine
+    ffStrbufSetF(&info->release, "%s.%s", uts->version, uts->release);
+    ffStrbufSetStatic(&info->architecture, "powerpc");
+
+    // The third line of /proc/version is the build level of the running kernel: 2633B_73H
+    char buf[256];
+    ssize_t len = ffReadFileData("/proc/version", sizeof(buf) - 1, buf);
+    if (len > 0) {
+        buf[len] = '\0';
+        const char* line = strchr(buf, '\n');
+        if (line && (line = strchr(line + 1, '\n')) != nullptr) {
+            ffStrbufClear(&info->version);
+            ffStrbufAppendSUntilC(&info->version, line + 1, '\n');
+        }
+    }
 #endif
 
     // _SC_PAGESIZE is one of the sysconf names <unistd.h> requires every implementation to define,

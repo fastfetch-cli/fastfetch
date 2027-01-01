@@ -20,6 +20,8 @@
 // #include <shlwapi.h>
 __stdcall char* StrStrIA(const char* lpFirst, const char* lpSrch);
     #define strcasestr StrStrIA
+#else
+    #include "common/strcasestr.h"
 #endif
 
 #define FASTFETCH_STRBUF_DEFAULT_ALLOC 32

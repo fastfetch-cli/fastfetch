@@ -1,5 +1,10 @@
 # Unreleased
 
+Features:
+* AIX basic support (tested on AIX 7.3 / POWER11 only)
+    * Added AIX platform support with OS, Host, BIOS, Kernel, Uptime, Shell, Terminal, CPU, CPUCache, CPUUsage, Memory, Swap, Disk, PhysicalDisk, DiskIO, LocalIp, NetIO, DNS, Loadavg, Processes, Top, Users and InitSystem detection.
+    * Added RPM package counting for the AIX Toolbox, which requires the sqlite3 headers at build time.
+
 Bugfixes:
 * Fixed Pango font families that end with a comma being split into family and styles, e.g. `Times New Roman, 12` shown as `Times New (12pt, Roman)`. (Font / TerminalFont, Linux)
 * Fixed the `Medium` and `Heavy` styles of Pango fonts being shown as part of the family name. (Font / TerminalFont, Linux)

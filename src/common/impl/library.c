@@ -27,6 +27,57 @@
         #endif
     #endif
 
+    #ifdef _AIX
+        #include "common/strutil.h"
+
+// Shared libraries are usually shipped as archive members on AIX: libfoo.so -> libfoo.a(libfoo.so.N)
+static void* loadArchiveMember(const char* path, int maxVersion) {
+    const char* name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    if (maxVersion < 0 || !ffStrEndsWith(name, FF_LIBRARY_EXTENSION)) {
+        return nullptr;
+    }
+
+    FF_STRBUF_AUTO_DESTROY member = ffStrbufCreateA(64);
+    ffStrbufAppendNS(&member, (uint32_t) (strlen(path) - strlen(FF_LIBRARY_EXTENSION)), path);
+    ffStrbufAppendS(&member, ".a(");
+    uint32_t archiveLength = member.length;
+    ffStrbufAppendF(&member, "%s.", name);
+
+    for (int i = maxVersion; i >= 0; --i) {
+        uint32_t originalLength = member.length;
+        ffStrbufAppendSInt(&member, i);
+        ffStrbufAppendC(&member, ')');
+
+        void* result = dlopen(member.chars, FF_DLOPEN_FLAGS | RTLD_MEMBER);
+        if (result != nullptr) {
+            return result;
+        }
+        FF_DEBUG("dlopen(\"%s\"): %s", member.chars, dlerror());
+
+        ffStrbufSubstrBefore(&member, originalLength);
+    }
+
+    // libfoo.a(libfoo.so) and libfoo.a(shr_64.o), as named by the native toolchain
+    for (int i = 0; i < 2; ++i) {
+        ffStrbufSubstrBefore(&member, archiveLength);
+        if (i == 0) {
+            ffStrbufAppendF(&member, "%s)", name);
+        } else {
+            ffStrbufAppendS(&member, "shr_64.o)");
+        }
+
+        void* result = dlopen(member.chars, FF_DLOPEN_FLAGS | RTLD_MEMBER);
+        if (result != nullptr) {
+            return result;
+        }
+        FF_DEBUG("dlopen(\"%s\"): %s", member.chars, dlerror());
+    }
+
+    return nullptr;
+}
+    #endif
+
 void* ffLibraryLoadSingle(const char* path, int maxVersion) {
     void* result = dlopen(path, FF_DLOPEN_FLAGS);
 
@@ -79,6 +130,12 @@ void* ffLibraryLoadSingle(const char* path, int maxVersion) {
 
         ffStrbufSubstrBefore(&pathbuf, originalLength);
     }
+
+        #ifdef _AIX
+    if (result == nullptr) {
+        result = loadArchiveMember(path, maxVersion);
+    }
+        #endif
 
     #endif
 

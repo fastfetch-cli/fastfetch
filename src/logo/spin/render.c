@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _AIX
+    #undef hz // <sys/m_param.h>
+#endif
+
 // Terminal cells are about twice as tall as wide. World units are cell
 // heights, so one column is half a unit wide.
 #define FF_SPIN_CELL_ASPECT 0.5f
