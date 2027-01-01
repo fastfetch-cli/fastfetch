@@ -75,6 +75,21 @@ static const FFlogo V[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_VEXEL
+    // Vexel Linux
+    {
+        .names = { "Vexel", "Vexel Linux" },
+        .lines = FASTFETCH_DATATEXT_LOGO_VEXEL,
+        .colors = {
+            FF_COLOR_FG_RGB "29;78;216",
+            FF_COLOR_FG_RGB "37;99;235",
+            FF_COLOR_FG_RGB "59;130;246",
+            FF_COLOR_FG_RGB "56;189;248",
+        },
+        .colorKeys = FF_COLOR_FG_RGB "59;130;246",
+        .colorTitle = FF_COLOR_FG_RGB "59;130;246",
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_VINCENTOS
     // VincentOS
     {
