@@ -250,13 +250,31 @@ static void detectXterm(FFTerminalFontResult* terminalFont) {
                                                     });
     }
 
-    if (fontName.length == 0) {
-        ffStrbufAppendS(&fontName, "fixed");
-    }
     if (fontSize.length == 0) {
         ffStrbufAppendS(&fontSize, "8.0");
     }
-    ffFontInitValues(&terminalFont->font, fontName.chars, fontSize.chars);
+
+    // `faceName` is a list of Xft patterns, e.g. "xft:Liberation Mono:size=10:antialias=false"
+    for (uint32_t start = 0; start < fontName.length;) {
+        uint32_t end = ffStrbufNextIndexC(&fontName, start, ',');
+        FF_STRBUF_AUTO_DESTROY pattern = ffStrbufCreateNS(end - start, &fontName.chars[start]);
+        start = end + 1;
+
+        ffStrbufTrimSpace(&pattern);
+        if (pattern.length == 0 || ffStrbufStartsWithS(&pattern, "x:") || ffStrbufStartsWithS(&pattern, "xlfd:")) {
+            continue; // Bitmap font
+        }
+        if (ffStrbufStartsWithS(&pattern, "xft:")) {
+            ffStrbufSubstrAfter(&pattern, (uint32_t) strlen("xft:") - 1);
+        }
+
+        // A size in the pattern takes precedence over `faceSize`
+        ffStrbufAppendF(&pattern, ":size=%s", fontSize.chars);
+        ffFontInitXft(&terminalFont->font, pattern.chars);
+        return;
+    }
+
+    ffFontInitValues(&terminalFont->font, "fixed", fontSize.chars);
 }
 
 static bool extractStTermFont(const char* str, [[maybe_unused]] uint32_t len, void* userdata) {
